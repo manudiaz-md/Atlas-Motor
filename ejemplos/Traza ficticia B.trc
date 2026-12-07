@@ -1,0 +1,5 @@
+; Ejemplo ficticio, no aplicar a un vehículo
+OPCION_FICTICIA_A
+    estado_b
+OPCION_FICTICIA_B
+    sin_cambios

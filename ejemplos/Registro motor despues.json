@@ -1,0 +1,128 @@
+{
+  "formato": "atlas-motor/1",
+  "vehiculo": "E46-DEMO-330",
+  "fecha": "2026-12-07T18:00:00Z",
+  "fuente": "Simulación",
+  "cuadro": "Original",
+  "modulos": [
+    {
+      "id": "DME",
+      "leido": true,
+      "fallos": [
+        "DEMO-02"
+      ]
+    },
+    {
+      "id": "DSC",
+      "leido": true,
+      "fallos": []
+    },
+    {
+      "id": "EGS",
+      "leido": false,
+      "fallos": []
+    }
+  ],
+  "comprobaciones": {
+    "embrague": "no consta",
+    "crucero": "no consta",
+    "autorizacion_arranque": "sí",
+    "egs_detectado": "no",
+    "cuadro_rpm": "sí"
+  },
+  "senales": [
+    {
+      "id": "RPM",
+      "modulo": "DME",
+      "unidad": "rpm",
+      "muestras": [
+        [
+          0,
+          1710
+        ],
+        [
+          1,
+          1740
+        ],
+        [
+          2,
+          1780
+        ],
+        [
+          3,
+          2260
+        ],
+        [
+          4,
+          2270
+        ],
+        [
+          5,
+          2290
+        ]
+      ]
+    },
+    {
+      "id": "CARGA",
+      "modulo": "DME",
+      "unidad": "%",
+      "muestras": [
+        [
+          0,
+          44
+        ],
+        [
+          1,
+          45
+        ],
+        [
+          2,
+          46
+        ],
+        [
+          3,
+          61
+        ],
+        [
+          4,
+          63
+        ],
+        [
+          5,
+          65
+        ]
+      ]
+    },
+    {
+      "id": "AVANCE",
+      "modulo": "DME",
+      "unidad": "°",
+      "muestras": [
+        [
+          0,
+          17
+        ],
+        [
+          1,
+          18
+        ],
+        [
+          2,
+          19
+        ],
+        [
+          3,
+          21
+        ],
+        [
+          4,
+          22
+        ],
+        [
+          5,
+          23
+        ]
+      ]
+    }
+  ]
+}

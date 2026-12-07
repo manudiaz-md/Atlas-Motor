@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Atlas Motor · Diagnóstico E46</title>
+<style>
+:root{color-scheme:dark;--card:#152439;--line:#345170;--ink:#f1f6fc;--soft:#b6c8dd;--blue:#8bd0ff}
+*{box-sizing:border-box}body{margin:0;background:#0b1524;color:var(--ink);font:16px system-ui,sans-serif}
+header,main{max-width:1070px;margin:auto;padding:20px} header{padding-top:32px}
+h1{font-size:clamp(2rem,4vw,3rem);margin:.1em 0}h2{font-size:1.2rem;margin-top:0}
+small,p{color:var(--soft)}.tag{color:var(--blue);font-weight:700;letter-spacing:.08em}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:16px}
+section{padding:18px;border:1px solid var(--line);border-radius:16px;background:var(--card);margin-bottom:16px}
+button,input,select{font:inherit;max-width:100%}button,select{color:var(--ink);background:#223a55;padding:9px 13px;border:1px solid #547da3;border-radius:8px}
+button{cursor:pointer}label{display:block;margin:10px 0}.notice{border-left:3px solid var(--blue);padding-left:12px}
+li{margin:8px 0;overflow-wrap:anywhere}canvas{width:100%;height:auto;background:#0b1524;border-radius:10px}
+[hidden]{display:none}#error{color:#ffd4b5}strong{color:var(--blue)}
+.home{background:linear-gradient(120deg,#193852,#142436)}
+nav{display:flex;flex-wrap:wrap;gap:8px}nav a{border:1px solid #547da3;border-radius:8px;padding:8px 12px;color:var(--ink);text-decoration:none}nav a:hover,nav a:focus-visible{background:#365c80}
+html{scroll-behavior:smooth} @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}</style>
+<header><div class="tag">ATLAS MOTOR · V0.4</div><h1>Diagnóstico BMW E46</h1><p>Sesiones, averías y señales en un solo sitio. Local, sin conexión al coche y sin escritura.</p></header>
+<main>
+<section class="home"><h2>Banco de diagnóstico BMW E46</h2>
+<p>Empieza por una sesión ficticia o abre tus archivos locales. Sin USB, escritura ni servicios en la nube.</p>
+<nav aria-label="Módulos"><a href="#sesiones">Diagnóstico</a><a href="#codificar">Codificación</a><a href="#registros">Rendimiento</a><a href="#copias">Copias BIN/EEPROM</a><a href="#programacion">Programación</a><a href="#hex">Calculadora HEX</a><a href="Instalacion.html">Instalación</a></nav></section>
+<section id="sesiones">
+<h2>1 · Elige dos sesiones</h2>
+<button id="demo">Simular caso cuadro Bosch M3</button> <button id="manual">Simular conversión a manual</button>
+<label>Anterior (JSON) <input id="before" type="file" accept=".json,application/json"></label>
+<label>Actual (JSON) <input id="after" type="file" accept=".json,application/json"></label>
+<p id="source" role="status">No hay sesiones abiertas.</p><p id="error" role="alert" hidden></p>
+</section>
+<div class="grid">
+<section><h2>2 · Averías y módulos</h2><ul id="delta"><li>Selecciona dos sesiones.</li></ul></section>
+<section><h2>3 · Comprobaciones del 330Ci</h2><ul id="rules"><li>Selecciona una sesión.</li></ul></section>
+</div>
+<section><h2>4 · Señales registradas</h2><label>Señal <select id="signal" disabled></select></label>
+<canvas id="chart" width="1000" height="270" role="img" aria-label="Gráfica de la señal seleccionada"></canvas><p id="summary"></p></section>
+<section><h2>5 · Codificación, programación y mapas</h2><p class="notice">Sin escritura en esta versión. Primero se confirma la variante, el código de producto y el ZUSB. Para el Bosch: identificación electrónica y traza de opciones, sin copiar el cuadro del 330Ci. No modifica VIN, kilometraje, EWS ni emisiones.</p></section>
+<section id="codificar"><h2>6 · Comparar opciones de codificación</h2>
+<p>Solo trazas de texto FSW/PSW. La familia e índice se introducen a partir de la identificación leída; no se extraen del nombre del fichero.</p>
+<button id="demoTrazas">Simular trazas</button>
+<label>Traza anterior <input id="traceA" type="file" accept=".trc,.txt"></label>
+<label>Familia e índice de la anterior <input id="idA" placeholder="DEMO_M3.C22" maxlength="34"></label>
+<label>Traza de referencia <input id="traceB" type="file" accept=".trc,.txt"></label>
+<label>Familia e índice de la referencia <input id="idB" placeholder="DEMO_M3.C22" maxlength="34"></label>
+<p id="estadoTrazas" role="status"></p><ul id="trazas"><li>A la espera de dos trazas.</li></ul></section>
+<section id="registros"><h2>7 · Comparar registros de motor</h2>
+<p>Compara mediciones por régimen y carga. No estima potencia ni propone mapas ni ajustes.</p>
+<button id="demoRend">Simular registro de motor</button>
+<label>Identificador de la señal <input id="metrica" value="AVANCE" maxlength="25"></label>
+<label><input id="condiciones" type="checkbox"> Las dos capturas reales tienen condiciones comparables</label>
+<button id="compararRend">Comparar sesiones abiertas</button>
+<ul id="compRend"><li>Selecciona dos sesiones.</li></ul></section>
+<section id="copias"><h2>Copias BIN y EEPROM</h2>
+<p>Comprueba SHA-256, longitud y diferencias sin cambiar los originales. El SHA-256 no es el checksum BMW.</p>
+<label>Copia 1 <input id="binA" type="file" accept=".bin,.eep,.eeprom"></label>
+<label>Copia 2 (opcional) <input id="binB" type="file" accept=".bin,.eep,.eeprom"></label>
+<button id="leeBin">Comprobar copias</button>
+<ul id="salidaBin"><li>Selecciona uno o dos archivos locales.</li></ul></section>
+<section id="programacion"><h2>8 · Revisión previa a programación</h2>
+<p>Lista de evidencias. No habilita escritura ni verifica automáticamente el hardware, la alimentación o el software.</p>
+<label><input id="gateId" type="checkbox"> Módulo, revisiones y archivo objetivo verificados</label>
+<label><input id="gateBackup" type="checkbox"> Dos lecturas independientes coinciden y hay respaldo guardado aparte</label>
+<label><input id="gateCheck" type="checkbox"> Integridad y checksum del fabricante contrastados</label>
+<label><input id="gatePower" type="checkbox"> Interfaz y alimentación estabilizada comprobadas</label>
+<label><input id="gateRecover" type="checkbox"> Recuperación documentada para ese módulo concreto</label>
+<button id="reviewGate">Revisar evidencias marcadas</button><ul id="gateOutput"><li>Sin revisión. Escritura no disponible.</li></ul></section>
+<section id="hex"><h2>Calculadora hexadecimal</h2>
+<p>Solo convierte números. No toca archivos ni decide el índice de codificación.</p>
+<label>Formato de entrada <select id="formatoHex"><option value="hex">Hexadecimal</option><option value="dec">Decimal</option></select></label>
+<label>Número <input id="valorHex" value="22H" maxlength="24" autocomplete="off"></label>
+<label>Tamaño <select id="bitsHex"><option value="8">8 bits</option><option value="16">16 bits</option><option value="32">32 bits</option></select></label>
+<button id="convHex">Convertir</button><ul id="salidaHex" aria-live="polite"><li>Pulsa Convertir.</li></ul></section>
+</main>
+<script id="core">
+"use strict";
+const LIM=1024*1024;
+const stateValues=new Set(["sí","no","no consta"]);
+const keys=["embrague","crucero","autorizacion_arranque","egs_detectado","cuadro_rpm"];
+const sources = new Set(["Simulación","Transcripción manual de ISTA-D","Transcripción manual de BMW Scanner","Transcripción manual de Klemme15","Captura controlada"]);
+const validId = x => typeof x==="string" && /^[A-Z0-9][A-Z0-9_-]{0,24}$/.test(x);
+function requireThat(test,msg){ if(!test) throw new Error(msg); }
+function parseSession(raw){
+  requireThat(typeof raw==="string" && raw.length<=LIM,"La sesión supera el límite.");
+  let o; try{o=JSON.parse(raw);}catch{throw new Error("JSON no válido.");}
+  requireThat(o && o.formato==="atlas-motor/1" && validId(o.vehiculo) && sources.has(o.fuente),"Formato, alias de vehículo u origen no admitido.");
+  requireThat(typeof o.fecha==="string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(o.fecha) && Number.isFinite(Date.parse(o.fecha)) && new Date(o.fecha).toISOString()===o.fecha.replace("Z",".000Z"),"Fecha UTC no válida.");
+  requireThat(Array.isArray(o.modulos) && o.modulos.length<=50 && o.modulos.length>0,"Lista de módulos no válida.");
+  const byModule=new Map();
+  for(const m of o.modulos){
+    requireThat(m&&validId(m.id)&&!byModule.has(m.id)&&typeof m.leido==="boolean","Módulo duplicado o lectura sin clasificar.");
+    requireThat(Array.isArray(m.fallos)&&m.fallos.length<=100&&(!m.fallos.length||m.leido),"Averías sin lectura confirmada.");
+    const codes=new Set(m.fallos);
+    requireThat(codes.size===m.fallos.length && [...codes].every(validId),"Código de avería vacío, no válido o repetido.");
+    byModule.set(m.id,{leido:m.leido,fallos:codes});
+  }
+  const obs=Object.create(null);
+  for(const k of keys){const val=o.comprobaciones?.[k]??"no consta";requireThat(stateValues.has(val),"Comprobación mal clasificada.");obs[k]=val;}
+  requireThat(o.cuadro===undefined || ["Original","Bosch M3","No consta"].includes(o.cuadro),"Tipo de cuadro no admitido.");
+  requireThat(Array.isArray(o.senales)&&o.senales.length<=12,"Lista de señales no válida.");
+  const ids=new Set();
+  const signals=o.senales.map(s=>{
+    requireThat(s&&validId(s.id)&&!ids.has(s.id)&&validId(s.modulo)&&byModule.get(s.modulo)?.leido && ["rpm","°C","V","%","km/h","g/s","°"].includes(s.unidad),"Señal sin módulo leído, unidad no admitida o señal duplicada.");
+    requireThat(Array.isArray(s.muestras)&&s.muestras.length>0&&s.muestras.length<=1500,"Número de muestras no válido.");
+    let last=-1;
+    const points=s.muestras.map(p=>{
+      requireThat(Array.isArray(p)&&p.length===2&&Number.isFinite(p[0])&&Number.isFinite(p[1])&&p[0]>=0&&p[0]<=86400&&p[0]>last&&Math.abs(p[1])<=1e7,"Muestra inválida o fuera de orden.");
+      last=p[0];return [...p];
+    });
+    ids.add(s.id);
+    return {id:s.id,modulo:s.modulo,unidad:s.unidad,muestras:points};
+  });
+  return {vehiculo:o.vehiculo,fecha:o.fecha,fuente:o.fuente,modulos:byModule,comprobaciones:obs,cuadro:o.cuadro??"No consta",senales:signals};
+}
+function compareSessions(a,b){
+  requireThat(a.vehiculo===b.vehiculo,"Las sesiones son de vehículos distintos.");
+  requireThat((a.fuente==="Simulación")===(b.fuente==="Simulación"),"No se mezclan casos ficticios con lecturas reales.");
+  requireThat(a.fecha<=b.fecha,"La sesión anterior tiene una fecha posterior a la actual.");
+  const rows=[];
+  for(const id of [...new Set([...a.modulos.keys(),...b.modulos.keys()])].sort()){
+    const x=a.modulos.get(id),y=b.modulos.get(id);
+    if(!x?.leido||!y?.leido){rows.push({id,tipo:"no comparable",detalle:"Falta lectura del módulo en una sesión; no se presume que un fallo haya desaparecido."});continue;}
+    const ver=(list,tipo)=>{if(list.length)rows.push({id,tipo,detalle:list.sort().join(", ")});};
+    ver([...y.fallos].filter(c=>!x.fallos.has(c)),"nuevo");
+    ver([...x.fallos].filter(c=>y.fallos.has(c)),"persiste");
+    ver([...x.fallos].filter(c=>!y.fallos.has(c)),"no volvió a registrarse");
+    if(!x.fallos.size&&!y.fallos.size)rows.push({id,tipo:"sin códigos registrados",detalle:"Solo en las dos lecturas aportadas."});
+  }
+  return rows;
+}
+function checks(s){
+  const o=s.comprobaciones;
+  const items=[
+    ["Embrague",o.embrague,"Verificar que el estado cambia al pisar y soltar."],
+    ["Crucero",o.crucero,"Verificar la señal de cancelación; no asumir que es un fallo de software."],
+    ["Autorización de arranque",o.autorizacion_arranque,"Si falta el dato, leer EWS y DME; no sincronizar por deducción."],
+    ["EGS detectado",o.egs_detectado,"Contrastar orden del vehículo, DME y DSC antes de proponer codificación."],
+  ];
+  if(s.cuadro==="Bosch M3"){
+    const rpm=s.senales.find(x=>x.id==="RPM"&&x.modulo==="DME"&&x.unidad==="rpm");
+    if(o.cuadro_rpm==="no"&&rpm?.muestras.some(x=>x[1]>0))
+      items.push(["Cuadro Bosch M3","hay RPM en DME y no se observan en el cuadro","Contrastar índice y opciones en lectura. Esta discrepancia no prueba por sí sola la causa."]);
+    else items.push(["Cuadro Bosch M3",o.cuadro_rpm,"No inferir pérdida de RPM si falta la señal DME o la observación."]);
+  }
+  return items;
+}
+const demo=(after)=>JSON.stringify({formato:"atlas-motor/1",vehiculo:"E46-DEMO-330",fecha:after?"2026-12-07T18:00:00Z":"2026-12-07T17:00:00Z",fuente:"Simulación",cuadro:after?"Bosch M3":"Original",modulos:[{id:"DME",leido:true,fallos:after?["DEMO-02"]:["DEMO-01","DEMO-02"]},{id:"IKE",leido:after,fallos:after?["DEMO-CODE"]:[]},{id:"DSC",leido:true,fallos:[]}],comprobaciones:{embrague:"no consta",crucero:"no consta",autorizacion_arranque:"sí",egs_detectado:"no consta",cuadro_rpm:after?"no":"sí"},senales:[{id:"RPM",modulo:"DME",unidad:"rpm",muestras:[[0,0],[1,760],[3,810],[5,790],[8,780]]},{id:"TENSION",modulo:"DME",unidad:"V",muestras:[[0,12.4],[2,13.8],[5,13.9],[8,13.9]]}]});
+function demoManual(after){
+  const o=JSON.parse(demo(after));
+  o.cuadro="Original";
+  o.modulos=o.modulos.filter(m=>m.id!=="IKE");
+  o.modulos.push({id:"EGS",leido:!after,fallos:!after?["DEMO-EGS"]:[]});
+  o.comprobaciones={embrague:after?"no consta":"no",crucero:"no consta",autorizacion_arranque:"sí",egs_detectado:after?"no":"sí",cuadro_rpm:"sí"};
+  return JSON.stringify(o);
+}
+function parseTraza(raw){
+  requireThat(typeof raw==="string"&&raw.length>0&&raw.length<=LIM,"Traza vacía o demasiado grande.");
+  const out=new Map();let key=null;
+  for(const [i,rawLine] of raw.split(/\r?\n/).entries()){
+    const line=rawLine.replace(/^\uFEFF/,"");
+    const token=line.trim();
+    if(!token || /^[;#]/.test(token)) continue;
+    requireThat(/^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$/.test(token),"Traza no reconocida en la línea "+(i+1)+".");
+    if(/^[ \t]/.test(line)){
+      requireThat(key!==null,"Opción sin parámetro en la línea "+(i+1)+".");
+      out.set(key,token);key=null;
+    }else{
+      requireThat(key===null&&!out.has(token),"Parámetro duplicado o sin valor en la línea "+(i+1)+".");
+      key=token;
+    }
+  }
+  requireThat(key===null&&out.size>0,"Traza incompleta.");
+  return out;
+}
+function compararTrazas(a,b,idA,idB){
+  const n=s=>String(s??"").trim().toUpperCase();
+  requireThat(/^[A-Z][A-Z0-9_]{2,28}\.C[0-9A-F]{2}$/.test(n(idA))&&n(idA)===n(idB),"Indica la misma familia e índice confirmados en ambas lecturas (por ejemplo, DEMO_M3.C22).");
+  const rows=[];
+  for(const k of [...new Set([...a.keys(),...b.keys()])].sort()){
+    if(!a.has(k)||!b.has(k)) rows.push([k,"No comparable: no consta el parámetro en ambas trazas."]);
+    else if(a.get(k)!==b.get(k)) rows.push([k,a.get(k)+" → "+b.get(k)]);
+  }
+  return rows;
+}
+function mediana(nums){
+  const s=[...nums].sort((a,b)=>a-b),i=Math.floor(s.length/2);
+  return s.length%2?s[i]:(s[i-1]+s[i])/2;
+}
+function rendimiento(a,b,senal,confirmado){
+  compareSessions(a,b);
+  requireThat(a.fuente===b.fuente,"Se necesitan capturas de la misma procedencia.");
+  requireThat(a.fuente==="Simulación"||confirmado===true,"Confirma que las dos sesiones se capturaron en condiciones comparables.");
+  const inS=(s,id)=>s.senales.find(x=>x.id===id&&x.modulo==="DME");
+  const win=s=>{
+    const rpm=inS(s,"RPM"), carga=inS(s,"CARGA"), y=inS(s,senal);
+    requireThat(rpm?.unidad==="rpm"&&carga?.unidad==="%"&&y&& !["RPM","CARGA"].includes(senal),"Se requieren RPM (rpm), CARGA (%) y la señal elegida, todas del módulo DME.");
+    const r=new Map(rpm.muestras), l=new Map(carga.muestras), w=new Map();
+    for(const [t,value] of y.muestras){
+      const x=r.get(t), q=l.get(t);
+      if(!Number.isFinite(x)||!Number.isFinite(q)||x<=0||q<0||q>100)continue;
+      const key=[Math.floor(x/500)*500,Math.min(90,Math.floor(q/10)*10)].join("/");
+      if(!w.has(key)) w.set(key,[]);
+      w.get(key).push(value);
+    }
+    return {unidad:y.unidad,w};
+  };
+  const x=win(a),y=win(b);
+  requireThat(x.unidad===y.unidad,"No se pueden comparar unidades distintas.");
+  const rows=[];
+  for(const [k,u] of x.w){
+    const v=y.w.get(k)??[];
+    if(u.length<3||v.length<3)continue;
+    const [r,l]=k.split("/").map(Number);
+    rows.push({rpm:r,carga:l,antes:mediana(u),despues:mediana(v),nAntes:u.length,nDespues:v.length,unidad:x.unidad});
+  }
+  return rows.sort((a,b)=>a.rpm-b.rpm||a.carga-b.carga);
+}
+function demoRegistro(after){
+  const o=JSON.parse(demoManual(after));
+  o.senales=[
+    {id:"RPM",modulo:"DME",unidad:"rpm",muestras:[[0,1710],[1,1740],[2,1780],[3,2260],[4,2270],[5,2290]]},
+    {id:"CARGA",modulo:"DME",unidad:"%",muestras:[[0,44],[1,45],[2,46],[3,61],[4,63],[5,65]]},
+    {id:"AVANCE",modulo:"DME",unidad:"°",muestras:(after?[17,18,19,21,22,23]:[16,17,18,20,20,21]).map((v,i)=>[i,v])}
+  ];
+  return JSON.stringify(o);
+}
+const BIN_MAX=16*1024*1024;
+async function leerVolcado(file,digest){
+  requireThat(file&&/\.(bin|eep|eeprom)$/i.test(file.name)&&Number.isSafeInteger(file.size)&&file.size>0&&file.size<=BIN_MAX,
+  "Elige un BIN/EEPROM sin comprimir de 1 byte a 16 MiB.");
+  requireThat(typeof digest==="function","El navegador no ofrece SHA-256 en esta página. Usa la copia local en Edge/Chrome o el analizador Python del paquete.");
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  requireThat(bytes.length===file.size,"La longitud real no coincide con la anunciada por el archivo.");
+  const hash=new Uint8Array(await digest(bytes));
+  requireThat(hash.length===32,"No se pudo verificar el SHA-256.");
+  return {bytes,hash:[...hash].map(b=>b.toString(16).padStart(2,"0")).join(""),
+    repeticion:bytes.every(b=>b===0)||bytes.every(b=>b===255)};
+}
+function revisarVolcados(a,b){
+  if(a.bytes.length!==b.bytes.length)return {igual:false,alineable:false};
+  let diferencias=0, inicio=null,totalRangos=0;
+  const rangos=[];
+  const guardar=fin=>{totalRangos++;if(rangos.length<12)rangos.push([inicio,fin]);inicio=null;};
+  for(let i=0;i<a.bytes.length;i++){
+    if(a.bytes[i]!==b.bytes[i]){diferencias++;if(inicio===null)inicio=i;}
+    else if(inicio!==null)guardar(i-1);
+  }
+  if(inicio!==null)guardar(a.bytes.length-1);
+  return {igual:diferencias===0,alineable:true,diferencias,rangos,totalRangos};
+}
+
+function convertirHex(value,formato,bits){
+  requireThat([8,16,32].includes(bits)&&["hex","dec"].includes(formato),"Formato o tamaño no admitido.");
+  const text=String(value??"").trim(),mod=1n<<BigInt(bits),mitad=mod>>1n;
+  requireThat(text.length>0&&text.length<=24,"Introduce un número.");
+  let u;
+  if(formato==="hex"){
+    const m=text.match(/^(?:0x([a-f0-9]+)|([a-f0-9]+)h?)$/i);
+    requireThat(m,"Hexadecimal no válido: usa 22, 0x22 o 22H.");
+    u=BigInt("0x"+(m[1]??m[2]));
+    requireThat(u<mod,"El número no cabe en el tamaño seleccionado.");
+  }else{
+    requireThat(/^-?\d+$/.test(text),"Decimal no válido: usa un número entero.");
+    const d=BigInt(text);
+    requireThat(d>=-mitad&&d<mod,"El número no cabe en el tamaño seleccionado.");
+    u=d<0n?mod+d:d;
+  }
+  return {hex:"0x"+u.toString(16).toUpperCase().padStart(bits/4,"0"),dec:String(u),
+    conSigno:String(u>=mitad?u-mod:u),bin:u.toString(2).padStart(bits,"0").match(/.{4}/g).join(" ")};
+}
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const state={before:null,after:null};
+const generation={before:0,after:0};
+function showList(target,items){
+  target.replaceChildren(...items.map(([t,d])=>{const li=document.createElement("li"), strong=document.createElement("strong");strong.textContent=t;li.append(strong,document.createTextNode(" · "+d));return li;}));
+}
+function graph(){
+  const c=$("chart"),ctx=c.getContext("2d");if(!ctx)return;
+  ctx.clearRect(0,0,c.width,c.height);$("summary").textContent="";
+  const s=(state.after??state.before)?.senales?.[Number($("signal").value)];if(!s)return;
+  const ms=s.muestras,x0=ms[0][0],x1=ms.at(-1)[0],vals=ms.map(p=>p[1]),lo=Math.min(...vals),hi=Math.max(...vals);const w=c.width-120,h=c.height-65;
+  ctx.strokeStyle="#345170";ctx.beginPath();ctx.moveTo(65,20);ctx.lineTo(65,20+h);ctx.lineTo(65+w,20+h);ctx.stroke();
+  ctx.strokeStyle="#8bd0ff";ctx.lineWidth=3;ctx.beginPath();
+  ms.forEach(([x,y],i)=>{const a=65+w*(x-x0)/Math.max(x1-x0,0.001),b=hi===lo?20+h/2:20+h*(1-(y-lo)/(hi-lo));if(i)ctx.lineTo(a,b);else ctx.moveTo(a,b);});
+  ctx.stroke();
+  if(ms.length===1){ctx.fillStyle="#8bd0ff";ctx.beginPath();ctx.arc(65,20+h/2,4,0,Math.PI*2);ctx.fill();}
+  ctx.fillStyle="#f1f6fc";ctx.font="17px system-ui";ctx.fillText(String(hi),8,26);ctx.fillText(String(lo),8,20+h);ctx.fillText(x0+" s",65,45+h);ctx.fillText(x1+" s",65+w-57,45+h);ctx.lineWidth=1;
+  $("summary").textContent=s.modulo+" · "+s.id+" · "+ms.length+" muestras · mín. "+lo+" / máx. "+hi+" "+s.unidad+" · origen: "+(state.after??state.before).fuente+".";
+}
+function render(){
+  $("condiciones").checked=false;
+  showList($("compRend"),[["Sin comparar","Pulsa Comparar sesiones abiertas para recalcular."]]);
+  const s=state.after??state.before;
+  $("source").textContent=["Anterior: "+(state.before?.fuente??"sin cargar"),"Actual: "+(state.after?.fuente??"sin cargar"),s?.vehiculo??""].filter(Boolean).join(" · ");
+  if(state.before&&state.after){try{showList($("delta"),compareSessions(state.before,state.after).map(x=>[x.id+" / "+x.tipo,x.detalle]));}catch(e){showList($("delta"),[["Sin comparación",e.message]]);}}
+  else if(s){showList($("delta"),[...s.modulos].map(([id,m])=>[id,m.leido?([...m.fallos].join(", ")||"Sin códigos en esta lectura"):"No leído"]));}
+  else showList($("delta"),[["Sin sesiones","Abre dos archivos o la demostración."]]);
+  showList($("rules"),s?checks(s).map(([k,v,d])=>[k,v+". "+d]):[["Sin datos","Abre una sesión."]]);
+  const options=(s?.senales??[]).map((sig,i)=>{const op=document.createElement("option");op.value=String(i);op.textContent=sig.id+" ("+sig.unidad+")";return op;});
+  $("signal").replaceChildren(...options);$("signal").disabled=!options.length;
+  graph();
+}
+for(const id of ["before","after"]){$(id).addEventListener("change",async e=>{
+  const n=++generation[id],file=e.target.files[0];$("error").hidden=true;
+  try{
+    if(!file){state[id]=null;render();return;}
+    requireThat(file.size<=LIM,"Máximo 1 MB por sesión.");
+    const value=parseSession(await file.text());
+    if(n===generation[id]){state[id]=value;render();}
+  }catch(err){
+    if(n===generation[id]){state[id]=null;render();$("error").textContent=err.message;$("error").hidden=false;}
+  }
+});}
+$("demo").addEventListener("click",()=>{for(const id of ["before","after"]){++generation[id];$(id).value="";state[id]=parseSession(demo(id==="after"));}$("error").hidden=true;render();});
+$("manual").addEventListener("click",()=>{for(const id of ["before","after"]){++generation[id];$(id).value="";state[id]=parseSession(demoManual(id==="after"));}$("error").hidden=true;render();});
+$("signal").addEventListener("change",graph);
+const trState={traceA:null,traceB:null},trDemo={traceA:false,traceB:false},trGen={traceA:0,traceB:0};
+function pintarTrazas(){
+  try{
+    requireThat(trState.traceA&&trState.traceB,"Cargar las dos trazas o abrir la simulación.");
+    requireThat(trDemo.traceA===trDemo.traceB,"No mezcles una traza ficticia con una lectura.");
+    const rows=compararTrazas(trState.traceA,trState.traceB,$("idA").value,$("idB").value);
+    showList($("trazas"),rows.slice(0,200).length?rows.slice(0,200):[["Sin diferencias","Las opciones leídas son iguales."]]);
+    $("estadoTrazas").textContent=rows.length+" diferencias o parámetros no comparables."+(rows.length>200?" Se muestran las primeras 200.":"");
+  }catch(e){showList($("trazas"),[["Sin comparar",e.message]]);$("estadoTrazas").textContent="";}
+}
+for(const id of ["traceA","traceB"])$(id).addEventListener("change",async e=>{
+  const seq=++trGen[id],f=e.target.files[0];trState[id]=null;trDemo[id]=false;pintarTrazas();
+  try{
+    if(!f)return;
+    const ext=f.name.split(".").at(-1).toLowerCase();
+    requireThat((ext==="trc"||ext==="txt")&&f.size<=LIM,"Usa una traza FSW/PSW .trc o .txt de hasta 1 MB, no un volcado.");
+    const raw=await f.text();
+    requireThat(!raw.includes("\uFFFD"),"Codificación de texto no admitida. Exporta una copia en UTF-8 y conserva el original.");
+    if(seq!==trGen[id])return;
+    trState[id]=parseTraza(raw);pintarTrazas();
+  }catch(e){if(seq===trGen[id])showList($("trazas"),[["Traza rechazada",e.message]]);}
+});
+for(const id of ["idA","idB"])$(id).addEventListener("input",pintarTrazas);
+$("demoTrazas").addEventListener("click",()=>{
+  for(const [i,id] of ["traceA","traceB"].entries()){
+    ++trGen[id];$(id).value="";$(i?"idB":"idA").value="DEMO_M3.C22";
+    trDemo[id]=true;trState[id]=parseTraza("OPCION_FICTICIA_A\n "+(i?"estado_b":"estado_a")+"\nOPCION_FICTICIA_B\n  sin_cambios\n");
+  }
+  pintarTrazas();$("estadoTrazas").textContent+=" Datos ficticios, no son opciones BMW.";
+});
+function pintarRendimiento(){
+  try{
+    requireThat(state.before&&state.after,"Abre dos sesiones o el registro de ejemplo.");
+    const list=rendimiento(state.before,state.after,$("metrica").value.trim().toUpperCase(),$("condiciones").checked);
+    const fmt=v=>new Intl.NumberFormat("es-ES",{maximumFractionDigits:2}).format(v);
+    showList($("compRend"),list.length?list.map(x=>[x.rpm+"–"+(x.rpm+500)+" rpm / "+x.carga+"–"+(x.carga+10)+" % de carga",fmt(x.antes)+" → "+fmt(x.despues)+" "+x.unidad+" (medianas de "+x.nAntes+" y "+x.nDespues+" muestras)"]):[["Sin grupos comparables","Se necesitan al menos tres muestras por grupo en cada sesión."]]);
+  }catch(e){showList($("compRend"),[["Sin comparar",e.message]]);}
+}
+$("compararRend").addEventListener("click",pintarRendimiento);
+$("demoRend").addEventListener("click",()=>{
+  for(const id of ["before","after"]){++generation[id];$(id).value="";state[id]=parseSession(demoRegistro(id==="after"));}
+  $("error").hidden=true;$("metrica").value="AVANCE";render();pintarRendimiento();
+});
+
+const gateItems=[["gateId","Compatibilidad e identificación"],["gateBackup","Respaldo y lecturas repetidas"],["gateCheck","Integridad y checksum"],["gatePower","Alimentación e interfaz"],["gateRecover","Recuperación"]];
+function revisarEvidencias(){
+  const falta=gateItems.filter(([id])=>!$(id).checked).map(([,label])=>["Pendiente",label]);
+  showList($("gateOutput"),falta.length?falta.concat([["Sin escritura","La aplicación no puede escribir."]]):[["Pendiente de revisión humana","Marcar casillas no valida el equipo ni autoriza la operación. Escritura no disponible."]]);
+}
+$("reviewGate").addEventListener("click",revisarEvidencias);
+for(const [id] of gateItems)$(id).addEventListener("change",revisarEvidencias);
+let tokenBin=0;
+for(const id of ["binA","binB"])$(id).addEventListener("change",()=>{
+  ++tokenBin;
+  showList($("salidaBin"),[["Lecturas sin comparar","Pulsa Comprobar copias para recalcular."]]);
+});
+$("leeBin").addEventListener("click",async()=>{
+  const seq=++tokenBin;
+  try{
+    const digest=globalThis.crypto?.subtle ? bytes=>globalThis.crypto.subtle.digest("SHA-256",bytes):null;
+    const fa=$("binA").files[0],fb=$("binB").files[0];
+    requireThat(fa,"Selecciona la primera copia.");
+    const tmp=await Promise.all([leerVolcado(fa,digest),fb?leerVolcado(fb,digest):null]);
+    if(seq!==tokenBin)return;
+    const [a,b]=tmp;
+    const ficha=(et,v)=>[et,v.bytes.length+" bytes · SHA-256 "+v.hash+(v.repeticion?" · Aviso: todo 00 o FF.":"")];
+    const lista=[ficha("Primera copia",a)];
+    if(b){
+      lista.push(ficha("Segunda copia",b));
+      const d=revisarVolcados(a,b);
+      lista.push(["Resultado",!d.alineable?"Distinta longitud: no se comparan posiciones.":d.igual?"Archivos idénticos byte a byte; no demuestra que la lectura sea completa ni compatible.":d.diferencias+" bytes distintos en "+d.totalRangos+" rangos; no se interpreta su significado."]);
+      if(d.rangos?.length)lista.push(["Primeros rangos (posiciones decimales)",d.rangos.map(([x,y])=>x===y?String(x):x+" a "+y).join(", ")+(d.totalRangos>d.rangos.length?" …":"")]);
+    }
+    showList($("salidaBin"),lista);
+  }catch(e){if(seq===tokenBin)showList($("salidaBin"),[["Sin resultado",e.message]]);}
+});
+
+const calcHex=()=>{
+  try{
+    const r=convertirHex($("valorHex").value,$("formatoHex").value,Number($("bitsHex").value));
+    showList($("salidaHex"),[["Hexadecimal",r.hex],["Decimal sin signo",r.dec],["Decimal con signo (complemento a dos)",r.conSigno],["Binario",r.bin]]);
+  }catch(e){showList($("salidaHex"),[["Sin resultado",e.message]]);}
+};
+$("convHex").addEventListener("click",calcHex);
+$("valorHex").addEventListener("keydown",e=>{if(e.key==="Enter")calcHex();});
+</script>
+</html>
+

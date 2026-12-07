@@ -1,0 +1,86 @@
+{
+  "formato": "atlas-motor/1",
+  "vehiculo": "E46-DEMO-330",
+  "fecha": "2026-12-07T17:00:00Z",
+  "fuente": "Simulación",
+  "cuadro": "Original",
+  "modulos": [
+    {
+      "id": "DME",
+      "leido": true,
+      "fallos": [
+        "DEMO-01",
+        "DEMO-02"
+      ]
+    },
+    {
+      "id": "IKE",
+      "leido": false,
+      "fallos": []
+    },
+    {
+      "id": "DSC",
+      "leido": true,
+      "fallos": []
+    }
+  ],
+  "comprobaciones": {
+    "embrague": "no consta",
+    "crucero": "no consta",
+    "autorizacion_arranque": "sí",
+    "egs_detectado": "no consta",
+    "cuadro_rpm": "sí"
+  },
+  "senales": [
+    {
+      "id": "RPM",
+      "modulo": "DME",
+      "unidad": "rpm",
+      "muestras": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          760
+        ],
+        [
+          3,
+          810
+        ],
+        [
+          5,
+          790
+        ],
+        [
+          8,
+          780
+        ]
+      ]
+    },
+    {
+      "id": "TENSION",
+      "modulo": "DME",
+      "unidad": "V",
+      "muestras": [
+        [
+          0,
+          12.4
+        ],
+        [
+          2,
+          13.8
+        ],
+        [
+          5,
+          13.9
+        ],
+        [
+          8,
+          13.9
+        ]
+      ]
+    }
+  ]
+}
