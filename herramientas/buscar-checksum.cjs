@@ -13,9 +13,13 @@
 //   - El límite de un bloque si se recorre byte a byte desde un inicio conocido, anotando
 //     en qué posición el valor acumulado coincide con el objetivo.
 //
-// Ninguna función de este archivo decide un perfil por sí sola: cada resultado hay que
-// contrastarlo con una segunda lectura y con la documentación de la versión en cuestión,
-// igual que exige LEEME.md para el resto de TITÁN.
+// Las funciones de más abajo (buscarSemillaCRC16, despejarSemillaSuma32...) solo generan
+// candidatos a partir de UN archivo: con un solo BIN, un candidato que cuadra no demuestra que
+// los bloques elegidos sean los reales — sobre todo en la suma de 32 bits, donde la resta
+// siempre encuentra una semilla, acierte o no el rango. proponerYValidar() es la función que
+// de verdad contrasta: exige varios BIN independientes de la misma versión, usa uno para
+// generar candidatos y los demás para confirmarlos sin volver a ajustar nada. Con un solo BIN,
+// marca el resultado como "sin_contrastar" en vez de darlo por bueno.
 
 const { crc } = require("../checksums-ms43.js");
 
@@ -121,6 +125,83 @@ function buscarOffsetValor(buffer, valor, bits) {
   return hallados;
 }
 
+function leer(buffer, offset, bits) {
+  if (bits !== 16 && bits !== 32) throw Error("bits debe ser 16 o 32.");
+  const v = new DataView(buffer);
+  return bits === 16 ? v.getUint16(offset, true) : v.getUint32(offset, true);
+}
+
+// Genera candidatos a partir de un BIN y los contrasta contra el resto, en vez de confiar en
+// el ajuste de uno solo (ver docs/BUSCAR-CHECKSUM.md § "Por qué un solo BIN no basta").
+//
+// Paso 1: con el primer BIN, deduce qué valor de semilla reproduce el resultado almacenado
+// para los bloques propuestos, y busca en ese mismo archivo las direcciones donde ese valor
+// aparece literalmente — son los candidatos a "dirección de la semilla".
+// Paso 2 (solo si hay más BIN): para cada candidato, comprueba que LEER la semilla desde esa
+// misma dirección en cada BIN adicional, sin volver a ajustar nada, reproduce el resultado
+// almacenado en ese otro archivo. Un candidato que no sobrevive a esta comprobación se descarta.
+//
+// Con un solo BIN no hay nada que contrastar: el resultado se marca "sin_contrastar", nunca
+// "confirmado". Con varios, si más de un candidato sobrevive, el estado es "ambiguo" — TITÁN
+// no debe elegir uno por su cuenta en ese caso, igual que esta herramienta tampoco lo hace.
+function proponerYValidar({ buffers, algoritmo, bloques, storedOffset, bitsSemilla = 16 }) {
+  if (!Array.isArray(buffers) || !buffers.length) throw Error("Indica al menos un BIN.");
+  if (algoritmo !== "crc16" && algoritmo !== "suma32") throw Error('algoritmo debe ser "crc16" o "suma32".');
+
+  const calcular = algoritmo === "crc16" ? crcSobreBloques : sumaSobreBloques;
+  const [entrenamiento, ...resto] = buffers;
+  const objetivoEntrenamiento = leer(entrenamiento, storedOffset, algoritmo === "crc16" ? 16 : 32);
+
+  const valorSemilla =
+    algoritmo === "crc16"
+      ? buscarSemillaCRC16(entrenamiento, bloques, objetivoEntrenamiento)[0]
+      : despejarSemillaSuma32(entrenamiento, bloques, objetivoEntrenamiento);
+
+  const direcciones = buscarOffsetValor(entrenamiento, valorSemilla, bitsSemilla);
+
+  if (!resto.length) {
+    return {
+      estado: "sin_contrastar",
+      aviso: "Solo hay un BIN: estos candidatos ajustan ese archivo, pero no demuestran que el rango sea el real.",
+      valorSemilla,
+      candidatosDireccion: direcciones,
+    };
+  }
+
+  const sobreviven = direcciones.filter((direccion) =>
+    resto.every((buf) => {
+      const semilla = leer(buf, direccion, bitsSemilla);
+      const objetivo = leer(buf, storedOffset, algoritmo === "crc16" ? 16 : 32);
+      return calcular(buf, bloques, semilla) === objetivo;
+    }),
+  );
+
+  if (!sobreviven.length) {
+    return { estado: "sin_candidatos", aviso: "Ningún candidato se sostiene en los demás BIN: revisa bloques o la dirección del resultado." };
+  }
+  if (sobreviven.length > 1) {
+    return { estado: "ambiguo", aviso: "Varias direcciones de semilla sobreviven a la contrastación. No elijas una por tu cuenta.", candidatosDireccion: sobreviven };
+  }
+  return { estado: "confirmado", direccionSemilla: sobreviven[0], contrastadoCon: resto.length };
+}
+
+// Control negativo: sobre una COPIA en memoria, cambia un byte dentro de un bloque propuesto
+// y comprueba que el resultado deja de coincidir. Si sigue coincidiendo, los bloques no cubren
+// de verdad esa posición (o el cálculo no depende de ella), y el perfil propuesto es sospechoso.
+// No modifica el archivo original en ningún caso.
+function fallaAlMutar({ buffer, algoritmo, bloques, storedOffset, seedOffset, posicion, bitsSemilla = 16 }) {
+  const calcular = algoritmo === "crc16" ? crcSobreBloques : sumaSobreBloques;
+  const bits = algoritmo === "crc16" ? 16 : 32;
+  const semilla = leer(buffer, seedOffset, bitsSemilla);
+  const objetivo = leer(buffer, storedOffset, bits);
+  if (calcular(buffer, bloques, semilla) !== objetivo) throw Error("El BIN original no verifica: revisa semilla, bloques y objetivo antes del control.");
+
+  const copia = buffer.slice(0);
+  new Uint8Array(copia)[posicion] ^= 0xff;
+  const semillaMutada = leer(copia, seedOffset, bitsSemilla);
+  return calcular(copia, bloques, semillaMutada) !== objetivo;
+}
+
 function leerBinCompleto(ruta) {
   const fs = require("node:fs");
   const datos = fs.readFileSync(ruta);
@@ -129,10 +210,34 @@ function leerBinCompleto(ruta) {
 }
 
 function cli(argv) {
-  const [accion, ruta, ...resto] = argv;
+  const [accion, ...resto0] = argv;
+
+  if (accion === "proponer") {
+    const [bloquesPath, algoritmo, storedOffsetHex, ...rutas] = resto0;
+    if (!rutas.length) {
+      console.error(
+        "Uso: node herramientas/buscar-checksum.cjs proponer <bloques.json> <crc16|suma32> <storedOffsetHex> <bin1> [bin2] [bin3...]\n" +
+          "Con un solo bin, el resultado queda marcado como sin contrastar.",
+      );
+      return 2;
+    }
+    const bloques = JSON.parse(require("node:fs").readFileSync(bloquesPath, "utf8")).map(([i, j]) => [Number(i), Number(j)]);
+    const buffers = rutas.map(leerBinCompleto);
+    const resultado = proponerYValidar({ buffers, algoritmo, bloques, storedOffset: Number(storedOffsetHex) });
+    const hex = (n) => "0x" + (n >>> 0).toString(16);
+    const formateado = { ...resultado };
+    if ("valorSemilla" in formateado) formateado.valorSemilla = hex(formateado.valorSemilla);
+    if ("direccionSemilla" in formateado) formateado.direccionSemilla = hex(formateado.direccionSemilla);
+    if ("candidatosDireccion" in formateado) formateado.candidatosDireccion = formateado.candidatosDireccion.map(hex);
+    console.log(JSON.stringify(formateado, null, 2));
+    return 0;
+  }
+
+  const [, ruta, ...resto] = argv;
   if (!accion || !ruta) {
     console.error(
       "Uso:\n" +
+        "  node herramientas/buscar-checksum.cjs proponer <bloques.json> <crc16|suma32> <storedOffsetHex> <bin1> [bin2...]\n" +
         "  node herramientas/buscar-checksum.cjs semilla-crc16 <bin> <bloques.json> <objetivoHex>\n" +
         "  node herramientas/buscar-checksum.cjs semilla-suma32 <bin> <bloques.json> <objetivoHex>\n" +
         "  node herramientas/buscar-checksum.cjs limite <bin> <crc16|suma32> <estadoHex> <inicioHex> <objetivoHex> [hastaHex]\n" +
@@ -186,4 +291,7 @@ module.exports = {
   despejarSemillaSuma32,
   buscarLimiteBloque,
   buscarOffsetValor,
+  leer,
+  proponerYValidar,
+  fallaAlMutar,
 };

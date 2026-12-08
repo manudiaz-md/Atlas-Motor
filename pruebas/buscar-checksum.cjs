@@ -86,3 +86,95 @@ test("rechaza bloques de longitud impar en la suma de 16 bits", () => {
   const buffer = binSintetico(64);
   assert.throws(() => B.sumaSobreBloques(buffer, [[0, 5]], 0), /longitud par/);
 });
+
+function construirBinConPerfil(tam, { seedOffset, storedOffset, bloques, algoritmo, semilla }) {
+  const buffer = binSintetico(tam);
+  const calcular = algoritmo === "crc16" ? B.crcSobreBloques : B.sumaSobreBloques;
+  const v = new DataView(buffer);
+  if (algoritmo === "crc16") v.setUint16(seedOffset, semilla, true);
+  else v.setUint32(seedOffset, semilla, true);
+  const resultado = calcular(buffer, bloques, semilla);
+  if (algoritmo === "crc16") v.setUint16(storedOffset, resultado, true);
+  else v.setUint32(storedOffset, resultado, true);
+  return buffer;
+}
+
+test("proponerYValidar: un solo BIN nunca confirma, queda sin contrastar", () => {
+  const bloques = [[1000, 2000]];
+  const buffer = construirBinConPerfil(4096, { seedOffset: 100, storedOffset: 200, bloques, algoritmo: "crc16", semilla: 0x55aa });
+  const r = B.proponerYValidar({ buffers: [buffer], algoritmo: "crc16", bloques, storedOffset: 200 });
+  assert.equal(r.estado, "sin_contrastar");
+  assert.ok(r.candidatosDireccion.includes(100));
+});
+
+test("proponerYValidar (crc16): confirma cuando la dirección sobrevive a un segundo BIN independiente", () => {
+  const bloques = [[1000, 2000]];
+  const opciones = { seedOffset: 300, storedOffset: 400, bloques, algoritmo: "crc16", semilla: 0xbeef };
+  const a = construirBinConPerfil(4096, opciones);
+  const b = construirBinConPerfil(4096, opciones); // mismo "firmware": misma estructura, mismo relleno base
+  const r = B.proponerYValidar({ buffers: [a, b], algoritmo: "crc16", bloques, storedOffset: 400 });
+  assert.equal(r.estado, "confirmado");
+  assert.equal(r.direccionSemilla, 300);
+});
+
+test("proponerYValidar: bloques equivocados no sobreviven al segundo BIN", () => {
+  const bloques = [[1000, 2000]];
+  const opciones = { seedOffset: 300, storedOffset: 400, bloques, algoritmo: "crc16", semilla: 0xbeef };
+  const a = construirBinConPerfil(4096, opciones);
+  const b = construirBinConPerfil(4096, opciones);
+  // "a" se contrasta con bloques distintos a los que de verdad se usaron para calcular su resultado.
+  const r = B.proponerYValidar({ buffers: [a, b], algoritmo: "crc16", bloques: [[1500, 2000]], storedOffset: 400 });
+  assert.equal(r.estado, "sin_candidatos");
+});
+
+test("proponerYValidar: con dos candidatos que sobreviven, reporta ambiguo en vez de elegir uno", () => {
+  const bloques = [[1000, 2000]];
+  const buffer = binSintetico(4096);
+  const v = new DataView(buffer);
+  const semilla = 0x4242;
+  v.setUint16(300, semilla, true);
+  v.setUint16(310, semilla, true); // misma semilla repetida a propósito en dos direcciones
+  const objetivo = B.crcSobreBloques(buffer, bloques, semilla);
+  v.setUint16(400, objetivo, true);
+  const r = B.proponerYValidar({ buffers: [buffer, buffer.slice(0)], algoritmo: "crc16", bloques, storedOffset: 400 });
+  assert.equal(r.estado, "ambiguo");
+  // Al menos las dos direcciones plantadas deben sobrevivir (puede haber alguna coincidencia
+  // adicional por azar con el relleno sintético; eso solo refuerza que no hay que elegir una sola).
+  assert.ok(r.candidatosDireccion.includes(300));
+  assert.ok(r.candidatosDireccion.includes(310));
+  assert.ok(r.candidatosDireccion.length >= 2);
+});
+
+test("proponerYValidar (suma32): la resta ya no basta por sí sola, hace falta sobrevivir al contraste", () => {
+  const bloques = [
+    [0, 400],
+    [1000, 1600],
+  ];
+  // Semilla y resultado fuera de los bloques sumados: si el checksum se guardase dentro de su
+  // propio rango, se incluiría a sí mismo como dato, que es justo el error que esto evita.
+  const opciones = { seedOffset: 1800, storedOffset: 2000, bloques, algoritmo: "suma32", semilla: 0x9a1f0033 };
+  const a = construirBinConPerfil(4096, opciones);
+  const b = construirBinConPerfil(4096, opciones);
+  const confirmado = B.proponerYValidar({ buffers: [a, b], algoritmo: "suma32", bloques, storedOffset: 2000, bitsSemilla: 32 });
+  assert.equal(confirmado.estado, "confirmado");
+
+  const rangoInventado = [[0, 800]];
+  const fallido = B.proponerYValidar({ buffers: [a, b], algoritmo: "suma32", bloques: rangoInventado, storedOffset: 2000, bitsSemilla: 32 });
+  assert.equal(fallido.estado, "sin_candidatos");
+});
+
+test("fallaAlMutar detecta un control negativo correcto y uno que no cubre nada", () => {
+  const bloques = [[1000, 2000]];
+  const opciones = { seedOffset: 300, storedOffset: 400, bloques, algoritmo: "crc16", semilla: 0xbeef };
+  const buffer = construirBinConPerfil(4096, opciones);
+
+  assert.equal(
+    B.fallaAlMutar({ buffer, algoritmo: "crc16", bloques, storedOffset: 400, seedOffset: 300, posicion: 1500 }),
+    true,
+  );
+  // Mutar fuera del bloque cubierto: el control debe delatar que esa posición no influye.
+  assert.equal(
+    B.fallaAlMutar({ buffer, algoritmo: "crc16", bloques, storedOffset: 400, seedOffset: 300, posicion: 3000 }),
+    false,
+  );
+});

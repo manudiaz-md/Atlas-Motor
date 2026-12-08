@@ -9,7 +9,44 @@ conocido (por ejemplo, el que ya documenta la wiki de MS4X para esa dirección).
 nada y no decide un perfil por sí solo: cada resultado es una candidata que hay que
 contrastar con una segunda lectura y con la documentación de esa versión concreta.
 
-## Semilla del CRC16
+## Por qué un solo BIN no basta
+
+Las funciones de más abajo (`semilla-crc16`, `semilla-suma32`, `limite`) trabajan sobre
+un único archivo: dado un rango de bloque que tú propones, te dicen qué semilla reproduce
+el resultado almacenado. Eso es un ajuste, no una prueba. En la suma de monitorización es
+especialmente engañoso: como es una resta directa, **siempre** encuentra una semilla que
+cuadra, acierte o no el rango que le diste — no sirve para confirmar nada por sí sola.
+
+`proponer` es la operación que de verdad contrasta. Genera candidatos con el primer BIN y
+los descarta si no sobreviven a los demás: lee la semilla desde la misma dirección en cada
+archivo adicional, sin volver a ajustar nada, y comprueba que reproduce el resultado
+almacenado en ese otro archivo. Solo entonces el estado pasa a `"confirmado"`.
+
+```
+node herramientas/buscar-checksum.cjs proponer bloques.json crc16 0x6fde0 v1.bin v2.bin v3.bin
+```
+
+- Con un solo BIN, el estado queda en `"sin_contrastar"`: los candidatos existen, pero no
+  demuestran que el rango sea el real.
+- Si ningún candidato sobrevive, el estado es `"sin_candidatos"`: revisa los bloques o la
+  dirección del resultado.
+- Si sobrevive más de uno, el estado es `"ambiguo"` — y hay que dejarlo así, no elegir uno
+  por intuición. El propio `checksums-ms43.js` sigue esa misma regla con el perfil 430069:
+  prefiere no emitir un resultado antes que adivinar.
+
+De dónde sacar más de un BIN de la misma versión: tus propias dos centralitas, si
+resultan ser la misma versión base aunque una esté modificada; el BIN de fábrica de
+referencia que publica MS4X (como el que ya cita `docs/CHECKSUMS-MS43.md` para la 430069);
+o dumps que otros propietarios hayan compartido en foros de la comunidad, con la misma
+cautela de procedencia y licencia que ya pide `docs/AUDITORIA.md` para cualquier fuente
+externa.
+
+Como control adicional, `fallaAlMutar` (de momento solo como función, sin comando de CLI)
+cambia un byte dentro del bloque propuesto en una copia en memoria — nunca en el archivo —
+y comprueba que la verificación deja de coincidir. Si sigue coincidiendo, el bloque no
+cubre de verdad esa posición.
+
+## Semilla del CRC16 (paso 1, sin contrastar)
 
 El CRC16 reflejado que usa TITÁN es lineal en la semilla, así que no hace falta probar
 las 65 536 posibilidades una a una byte a byte: la herramienta construye una base de 16
@@ -22,9 +59,10 @@ node herramientas/buscar-checksum.cjs semilla-crc16 lectura.bin bloques.json 0x1
 `bloques.json` es un array de pares `[inicio, fin]` (offsets decimales o `0x...`), igual
 que el campo `blocks` de `checksums-ms43.js`.
 
-## Semilla de la suma de monitorización
+## Semilla de la suma de monitorización (paso 1, sin contrastar)
 
-Es una acumulación aritmética, no hay nada que buscar: la semilla sale por resta directa.
+Es una acumulación aritmética: la resta siempre da un número, acierte o no el rango. Útil
+solo como punto de partida para `proponer`, nunca como confirmación.
 
 ```
 node herramientas/buscar-checksum.cjs semilla-suma32 lectura.bin bloques.json 0x9a1f0033
