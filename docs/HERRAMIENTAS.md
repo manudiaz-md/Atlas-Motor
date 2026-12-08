@@ -1,5 +1,7 @@
 # Evaluación inicial de herramientas · 7 dic 2026
 
+**Nota interna de ingeniería, no una lista de instalación.** Nada de esta página hace falta para usar TITÁN hoy: ninguna de estas herramientas se ha instalado, ejecutado ni incorporado, y TITÁN no depende de ellas para nada de lo que ya hace (lectura, comparación, checksums, mapas o la búsqueda de perfiles de Performance → Buscar perfil de checksum). Esto es solo un mapa de qué existe en la comunidad por si algún día hace falta comunicación real con la centralita (lectura/escritura por K+DCAN), que es la única pieza que TITÁN no puede resolver reimplementándola por su cuenta. Mientras eso no se decida, es lectura de referencia, no un paso a seguir.
+
 Revisión de fuentes originales y metadatos públicos. No equivale a auditoría del código fuente, paquetes, binarios o vulnerabilidades; no se ha instalado, ejecutado ni incorporado ninguna herramienta externa. El analizador entregado no depende de ellas. GPL no prohíbe el uso comercial, pero la distribución de código GPL o de derivados puede exigir proporcionar código fuente bajo condiciones compatibles. Validar obligaciones, licencias de datos y componentes de terceros antes de integrar o distribuir.
 
 | Fuente | Licencia, señales y decisión |
