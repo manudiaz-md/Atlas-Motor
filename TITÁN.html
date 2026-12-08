@@ -60,7 +60,7 @@ Tu navegador no puede reproducir el vídeo.
 </div>
 <section><h2>4 · Señales registradas</h2><label>Señal <select id="signal" disabled></select></label>
 <canvas id="chart" width="1000" height="270" role="img" aria-label="Gráfica de la señal seleccionada"></canvas><p id="summary"></p></section>
-<section><h2>5 · Codificación, programación y mapas</h2><p class="notice">Antes de iniciar cualquier reprogramación o actualización, verifica la tensión de batería. Si es inferior a 13,0 V o no se ha podido verificar, no se puede iniciar. Alcanzar el mínimo no sustituye las demás comprobaciones. Esta versión revisa evidencias, pero no escribe en la centralita.</p></section>
+<section><h2>5 · Codificación, programación y mapas</h2><p class="notice">Antes de iniciar cualquier reprogramación o actualización, verifica la tensión de alimentación que reporta la centralita. Si es inferior a 13,0 V o no se ha podido verificar, no se puede iniciar. Alcanzar el mínimo no sustituye las demás comprobaciones. Esta versión revisa evidencias, pero no escribe en la centralita.</p></section>
 <section id="codificar"><h2>6 · Comparar opciones de codificación</h2>
 <p>Solo trazas de texto FSW/PSW. La familia e índice se introducen a partir de la identificación leída; no se extraen del nombre del fichero.</p>
 <button id="demoTrazas">Simular trazas</button>
@@ -88,8 +88,8 @@ Tu navegador no puede reproducir el vídeo.
 <label><input id="gateBackup" type="checkbox"> Dos lecturas independientes coinciden y hay respaldo guardado aparte</label>
 <label><input id="gateCheck" type="checkbox"> Integridad y checksum del fabricante contrastados</label>
 <label><input id="gatePower" type="checkbox"> Interfaz y alimentación estabilizada comprobadas</label>
-<label>Tensión de batería medida antes de iniciar (V) <input id="gateVoltage" type="text" inputmode="decimal" placeholder="Ej.: 13,2" autocomplete="off"></label>
-<p>Mínimo de TITÁN: 13,0 V. Introduce una medición actual; esta pantalla no lee el voltaje del coche.</p>
+<label>Tensión de alimentación reportada por la centralita (V) <input id="gateVoltage" type="text" inputmode="decimal" placeholder="Ej.: 13,2" autocomplete="off"></label>
+<p>Mínimo de TITÁN: 13,0 V. Introduce una lectura actual de la centralita obtenida con diagnóstico. No uses la tensión de los bornes ni la del adaptador. TITÁN todavía no lee este dato directamente.</p>
 <label><input id="gateRecover" type="checkbox"> Recuperación documentada para ese módulo concreto</label>
 <button id="reviewGate">Revisar evidencias marcadas</button><ul id="gateOutput"><li>Sin revisión. Escritura no disponible.</li></ul></section>
 <section id="hex"><h2>Calculadora hexadecimal</h2>
@@ -390,11 +390,11 @@ $("demoRend").addEventListener("click",()=>{
 const gateItems=[["gateId","Compatibilidad e identificación"],["gateBackup","Respaldo y lecturas repetidas"],["gateCheck","Integridad y checksum"],["gatePower","Alimentación e interfaz"],["gateRecover","Recuperación"]];
 function evaluarVoltajePrevio(valor){
   const texto=String(valor??"").trim();
-  if(!/^\d+(?:[.,]\d+)?$/.test(texto))return ["Bloqueado por tensión","Falta una medición válida de la tensión de batería."];
+  if(!/^\d+(?:[.,]\d+)?$/.test(texto))return ["Bloqueado por tensión","Falta una lectura válida y actual de la tensión de alimentación de la centralita."];
   const voltios=Number(texto.replace(",","."));
-  if(!Number.isFinite(voltios))return ["Bloqueado por tensión","Falta una medición válida de la tensión de batería."];
-  if(voltios<13)return ["Bloqueado por tensión","La tensión indicada es inferior a 13,0 V. No iniciar una reprogramación ni una actualización."];
-  return ["Mínimo de tensión indicado alcanzado","La medición es manual: no valida la alimentación ni habilita la escritura."];
+  if(!Number.isFinite(voltios))return ["Bloqueado por tensión","Falta una lectura válida y actual de la tensión de alimentación de la centralita."];
+  if(voltios<13)return ["Bloqueado por tensión","La tensión indicada en la centralita es inferior a 13,0 V. No iniciar una reprogramación ni una actualización."];
+  return ["Mínimo de tensión indicado alcanzado","La lectura se ha anotado a mano: TITÁN no verifica su origen ni su vigencia, y no habilita la escritura."];
 }
 function revisarEvidencias(){
   const falta=gateItems.filter(([id])=>!$(id).checked).map(([,label])=>["Pendiente",label]);
