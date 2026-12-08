@@ -1,0 +1,9 @@
+# Leer mapas directamente de un BIN
+
+Abre TITÁN → Performance → Leer BIN. Selecciona dos copias completas de 512 KiB y descarga por separado la [definición original MS4X v1.16](https://github.com/ms4x-net/ms43/blob/main/definitions/Siemens_MS43_MS430069_ENG_512K_v1.16.xdf). No se incluyen XDF ni firmware en este ZIP. La comunidad publica sus definiciones bajo GPL-3.0; TITÁN solo lee la definición original elegida por el usuario.
+
+El perfil verifica la identidad interna MS430069 y exige que el bloque de programa coincida, byte por byte según SHA-256, con la [referencia pública E46 M54B30 EU4 LHD](https://github.com/ms4x-net/ms43/blob/main/firmware/Siemens_MS43_MS430069_E46_M54B30_EU4_LHD.bin). Esto no verifica todos los bytes de calibración ni el checksum de fabricante, y podría rechazar una MS430069 válida (por ejemplo, con otro código de programa o una adaptación que lo modifica). No elijas otro BIN ni modifiques su identificación para saltar ese rechazo. La compatibilidad con los dos BIN concretos del usuario aún no está comprobada.
+
+El lector interpreta dos tablas de avance, dos de duración de inyección (bancos 1 y 2) y dos consignas VANOS (admisión y escape). Usa los ejes vinculados de la definición. No confunde duración de inyección con mezcla medida ni consigna VANOS con posición observada. No interpreta contenidos ajenos a esas seis tablas, no aplica parches, no modifica los archivos y no se conecta a la ECU.
+
+Se pueden descargar las tablas de cada BIN en el formato de «Evaluar mapas». Completa los registros normalizados y sus fuentes solo cuando existan. El Máster BMW aporta referencias de contexto y comprobaciones; no sustituye al XDF ni a las mediciones. Las recomendaciones muestran qué comprobar, no nuevos valores de calibración. Todavía no hay modelo de IA ni exportación de calibraciones modificadas.

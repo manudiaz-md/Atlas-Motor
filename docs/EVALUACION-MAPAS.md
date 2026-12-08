@@ -1,0 +1,18 @@
+# Evaluar mapas en TITÁN
+
+En `TITÁN.html → Performance → Evaluar mapas`, abre dos JSON `titan-mapas/1`: referencia y candidata. También puedes pulsar «Probar ejemplo ficticio». La evaluación no modifica ni transmite los originales. «Descargar evaluación» guarda un JSON con procedencia, cobertura, diferencias, limitaciones y el siguiente paso. «Guardar sesión» descarga otro JSON con los dos registros y tablas originales juntos, para conservar el antes y el después. Con «Reabrir sesión guardada» vuelve a calcularse la evaluación. La app no guarda en segundo plano: conserva ese archivo en una carpeta privada.
+
+## Cómo preparar los datos
+
+Usa las dos plantillas de «ejemplos». Cada archivo reúne una tabla ya extraída en modo lectura y un registro normalizado de la calibración correspondiente. **Esta versión no interpreta directamente BIN, XDF, ADX, CSV ni los JSON de sesiones de otras pantallas, ni adquiere por USB.** No inventes ejes, escalas, mediciones ni nombres de señal. Las definiciones de calibración deben corresponder al software: [MS4X, archivos de definición](https://www.ms4x.net/index.php?title=Definition_Files). TITÁN compara los identificadores y las unidades declarados, pero no autentica la correspondencia con el firmware.
+
+- Cabecera: mismo vehículo, centralita, firmware y unidad de carga en ambos archivos. Usa identificadores locales, no hace falta el VIN. `calibracion` distingue referencia y candidata; `origenTabla` y `origenRegistro` identifican la fuente y el archivo o sesión. No combines simulaciones y datos reales.
+- Condiciones: `protocolo`, `combustible`, `marcha`, `temperatura`, `hardware` y `adquisicion` (logger, origen de cada señal y configuración de captura). Usa el mismo descriptor únicamente si has comprobado que son comparables. Si no está comprobado, utiliza `estado: "no_comprobado"`; si consta una alerta, utiliza `"alerta"`. No uses `"sin_alertas_registradas"` como certificado de salud.
+- Mapa: `id`, `tipo` (encendido, mezcla o vanos), identificador `definicion`, `unidad`, `rpm`, `carga`, `valores` (una fila por RPM, una columna por carga), `senal` observada y `unidadSenal`. Ambos deben coincidir salvo `valores`; no se realinean ejes. Identifica banco, sensor y ángulo en los nombres cuando proceda. No mezcles objetivo y medición.
+- Muestra: segundos crecientes `t`, `rpm`, `carga`, y `senales` con pares `{valor,unidad}`. Si falta una señal, omítela; no escribas cero. Usa únicamente canales sincronizados en cada observación. Límite: 1 MiB y 10.000 muestras por archivo.
+
+## Qué significa el resultado
+
+Los cambios se comparan punto por punto. Se marcan los intervalos contiguos a puntos alterados, no se reconstruye la estrategia de interpolación ni se deduce qué mapa usó la ECU. Las muestras se agrupan por esos intervalos de régimen y carga (límite inferior incluido, superior excluido, salvo el último), sin extrapolar. Se muestra cantidad por archivo, mediana por grupo y diferencia; el mínimo de tres observaciones por lado evita conclusiones de una única muestra, pero **no es una prueba estadística**. Si no hay señal o no coinciden sus unidades, la zona queda sin cobertura. Una alerta, estado no comprobado o condiciones distintas dejan solo la comparación de tablas.
+
+Una diferencia simultánea en tabla y señal no demuestra causalidad: puede haber otras tablas, correcciones, resoluciones, hábitos de conducción o diferencias dentro de la propia zona. «Sin diferencia de mediana» no demuestra equivalencia. No se calcula ganancia de potencia, consumo, margen de detonación ni aptitud mecánica. No propone valores de calibración, no escribe firmware ni elimina protecciones.

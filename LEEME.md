@@ -1,6 +1,40 @@
-# Atlas Motor · 0.4.0
+> **0.6.5 · Compatibilidad con el paquete oficial.** Usa la carpeta de escenarios estándar junto al ejecutable, sin confundirla con las pruebas adicionales.
 
-Abre **Atlas Motor.html** con un navegador moderno y pulsa **Simular conversión a manual** o **Simular caso cuadro Bosch M3**. No requiere instalar nada para la demo; no abre una conexión al coche ni sale a Internet. Es una interfaz portátil, no un instalador Windows nativo. Los archivos permanecen en el equipo, en memoria mientras se usa la pestaña; conserva los originales como historial.
+> **0.6.4 · Emulación local.** Performance → Probar sin grabar admite evidencias del comparador externo. [Cómo ejecutar y comprobar el alcance](docs/EMULACION.md). No escribe ni modifica ningún BIN.
+
+> **0.6.3 · Probar sin grabar.** Audita el par original/candidato en Performance. La emulación comparativa y la verificación de todos los checksums aplicables son obligatorias antes de escribir; siguen pendientes de integración y la versión no permite escribir.
+
+> **0.6.2 · Verificar checksums.** Comprueba cuatro valores de calibración y programa en un BIN completo MS430069 con descriptores contrastados. Solo lectura; no incluye arranque ni genera un BIN corregido.
+
+> **0.6.1 · Identificación MS42 0110C6.** Distingue MS42 de MS43 cuando se verifican sus campos internos. Reconoce lecturas MS42 completas de 512 KiB y parciales de 32 KiB. No interpreta mapas MS42 ni escribe o verifica checksums.
+
+> **0.6.0 · Taller E46.** Expediente portátil por vehículo, flujo de diagnóstico y validación, referencias JSON de los módulos y perfil propio 330Ci con ficha de potenciación. Los perfiles no amplían por sí solos la compatibilidad de lectura o calibración. [Guía del taller](docs/TALLER-E46.md).
+
+> **0.5.2 · Performance → Identificar firmware.** Reconoce la versión base declarada de seis MS43 en BIN completo o parcial y enlaza su XDF base. El BIN no sale del ordenador.
+
+> **0.5.1 · Performance → Importar TestO.** Analiza el CSV local y compara consigna y posición real de los dos árboles VANOS. Incluye la muestra simulada de la hoja de telemetría v2.
+
+> **0.5.0 · Preparación ITV.** Ficha para distinguir cambios montados y previstos; plan de corrección y comprobación posterior. Guardado y reapertura locales. No certifica el vehículo ni modifica la ECU.
+
+> **0.4.9 · Performance → Leer BIN.** Lector local de seis tablas para un perfil MS430069 verificado. Exporta tablas para cruzarlas con registros; no escribe. [Compatibilidad](docs/LECTURA-BIN.md).
+
+> **0.4.8 · Performance → Evaluar mapas.** Compara tabla de serie y candidata con registros normalizados y exporta el veredicto por mapa. Permite guardar y reabrir el par de registros de una sesión. Incluye ejemplo ficticio. [Método y formato](docs/EVALUACION-MAPAS.md).
+
+> **0.4.6 · Hardware y Performance.** Inventario provisional, pasos de integración, registro de referencia y validación de una posible repro. No conecta ni escribe en la centralita. En esa versión todavía no se había incorporado el Máster BMW.
+
+> **0.4.5.** TITÁN es el nombre de la aplicación; Performance identifica el comparador de registros en el menú.
+
+> **0.4.4 · Nueva portada y nombre.** Menú funcional con iconos vectoriales originales y diseño adaptable. Mantiene el vídeo local, la evaluación, las fuentes y los módulos de diagnóstico.
+
+> **0.4.3 · Plan y biblioteca.** La evaluación propone qué comprobar después, por orden de prioridad. Las referencias BMW están disponibles en la biblioteca local y se citan en las medidas. No hay asistente de IA conectado.
+
+> **0.4.2 · Evaluación del motor.** Desde el menú abre «Evaluación del motor». Registra evidencias manuales de taller y conducción; no lee el coche ni autoriza circular. El resultado puede exportarse en JSON. Ver fuentes y alcance en `docs/EVALUACION.md`.
+
+> **0.4.1 · Garaje.** La portada incorpora una animación local del 330Ci con reproducción manual. Mantén la carpeta `media` junto a `TITÁN.html`. No requiere internet. Los módulos de diagnóstico y simulación conservan el código de la 0.4.0.
+
+# TITÁN · 0.6.5
+
+Abre **TITÁN.html** con un navegador moderno y pulsa **Simular conversión a manual** o **Simular caso cuadro Bosch M3**. No requiere instalar nada para la demo; no abre una conexión al coche ni sale a Internet. Es una interfaz portátil, no un instalador Windows nativo. Los archivos permanecen en el equipo, en memoria mientras se usa la pestaña; conserva los originales como historial.
 
 ## Nuevo en 0.4.0
 

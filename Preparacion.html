@@ -1,0 +1,24 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'"><title>Preparación ITV · TITÁN</title>
+<style>
+:root{color-scheme:dark;--text:#f4f6fb;--low:#b5c3d6;--line:#7da3d244;--blue:#a7d2ff}*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:radial-gradient(ellipse at 75% -18%,#20334f,transparent 58%),#10141c;color:var(--text);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+header,main{max-width:1080px;margin:auto;padding:20px 24px}header{padding-top:27px}
+a{color:var(--blue)}h1{font-size:clamp(2.4rem,6vw,4rem);line-height:1;letter-spacing:-.06em;margin:.2em 0}h2{font-size:1.28rem;margin-top:0}p,li{line-height:1.55}p{color:var(--low)}
+.tag{color:#8fc4ff;letter-spacing:.13em;font-weight:700;font-size:.73rem;margin-top:20px}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}button{background:#223a55;border:1px solid var(--line);border-radius:11px;padding:8px 11px;color:var(--text);font:inherit;cursor:pointer}
+:focus-visible{outline:2px solid #a7d2ff;outline-offset:3px}
+section{padding:18px 20px;margin-bottom:12px;border:1px solid var(--line);background:linear-gradient(145deg,#222f43,#181f2b);border-radius:18px}
+details{margin-top:12px}summary{cursor:pointer;font-weight:650}fieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;min-width:0}legend{font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;margin:6px 0}label{display:block;color:var(--low);font-size:.92rem}input,select,textarea{display:block;width:100%;margin-top:4px;padding:7px;border-radius:7px;border:1px solid var(--line);background:#10141c;color:var(--text);font:inherit}textarea{resize:vertical}li p{margin:3px 0}
+@media(max-width:540px){header,main{padding-inline:14px}section{padding:15px}}
+</style></head>
+<body><header><a href="TIT%C3%81N.html">← Volver a TITÁN</a><div class="tag">TITÁN · E46</div><h1>Preparación ITV</h1><p>Registra cómo está el coche hoy, prepara la inspección y verifica las correcciones después de hacerlas.</p></header>
+<main><form id="prep-form">
+<section><h2>1 · Configuración real</h2><p>Marca qué está montado, previsto o de serie. Un cambio previsto no cuenta como instalado.</p><div class="grid"><label>Identificador local del coche<input name="vehiculo" maxlength="100" placeholder="Ej. 330Ci"></label><label>Fecha de revisión<input name="fecha" type="date"></label></div><div id="prep-partes"></div></section>
+<section><h2>2 · Comprobaciones antes de la cita</h2><p>Introduce resultados observados, no valores supuestos. Si corriges una incidencia, registra cómo la comprobaste después.</p><div id="prep-controles"></div><nav><button id="prep-evaluar" type="button">Ver plan de revisión</button><button id="prep-guardar" type="button">Guardar ficha y plan</button></nav>
+<details><summary>Reabrir una ficha</summary><label>Archivo de ficha JSON<input id="prep-abrir" type="file" accept=".json,application/json"></label></details>
+<p id="prep-estado" role="status" aria-live="polite"></p></section>
+</form>
+<section id="prep-resultado" aria-label="Resultado de la revisión" hidden></section>
+<p><a href="https://industria.gob.es/Calidad-Industrial/vehiculos/Paginas/inspeccion-tecnica-vehiculos.aspx" target="_blank" rel="noopener noreferrer">Manual oficial ITV y versiones</a> · <a href="https://industria.gob.es/Calidad-Industrial/vehiculos/Paginas/homologacion-vehiculos.aspx" target="_blank" rel="noopener noreferrer">Información oficial de reformas</a></p>
+</main><script src="preparacion.js"></script><script src="preparacion-ui.js"></script></body></html>

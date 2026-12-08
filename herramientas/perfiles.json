@@ -1,4 +1,4 @@
 [
-  {"perfil":"E46 330Ci","motor_aportado":"M54B30","DME_aportada":"Siemens MS43","estado":"Pendiente de identificar HW, SW y ZUSB en ambas unidades","transmision_aportada":"Conversión de automático a manual. Sin cambios de codificación."},
-  {"perfil":"E46 323Ci","motor_aportado":"M52TUB25","DME_hipotesis":"Siemens MS42","estado":"Pendiente de identificación por etiqueta y lectura de diagnóstico"}
+  {"perfil":"E46 330Ci","motor":"M54B30","dme":"Siemens MS43","dme_origen":"aportada","transmision":"Conversión de automático a manual. Sin cambios de codificación.","estado":"Pendiente de identificar HW, SW y ZUSB en ambas unidades"},
+  {"perfil":"E46 323Ci","motor":"M52TUB25","dme":"Siemens MS42","dme_origen":"hipótesis","transmision":null,"estado":"Pendiente de identificación por etiqueta y lectura de diagnóstico"}
 ]

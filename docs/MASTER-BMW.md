@@ -1,0 +1,2 @@
+# Máster BMW: alcance de la revisión
+El Excel de Drive se mantiene intacto. Se examinó la estructura de sus cinco hojas y se contrastaron los datos de identificación y transmisión incorporados en Hardware y Performance. La hoja de cálculo HEX no se sustituye por fórmulas del libro; TITÁN conserva su calculadora genérica probada. Las direcciones del mapa de memoria, los ajustes de calibración y los pasos de escritura no se verificaron como aplicables y no se incorporan al programa. La procedencia de las afirmaciones añade contexto, no una autorización para intervenir.

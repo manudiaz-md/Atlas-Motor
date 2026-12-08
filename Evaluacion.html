@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Evaluación del motor | TITÁN</title>
+<style>
+:root{color-scheme:dark;--ink:#f1f6fc;--soft:#bdd0e3;--line:#345170;--blue:#8bd0ff}
+*{box-sizing:border-box}body{margin:0;background:#10141c;color:var(--ink);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+header,main{max-width:1070px;margin:auto;padding:20px}a{color:var(--blue)}h1{font-size:clamp(2rem,4vw,3rem);margin:.3em 0}p{color:var(--soft);line-height:1.55}.tag{color:var(--blue);font-weight:750;letter-spacing:.08em}
+section{padding:18px;border:1px solid var(--line);border-radius:18px;background:#1a2433;margin-bottom:16px}h2,h3{margin:0 0 .4em}h3{font-size:1.05rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:12px}
+.field{background:#101f31;border-radius:12px;padding:13px;border:1px solid var(--line)}label{display:block;margin:8px 0}
+input,textarea,select,button{font:inherit;background:#223a55;color:var(--ink);padding:8px;border:1px solid #547da3;border-radius:8px}
+textarea,select,input[type=text]{width:100%}textarea{min-height:60px;resize:vertical}button{cursor:pointer;margin:4px 8px 4px 0}
+.result{border-left:4px solid var(--blue);padding-left:12px}#report[data-tone=urgent]{border-color:#ff9b86}li{margin:6px 0;overflow-wrap:anywhere}
+</style>
+<header><a href="TIT%C3%81N.html">← Volver a TITÁN</a><p class="tag">TITÁN · BMW 330Ci M54B30</p><h1>Evaluación del motor</h1><p>Registra las evidencias del taller y de una conducción controlada. El resultado orienta el diagnóstico; nunca certifica que el coche esté listo para circular.</p></header>
+<main>
+<section><h2>Origen y seguridad</h2>
+<label>Tipo de registro <select id="mode"><option value="real">Registro manual de pruebas reales</option><option value="sim">Simulación</option></select></label>
+<label>Testigo rojo de presión, sobrecalentamiento, ruido metálico, humo intenso u otra alerta crítica durante la sesión
+<select id="alarm"><option value="">Sin comprobar</option><option value="no">No se observó en la sesión</option><option value="si">Sí, se observó</option></select></label>
+<p>Ante una alerta crítica, no hagas una prueba de carretera; si aparece circulando, detente en un lugar seguro y apaga el motor. Antes de salir, la persona responsable comprueba también frenos, dirección, neumáticos y condiciones para circular. Registra el recorrido con un acompañante o registrador; nunca manipules la pantalla al volante.</p>
+<button id="demoOK">Simular sesión sin alertas</button><button id="demoLow">Simular baja presión</button><button id="reset">Vaciar registro</button></section>
+<section><h2>1 · Lubricación en taller</h2>
+<div class="grid"><div class="field">
+<label>Presión medida en bar <input id="pressure" type="text" inputmode="decimal" maxlength="12" placeholder="Ej. 0,8"></label>
+<label><input id="gauge" type="checkbox"> Manómetro externo adecuado, no testigo ni temperatura</label>
+<label><input id="hot" type="checkbox"> Al ralentí, con el motor a temperatura de servicio</label></div>
+<div class="field"><label>Evidencia y condiciones <textarea id="oilEvidence" maxlength="400" placeholder="Referencia de la hoja de taller, fecha, rpm y temperatura o criterio usado para comprobar el estado térmico"></textarea></label>
+<p>El TIS del 330Ci M54 indica 0,5 bar mínimos en estas condiciones. Superar ese mínimo no descarta desgaste ni valida la lubricación a otro régimen.</p></div></div></section>
+<section><h2>2 · Taller y conducción</h2><p>Para cada resultado observado, anota la lectura o referencia de evidencia. Las señales deben identificarse por unidad, condición y origen; no presupongas que tu herramienta las lee todas.</p><div id="checks" class="grid"></div></section>
+<section><h2>3 · Resultado</h2><button id="evaluate">Calcular resultado</button><button id="export" disabled>Descargar informe JSON</button><div id="report" class="result" aria-live="polite"></div></section><section id="biblioteca"><h2>Biblioteca técnica · M54 / MS43</h2><p>Documentación BMW y alcance de cada referencia. Los resúmenes están en el programa; los enlaces abren los documentos en internet solo si los pulsas.</p><ol id="sources"></ol></section>
+</main>
+<script id="rules">
+"use strict";
+const checks=[
+ {id:"static",title:"Arranque en frío y ralentí caliente",hint:"Módulos leídos, averías antes/después, ralentí, tensión, temperaturas y evolución del calentamiento."},
+ {id:"mechanical",title:"Compresión y posibles desgastes",hint:"Valores de los seis cilindros y condiciones; si procede, prueba de fugas y por dónde pierde. No deducir desgaste por kilómetros ni por OBD."},
+ {id:"fuel",title:"Inyección, encendido y admisión",hint:"Correcciones de mezcla de ambos bancos, fallos por cilindro y condiciones. Si hay desvíos, contrastar con encendido, fugas y presión de combustible según el caso."},
+ {id:"road",title:"Conducción registrada",hint:"Ralentí caliente, velocidad estable, carga moderada y retención, donde sea seguro. Guardar rpm, carga, refrigerante y, si están disponibles, mezcla, fallos y VANOS objetivo/real. Sin pruebas al límite en carretera."}
+];
+const library={
+ manual:{title:"Manual del propietario BMW 330Ci Coupé 2001 · testigos, pág. 20",url:"https://www.carmanualsonline.info/bmw-330ci-coupe-2001-e46-owner-s-manual/?srch=stop+start",scope:"Qué hacer ante un testigo rojo de presión. Reproducción del manual BMW."},
+ oil:{title:"BMW AG TIS · 11 41, lubricación del 330Ci M54",url:"https://workshop-manuals.com/bmw/3_series_e46/330ci_m54_coupe/3_technical_data/11__engine_(m54)/40__oil_supply/1_td__oil_pump_with_strainer_and_drive_m54/",scope:"0,5 bar mínimos solo al ralentí con motor a temperatura de servicio. No usar para otro régimen."},
+ gauge:{title:"BMW AG TIS · Comprobación de presión en E46 M54",url:"https://workshop-manuals.com/bmw/3_series_e46/330i_m54_saloon/2_repair_instructions/11__engine_(m54)/40__oil_supply/1_ra__checking_engine_oil_pressure/page_678/",scope:"La presión se comprueba con manómetro; el testigo no es un dato en bar."},
+ mech:{title:"BMW Technical Training ST501 · Diagnóstico mecánico, pág. 39",url:"https://bmwtechinfo.bmwgroup.com/tech_training_manual/ST501%20Engine%20Technology.pdf#page=39",scope:"Compresión y prueba de fugas para localizar una pérdida de estanqueidad. No aplicar el ejemplo de la guía como umbral universal."},
+ fuel:{title:"BMW Technical Training ST036 · M54 / Siemens MS43, mezcla y fallos",url:"https://bmwtuning.co/wp-content/uploads/2023/08/BMW-M54-Training-Doc.pdf#page=25",scope:"Adaptaciones de mezcla y fallos de combustión. No demuestra qué pieza falla ni qué señales están disponibles en cada configuración."}
+};
+const minOil=0.5;
+function verdict(input){
+ const critical=[],issues=[],missing=[],ok=[];
+ if(input.alarm==="si")critical.push("Alerta crítica observada: detener la prueba.");
+ else if(input.alarm!=="no")missing.push("No consta comprobación de alertas críticas.");
+ const raw=String(input.pressure??"").trim();
+ const p=/^\d{1,2}(?:[.,]\d{1,3})?$/.test(raw)?Number(raw.replace(",",".")):NaN;
+ const meaningful=Number.isFinite(p)&&input.gauge===true&&input.hot===true;
+ if(meaningful&&p<minOil)critical.push(`Presión medida: ${p} bar. Por debajo de 0,5 bar al ralentí a temperatura de servicio, según TIS.`);
+ else if(meaningful&&String(input.oilEvidence??"").trim())ok.push(`Presión medida en las condiciones registradas: ${p} bar. No descarta desgaste ni evalúa otros regímenes.`);
+ else missing.push("Presión: falta una medición comparable con manómetro o documentar sus condiciones.");
+ for(const check of checks){
+  const entry=input.checks?.[check.id];
+  if(entry?.state==="alert")issues.push(check.title+(entry.evidence?.trim()?": "+entry.evidence.trim():": anomalía notificada, falta documentarla."));
+  else if(entry?.state==="ok"&&entry.evidence?.trim())ok.push(check.title+": "+entry.evidence.trim());
+  else missing.push(check.title+": sin evidencia suficiente.");
+ }
+ const label=critical.length?"Detener la prueba":issues.length?"Requiere revisión":missing.length?"No concluyente":"Sin alertas en las pruebas registradas";
+ const plan=[];
+ const add=(text,refs=[])=>plan.push({text,refs});
+ const absent=id=>input.checks?.[id]?.state!=="ok"||!input.checks?.[id]?.evidence?.trim();
+ if(critical.length){
+  add("Detén la prueba. Si estás circulando, para en un lugar seguro y apaga el motor. No reinicies ni sigas la prueba en carretera; consulta con el taller.",["manual"]);
+  if(input.alarm==="si")add("Identifica con el taller qué alerta apareció y en qué condiciones. No hagas funcionar el motor para reproducirla por tu cuenta.",["manual"]);
+  if((meaningful&&p<minOil)||input.alarm==="si")add("Si hubo aviso o lectura baja de aceite: revisar nivel y fugas con el motor parado; el taller contrasta la lectura mediante el procedimiento BMW antes de decidir si hay un problema de lubricación.",["oil","gauge"]);
+ } else {
+  if(input.alarm!=="no")add("Antes de cualquier salida, confirma si hubo testigos o señales críticas; si aparecieron, detén la prueba.",["manual"]);
+  const oilPending=!meaningful||!String(input.oilEvidence??"").trim();
+  if(oilPending)add("Completa en taller la medición de presión con manómetro. Guarda los bar, las rpm, la condición térmica y la referencia de la medición.",["oil","gauge"]);
+  if(absent("static"))add("Registra el arranque en frío y el ralentí caliente. Guarda los códigos y sus condiciones antes de borrar o tocar nada.",["fuel"]);
+  if(absent("mechanical"))add("Si hay desequilibrio o sospecha de desgaste, compara los seis cilindros en las mismas condiciones; confirma la causa de las diferencias con una prueba de fugas en taller.",["mech"]);
+  if(absent("fuel"))add("Cruza las correcciones de ambos bancos con los fallos por cilindro y con el régimen/carga. Comprueba encendido, admisión y alimentación antes de atribuir el fallo a un inyector.",["fuel"]);
+  if(input.checks?.road?.state==="alert")add("No repitas la conducción para forzar el síntoma. Revisa primero el registro y localiza en qué régimen y carga apareció.",["fuel"]);
+  else if(absent("road"))add(oilPending||input.alarm!=="no"||issues.length?"Pospón el registro en carretera. Primero completa o revisa los hallazgos de taller y deja que el técnico valore si procede salir.":"Si el técnico valida la seguridad del coche, registra a velocidad estable, carga moderada y retención con un acompañante o registrador; no manipules la pantalla al conducir.",[]);
+  if(!missing.length&&!issues.length)add("Guarda el informe como referencia. Si reaparece un síntoma, repite el tramo en condiciones comparables o vuelve a taller; este resultado no certifica el estado del coche.",[]);
+ }
+ return {label,tone:critical.length?"urgent":"normal",critical,issues,missing,ok,plan};
+}
+</script>
+<script>
+const el=id=>document.getElementById(id);
+function sourceLink(key){const a=document.createElement("a");a.href=library[key].url;a.textContent=library[key].title;a.target="_blank";a.rel="noopener noreferrer";return a}
+for(const [key,source] of Object.entries(library)){const li=document.createElement("li");li.append(sourceLink(key),document.createTextNode(" · "+source.scope));el("sources").append(li)}
+for(const c of checks){
+ const box=document.createElement("div");box.className="field";
+ const title=document.createElement("h3");title.textContent=c.title;box.append(title);
+ const status=document.createElement("select");status.id=c.id;status.setAttribute("aria-label",c.title+" — resultado");
+ for(const [key,value] of [["","Sin comprobar"],["ok","Sin anomalía observada"],["alert","Anomalía observada"]])status.add(new Option(value,key));
+ const label=document.createElement("label");label.textContent="Resultado";label.append(status);box.append(label);
+ const evidence=document.createElement("textarea");evidence.id=c.id+"Note";evidence.maxLength=400;evidence.placeholder=c.hint;
+ const elabel=document.createElement("label");elabel.textContent="Evidencia";elabel.append(evidence);box.append(elabel);el("checks").append(box);
+}
+const read=()=>({mode:el("mode").value,alarm:el("alarm").value,pressure:el("pressure").value,gauge:el("gauge").checked,hot:el("hot").checked,oilEvidence:el("oilEvidence").value,checks:Object.fromEntries(checks.map(c=>[c.id,{state:el(c.id).value,evidence:el(c.id+"Note").value}]))});
+function load(x){
+ for(const k of ["mode","alarm","pressure","oilEvidence"])el(k).value=x[k]??"";
+ for(const k of ["gauge","hot"])el(k).checked=x[k]===true;
+ for(const c of checks){el(c.id).value=x.checks?.[c.id]?.state??"";el(c.id+"Note").value=x.checks?.[c.id]?.evidence??"";}
+}
+function render(){
+ const input=read(),r=verdict(input),out=el("report");out.replaceChildren();out.dataset.tone=r.tone;
+ const h=document.createElement("h3");h.textContent=(input.mode==="sim"?"Simulación · ":"")+r.label;out.append(h);
+ for(const [title,values] of [["Alertas críticas",r.critical],["Hallazgos que requieren revisión",r.issues],["Datos pendientes",r.missing],["Evidencias registradas",r.ok]]){
+  if(!values.length)continue;
+  const titleEl=document.createElement("strong"),list=document.createElement("ul");titleEl.textContent=title;
+  for(const entry of values){const li=document.createElement("li");li.textContent=entry;list.append(li);}out.append(titleEl,list);
+ }
+ const planTitle=document.createElement("h3");planTitle.textContent="Plan de medidas, por orden";out.append(planTitle);
+ const planList=document.createElement("ol");
+ for(const step of r.plan){const li=document.createElement("li");li.textContent=step.text;
+ for(const key of step.refs){li.append(document.createTextNode(" "),sourceLink(key));}planList.append(li);}
+ out.append(planList);
+ el("export").disabled=false;
+ return {format:"atlas-motor-evaluacion/1",profile:"BMW 330Ci E46 M54B30",calculatedAt:new Date().toISOString(),input,result:r,sources:library};
+}
+const demo=(low)=>load({mode:"sim",alarm:"no",pressure:low?"0,3":"0,8",gauge:true,hot:true,oilEvidence:"Ejemplo ficticio de taller. No corresponde a un vehículo real.",checks:Object.fromEntries(checks.map(c=>[c.id,{state:low?"":"ok",evidence:low?"":"Evidencia ficticia del bloque «"+c.title+"»."}]))});
+el("evaluate").onclick=()=>render();el("demoOK").onclick=()=>{demo(false);render()};el("demoLow").onclick=()=>{demo(true);render()};
+el("reset").onclick=()=>{load({mode:"real"});el("report").replaceChildren();el("export").disabled=true};
+el("export").onclick=()=>{const blob=new Blob([JSON.stringify(render(),null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="TITÁN - Evaluacion.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)};
+document.addEventListener("input",()=>{el("report").replaceChildren();el("export").disabled=true});
+</script></html>
