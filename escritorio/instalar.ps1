@@ -24,14 +24,41 @@ try {
         } finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force } }
     }
     New-Item -ItemType Directory -Path $stage | Out-Null
-    Get-ChildItem -LiteralPath $source -Force | Where-Object { $_.Name -notin @('.github','pruebas','Instalar TITAN.cmd') } | ForEach-Object {
-        Copy-Item -LiteralPath $_.FullName -Destination $stage -Recurse -Force
+    $manifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'distribucion.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    function Copy-TitanFile([string]$relative){
+        if ($relative -notmatch '^[^:/\\.][^:\\?*<>|]*$' -or ($relative -split '/' | Where-Object { $_ -notmatch '^[\p{L}\p{N} _.-]+$' -or $_ -match '^\.' -or $_ -in @('node_modules','__pycache__') })) {
+            throw 'Ruta de distribucion no permitida.'
+        }
+        $from = Join-Path $source ($relative.Replace('/',[IO.Path]::DirectorySeparatorChar))
+        $item = Get-Item -LiteralPath $from -Force
+        $dir = $item.Directory
+        while ($dir -and $dir.FullName -ne $source) {
+            if ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'La distribucion contiene un enlace de directorio.' }
+            $dir = $dir.Parent
+        }
+        if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Se esperaba un archivo normal.' }
+        $dest = Join-Path $stage ($relative.Replace('/',[IO.Path]::DirectorySeparatorChar))
+        [IO.Directory]::CreateDirectory((Split-Path -Parent $dest)) | Out-Null
+        Copy-Item -LiteralPath $from -Destination $dest
     }
+    foreach ($item in (Get-ChildItem -LiteralPath $source -File)) {
+        if ($item.Name -ne 'Instalar TITAN.cmd' -and ($item.Extension -in $manifest.raiz.extensiones -or $item.Name -in $manifest.raiz.archivos)) { Copy-TitanFile $item.Name }
+    }
+    foreach ($group in $manifest.carpetas.PSObject.Properties) {
+        $folder = Join-Path $source $group.Name
+        if ((Get-Item -LiteralPath $folder -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'No se admiten carpetas enlazadas.' }
+        Get-ChildItem -LiteralPath $folder -Recurse -File | Where-Object { $_.Extension -in $group.Value } | ForEach-Object {
+            $rel=$_.FullName.Substring($source.Length+1).Replace([IO.Path]::DirectorySeparatorChar,'/')
+            if (-not ($rel -split '/' | Where-Object { $_ -match '^\.' -or $_ -in @('node_modules','__pycache__') })) { Copy-TitanFile $rel }
+        }
+    }
+    foreach ($relative in $manifest.archivos) { Copy-TitanFile $relative }
     $entry = Join-Path $stage 'escritorio\titan.cjs'
     if (-not (Test-Path -LiteralPath $entry -PathType Leaf)) { throw 'Faltan archivos: extrae todo el ZIP antes de instalar.' }
     $launch = Join-Path $stage 'escritorio\abrir.ps1'
     $desktop = [Environment]::GetFolderPath('DesktopDirectory')
     if (-not $desktop) { throw 'Windows no devolvio la carpeta Escritorio.' }
+    [IO.Directory]::CreateDirectory($desktop) | Out-Null
     $shell = New-Object -ComObject WScript.Shell
     $link = $shell.CreateShortcut((Join-Path $desktop 'TITAN.lnk'))
     $link.TargetPath = Join-Path $PSHOME 'powershell.exe'

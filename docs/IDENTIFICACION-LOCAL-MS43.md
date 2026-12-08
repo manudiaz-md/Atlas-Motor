@@ -8,3 +8,9 @@ El HTML normal conserva el modo sin conexión. El instalador per-user abre la va
 - Pruebas automáticas con respuestas ficticias. Falta validar en Windows x64 con .NET Framework 4.8 y con K+DCAN conectado a una MS43. No usar para la primera prueba física hasta revisar el código y confirmar el archivo de diagnóstico correcto.
  
 La emulación es una función separada y trabaja en copias de archivos, sin conexión al coche. La descarga de sus dependencias se verifica por huella y no recibe datos del vehículo.
+
+## Instalador y distribución
+
+`python herramientas/preparar-zip.py TITAN-Windows.zip` empaqueta solo el manifiesto de distribución, sin `.git`, `node_modules`, perfiles de diagnóstico BMW ni ejecutables externos. El instalador solo copia archivos del manifiesto y no requiere elevación. Tanto el instalador como el acceso directo usan `ExecutionPolicy Bypass` **solo para su proceso PowerShell**, sin cambiar la política permanente de Windows: el script continúa sin firma, por lo que debe proceder de esta distribución revisada.
+
+El workflow Windows prueba instalación y arranque con usuario estándar temporal, sin cable ni centralita. Que pase no demuestra comunicación física: documentar el modelo, tipo de consulta y resultado en el PR tras la primera lectura. No publicar la respuesta bruta, VIN ni números de serie.

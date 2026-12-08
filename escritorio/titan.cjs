@@ -14,7 +14,7 @@ const ASSET = {
   win32: ["win", "963ec38facd9ea5fb5604f0293d2d6f728915f5cd7627a2f15d8a4333ebcb50c"],
   linux: ["linux", "6836344371dae80f10a9b0dfb160fd71ae139dae816628ed68db2e404f07eeac"],
 };
-const MIME = { ".html":"text/html; charset=utf-8", ".js":"text/javascript; charset=utf-8", ".jpg":"image/jpeg", ".webp":"image/webp", ".png":"image/png", ".mp4":"video/mp4", ".csv":"text/csv; charset=utf-8", ".txt":"text/plain; charset=utf-8", ".md":"text/plain; charset=utf-8", ".json":"application/json; charset=utf-8", ".svg":"image/svg+xml" };
+const MIME = { ".html":"text/html; charset=utf-8", ".js":"text/javascript; charset=utf-8", ".jpg":"image/jpeg", ".webp":"image/webp", ".png":"image/png", ".mp4":"video/mp4", ".trc":"text/plain; charset=utf-8", ".csv":"text/csv; charset=utf-8", ".txt":"text/plain; charset=utf-8", ".md":"text/plain; charset=utf-8", ".json":"application/json; charset=utf-8", ".svg":"image/svg+xml" };
 const sha = bytes => createHash("sha256").update(bytes).digest("hex");
 const isSupported = () => process.arch === "x64" && Boolean(ASSET[process.platform]);
 async function emulator(dir) {

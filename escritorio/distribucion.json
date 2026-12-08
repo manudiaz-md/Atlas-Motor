@@ -1,0 +1,15 @@
+{
+  "raiz": {
+    "extensiones": [".html", ".js"],
+    "archivos": ["README.md", "LEEME.md", "EMPIEZA AQUÍ.txt", "Instalar TITAN.cmd"]
+  },
+  "carpetas": {
+    "docs": [".md", ".svg", ".jpg", ".jpeg", ".png", ".webp", ".txt"],
+    "media": [".mp4", ".jpg", ".jpeg", ".png", ".webp"],
+    "ejemplos": [".json", ".csv", ".trc"]
+  },
+  "archivos": [
+    "escritorio/distribucion.json", "escritorio/titan.cjs", "escritorio/diagnostico.cjs",
+    "escritorio/instalar.ps1", "escritorio/abrir.ps1", "herramientas/emular.cjs"
+  ]
+}
