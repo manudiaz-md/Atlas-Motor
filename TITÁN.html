@@ -400,7 +400,11 @@ function evaluarVoltajePrevio(valor){
 function revisarEvidencias(){
   const falta=gateItems.filter(([id])=>!$(id).checked).map(([,label])=>["Pendiente",label]);
   const tension=evaluarVoltajePrevio($("gateVoltage")?.value);
-  showList($("gateOutput"),[tension,...falta,["Sin escritura","Esta versión no escribe en la centralita."]]);
+  const completo=!falta.length&&tension[0]!=="Bloqueado por tensión";
+  const cierre=completo
+    ?["Pendiente de revisión humana","Marcar casillas y alcanzar el mínimo de tensión no valida el equipo ni autoriza la operación. Escritura no disponible."]
+    :["Sin escritura","Esta versión no escribe en la centralita."];
+  showList($("gateOutput"),[tension,...falta,cierre]);
 }
 $("reviewGate").addEventListener("click",revisarEvidencias);
 $("gateVoltage")?.addEventListener("input",revisarEvidencias);

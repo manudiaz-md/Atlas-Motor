@@ -128,6 +128,10 @@ test("ni con todas las casillas se habilita escritura",()=>{
   nodes.reviewGate.handlers.click();assert.match(rendered("gateOutput"),/Respaldo y lecturas repetidas/);
   for(const id of ["gateId","gateBackup","gateCheck","gatePower","gateRecover"])nodes[id].checked=true;
   nodes.reviewGate.handlers.click();
+  assert.match(rendered("gateOutput"),/Bloqueado por tensión/);
+  assert.doesNotMatch(rendered("gateOutput"),/revisión humana/);
+  nodes.gateVoltage.value="13,5";
+  nodes.reviewGate.handlers.click();
   assert.match(rendered("gateOutput"),/revisión humana/);
   assert.match(rendered("gateOutput"),/Escritura no disponible/);
 });
