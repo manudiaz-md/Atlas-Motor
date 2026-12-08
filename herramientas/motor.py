@@ -70,7 +70,7 @@ def comparar(a: bytes, b: bytes) -> dict:
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, add_help=False)
     p.add_argument("-h", "--ayuda", action="help", help="Muestra esta ayuda.")
-    p.add_argument("--version", "--versión", action="version", version="Atlas Motor IA 0.1.0")
+    p.add_argument("--version", "--versión", action="version", version="TITÁN (Atlas Motor) 0.6.5 · analizador BIN/EEPROM")
     sub = p.add_subparsers(dest="accion", required=True, title="Operaciones")
     ver = sub.add_parser("inspeccionar", help="Calcula tamaño y SHA-256.")
     ver.add_argument("archivo", type=Path)
