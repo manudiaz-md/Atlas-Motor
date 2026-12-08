@@ -22,7 +22,7 @@ La muestra contiene **11 pares** de posición real y objetivo por árbol. TITÁN
 
 ## Tensión mínima para programación
 
-Antes de iniciar una reprogramación o una actualización de la centralita, TITÁN exige **al menos 13,0 V de batería verificados**. Por debajo de ese mínimo, o sin medición válida, no se inicia. Alcanzar 13,0 V no sustituye la alimentación estabilizada, la compatibilidad verificada, el respaldo, los checksums ni el plan de recuperación. La revisión de esta versión acepta una medición manual; no mide por USB ni permite escribir.
+Antes de iniciar una reprogramación o una actualización de la centralita, TITÁN exige **al menos 13,0 V en la alimentación que reporta la centralita**. Por debajo de ese mínimo, o si la lectura de la centralita no está disponible o no es actual, no se inicia. No se sustituye por la tensión de los bornes de batería ni la del adaptador. Alcanzar 13,0 V no sustituye la alimentación estabilizada, la compatibilidad verificada, el respaldo, los checksums ni el plan de recuperación. La revisión de esta versión permite anotar manualmente la lectura de diagnóstico de la centralita; no la comprueba por USB ni permite escribir.
 
 [Guía completa y versiones](LEEME.md) · [Pruebas automatizadas](https://github.com/manudiaz-md/Atlas-Motor/actions/workflows/pruebas.yml)
 
