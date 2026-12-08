@@ -1,0 +1,13 @@
+TITÁN 0.6.5 | Integración Windows, primera entrega
+==================================================
+1. En un Windows x64, haz clic derecho en el ZIP y elige «Extraer todo».
+2. Abre «Instalar TITAN.cmd» dentro de la carpeta extraída. No necesita permisos de administrador. Necesita Internet para descargar Node de nodejs.org; la huella SHA-256 se comprueba antes de ejecutarlo.
+3. En adelante, abre «TITAN» desde el Escritorio. La interfaz se abre en tu navegador, pero el motor de TITÁN se ejecuta en tu ordenador. No hace falta abrir una terminal ni instalar Node manualmente.
+4. En Performance > Probar sin grabar, selecciona dos BIN completos compatibles de 512 KiB y pulsa «Ejecutar emulación local». El programa descarga del autor la versión 0.2.0 la primera vez, verifica su SHA-256, valida los cuatro checksums de los BIN y ejecuta la batería. Conserva evidencias y respaldos separados en %LOCALAPPDATA%\TITAN\Sesiones. No sube los BIN a Internet.
+5. En «Conexión en Windows», detecta y elige el COM del K+DCAN. Para «Identificar centralita MS43» debes tener activo el controlador del cable, .NET Framework 4.8 y el archivo MS430DS0.PRG de tu instalación autorizada en C:\EDIABAS\ECU. TITÁN obtiene el motor EdiabasLib de su publicación oficial la primera vez, verifica su SHA-256 y solo ejecuta la consulta IDENT. No necesitas un BIN. No instales paquetes BMW de procedencia dudosa.
+
+Validación: la pantalla, la ruta local y la interpretación de respuestas se prueban con datos simulados. Aún no se ha probado la lectura en el BMW ni la instalación en Windows. No consulta ni borra averías, no lee tensión, no codifica y no graba módulos. Si la respuesta se corta, la identificación queda sin confirmar.
+Fuentes: https://github.com/uholeschak/ediabaslib/releases/tag/binaries_20260607
+Documentación del motor: https://github.com/uholeschak/ediabaslib/blob/binaries_20260607/docs/EdiabasTest_parameters.md
+
+La emulación no prueba seguridad física ni autoriza a grabar. Número de versión de la base: 0.6.5. Esta variante se ofrece para revisión y no sustituye a la validación en Windows.
