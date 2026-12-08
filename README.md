@@ -20,11 +20,9 @@ La muestra contiene **11 pares** de posición real y objetivo por árbol. TITÁN
 - **BIN y calibración:** identificar determinadas versiones MS42/MS43, comparar mapas compatibles y comprobar checksums en las referencias documentadas.
 - **Prueba sin grabar:** revisar un archivo original y un candidato, y adjuntar el resultado de una simulación externa cuando sea compatible.
 
-## Bloqueo de seguridad
+## Tensión mínima para programación
 
-TITÁN no conecta al coche por USB en esta versión. No permite escribir ni reprogramar la centralita, aplicar cambios de codificación ni instalar actualizaciones de su firmware. Una comprobación o simulación favorable no desbloquea estas operaciones ni valida la seguridad de una calibración real.
-
-Motivo: TITÁN aún no dispone de un procedimiento de escritura y recuperación validado para la centralita exacta. Para reconsiderar el bloqueo en una versión futura harían falta compatibilidad de hardware y firmware verificada, copia íntegra y recuperable, checksums válidos, alimentación estable y un procedimiento de recuperación probado. Cumplir esas condiciones no habilita la escritura en esta versión.
+Antes de iniciar una reprogramación o una actualización de la centralita, TITÁN exige **al menos 13,0 V de batería verificados**. Por debajo de ese mínimo, o sin medición válida, no se inicia. Alcanzar 13,0 V no sustituye la alimentación estabilizada, la compatibilidad verificada, el respaldo, los checksums ni el plan de recuperación. La revisión de esta versión acepta una medición manual; no mide por USB ni permite escribir.
 
 [Guía completa y versiones](LEEME.md) · [Pruebas automatizadas](https://github.com/manudiaz-md/Atlas-Motor/actions/workflows/pruebas.yml)
 
