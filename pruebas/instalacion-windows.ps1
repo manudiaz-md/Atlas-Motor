@@ -45,8 +45,12 @@ try {
     $child = Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList $prefix -Credential $cred -LoadUserProfile -WorkingDirectory $stage -RedirectStandardOutput $out -RedirectStandardError $err -PassThru
     if (-not $child.WaitForExit(240000)) { Stop-Process -Id $child.Id -Force; throw 'La instalacion de prueba agoto el tiempo.' }
     if (Test-Path -LiteralPath $out) { Get-Content -LiteralPath $out }
-    if ($child.ExitCode -ne 0) { if (Test-Path -LiteralPath $err) { Get-Content -LiteralPath $err }; throw "Fallo de la instalacion como usuario estandar: $($child.ExitCode)" }
-    $installed = [IO.File]::ReadAllText((Join-Path $stage 'perfil.txt'))
+    $ready = Join-Path $stage 'perfil.txt'
+    if ((-not (Test-Path -LiteralPath $ready -PathType Leaf)) -or ($null -ne $child.ExitCode -and $child.ExitCode -ne 0)) {
+        if (Test-Path -LiteralPath $err) { Get-Content -LiteralPath $err }
+        throw "El usuario estandar no confirmo la instalacion: $($child.ExitCode)"
+    }
+    $installed = [IO.File]::ReadAllText($ready)
     $app = $null
     for ($i=0; $i -lt 30 -and -not $app; $i++) {
         $app = Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($installed,[StringComparison]::OrdinalIgnoreCase) } | Select-Object -First 1
