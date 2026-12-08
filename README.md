@@ -20,7 +20,9 @@ La muestra contiene **11 pares** de posición real y objetivo por árbol. TITÁN
 - **BIN y calibración:** identificar determinadas versiones MS42/MS43, comparar mapas compatibles y comprobar checksums en las referencias documentadas.
 - **Prueba sin grabar:** revisar un archivo original y un candidato, y adjuntar el resultado de una simulación externa cuando sea compatible.
 
-TITÁN no conecta al coche por USB en esta versión, no modifica firmware ni programa centralitas. Una simulación no valida la seguridad de una calibración real.
+## Bloqueo de seguridad
+
+TITÁN no conecta al coche por USB en esta versión. No permite escribir en la centralita, aplicar cambios de codificación ni instalar actualizaciones de su firmware. Una comprobación o simulación favorable no desbloquea estas operaciones ni valida la seguridad de una calibración real.
 
 [Guía completa y versiones](LEEME.md) · [Pruebas automatizadas](https://github.com/manudiaz-md/Atlas-Motor/actions/workflows/pruebas.yml)
 
