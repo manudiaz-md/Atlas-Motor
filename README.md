@@ -22,7 +22,9 @@ La muestra contiene **11 pares** de posición real y objetivo por árbol. TITÁN
 
 ## Bloqueo de seguridad
 
-TITÁN no conecta al coche por USB en esta versión. No permite escribir en la centralita, aplicar cambios de codificación ni instalar actualizaciones de su firmware. Una comprobación o simulación favorable no desbloquea estas operaciones ni valida la seguridad de una calibración real.
+TITÁN no conecta al coche por USB en esta versión. No permite escribir ni reprogramar la centralita, aplicar cambios de codificación ni instalar actualizaciones de su firmware. Una comprobación o simulación favorable no desbloquea estas operaciones ni valida la seguridad de una calibración real.
+
+Motivo: TITÁN aún no dispone de un procedimiento de escritura y recuperación validado para la centralita exacta. Para reconsiderar el bloqueo en una versión futura harían falta compatibilidad de hardware y firmware verificada, copia íntegra y recuperable, checksums válidos, alimentación estable y un procedimiento de recuperación probado. Cumplir esas condiciones no habilita la escritura en esta versión.
 
 [Guía completa y versiones](LEEME.md) · [Pruebas automatizadas](https://github.com/manudiaz-md/Atlas-Motor/actions/workflows/pruebas.yml)
 
