@@ -49,6 +49,7 @@ Abre **TITÁN.html** con un navegador moderno y pulsa **Simular conversión a ma
 - Mostrar gráfica y procedencia por señal, sin mezclar unidades o atribuir una muestra a un módulo sin lectura.
 - Lista de verificaciones deterministas de embrague, crucero, EGS, autorización de arranque y discrepancia de RPM en el Bosch M3.
 - Analizador anterior de BIN/EEPROM, separado: `python herramientas/motor.py comparar lectura1.bin lectura2.bin`. No valida checksum del fabricante ni compatibilidad para escribir.
+- Ayuda offline para reconstruir el perfil de checksums de otra versión MS43 (semilla y límites de bloque), separado: `node herramientas/buscar-checksum.cjs`. [Guía](docs/BUSCAR-CHECKSUM.md). No decide un perfil por sí solo; cada resultado hay que contrastarlo aparte.
 
 ## También incluido
 
