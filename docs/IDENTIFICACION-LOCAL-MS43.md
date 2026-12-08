@@ -14,3 +14,8 @@ La emulación es una función separada y trabaja en copias de archivos, sin cone
 `python herramientas/preparar-zip.py TITAN-Windows.zip` empaqueta solo el manifiesto de distribución, sin `.git`, `node_modules`, perfiles de diagnóstico BMW ni ejecutables externos. El instalador solo copia archivos del manifiesto y no requiere elevación. Tanto el instalador como el acceso directo usan `ExecutionPolicy Bypass` **solo para su proceso PowerShell**, sin cambiar la política permanente de Windows: el script continúa sin firma, por lo que debe proceder de esta distribución revisada.
 
 El workflow Windows prueba instalación y arranque con usuario estándar temporal, sin cable ni centralita. Que pase no demuestra comunicación física: documentar el modelo, tipo de consulta y resultado en el PR tras la primera lectura. No publicar la respuesta bruta, VIN ni números de serie.
+
+
+## Huella del ZIP de CI
+
+El workflow genera un ZIP reproducible y usa ese mismo archivo, sin volver a empaquetarlo, para la prueba de instalación. Solo si la instalación pasa, publica el ZIP y `SHA256.txt` como artefacto `TITAN-Windows-IDENT`. La huella que publica es la del ZIP interior `TITAN-Windows.zip`, no la del archivo exterior que descarga GitHub Actions. En PowerShell se puede contrastar con `Get-FileHash .\TITAN-Windows.zip -Algorithm SHA256`. El resumen del run indica el commit probado.

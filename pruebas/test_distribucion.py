@@ -1,5 +1,6 @@
 import importlib.util
 import shutil
+import os
 import tempfile
 import unittest
 import zipfile
@@ -33,3 +34,18 @@ class DistribucionTest(unittest.TestCase):
                 self.assertIn("TITAN Windows/escritorio/distribucion.json", names)
                 self.assertFalse(any(".git/" in x or "node_modules/" in x or "/pruebas/" in x for x in names))
                 self.assertFalse(any(x.lower().endswith((".exe", ".prg", ".bin")) for x in names))
+
+
+    def test_hash_reproducible_con_fechas_y_saltos_de_linea_distintos(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            source = base / "fuente"
+            shutil.copytree(ROOT, source, ignore=shutil.ignore_patterns(".git", "__pycache__", "node_modules"))
+            a, b = base / "a.zip", base / "b.zip"
+            pkg.package(source, a)
+            for rel in ("TITÁN.html", "escritorio/instalar.ps1", "docs/IDENTIFICACION-LOCAL-MS43.md"):
+                p = source / rel
+                p.write_bytes(p.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+                os.utime(p, (1800000000, 1800000000))
+            pkg.package(source, b)
+            self.assertEqual(a.read_bytes(), b.read_bytes())

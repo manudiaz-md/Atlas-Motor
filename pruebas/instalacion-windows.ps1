@@ -1,4 +1,4 @@
-param([string]$Modo = 'Preparar', [string]$Raiz = '')
+param([string]$Modo = 'Preparar', [string]$Raiz = '', [string]$Paquete = '')
 $ErrorActionPreference = 'Stop'
 
 if ($Modo -eq 'Usuario') {
@@ -34,10 +34,9 @@ try {
     & icacls.exe $stage /grant ("${name}:(OI)(CI)M") | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'No se pudo preparar la carpeta de la prueba.' }
     Copy-Item -LiteralPath $PSCommandPath -Destination (Join-Path $stage 'prueba.ps1')
-    $zip = Join-Path $stage 'titan.zip'
-    python herramientas/preparar-zip.py $zip
-    if ($LASTEXITCODE -ne 0) { throw 'No se pudo generar la distribucion.' }
-    Expand-Archive -LiteralPath $zip -DestinationPath $stage
+    if (-not $Paquete -or -not (Test-Path -LiteralPath $Paquete -PathType Leaf)) { throw 'Falta el ZIP generado por el workflow.' }
+    $hashAntes = (Get-FileHash -LiteralPath $Paquete -Algorithm SHA256).Hash
+    Expand-Archive -LiteralPath $Paquete -DestinationPath $stage
     $cred = [pscredential]::new("$env:COMPUTERNAME\$name",$p)
     $prefix = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + (Join-Path $stage 'prueba.ps1') + '" -Modo Usuario -Raiz "' + $stage + '"'
     $out = Join-Path $stage 'salida.txt'
@@ -63,6 +62,8 @@ try {
     if ($socket.LocalAddress -ne '127.0.0.1') { throw 'El motor no escucha exclusivamente en loopback.' }
     $response = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$($socket.LocalPort)/"
     if ($response.StatusCode -ne 200 -or $response.Content -notmatch 'desktop-diag-com') { throw 'No aparece la interfaz instalada.' }
+    if ((Get-FileHash -LiteralPath $Paquete -Algorithm SHA256).Hash -ne $hashAntes) { throw 'El ZIP cambio durante la prueba.' }
+    Write-Host ('ZIP instalado SHA-256: ' + $hashAntes.ToLowerInvariant())
     Write-Host 'Windows x64: ZIP, instalacion sin admin, acceso directo y servidor local verificados. No se conecto hardware.'
 } finally {
     if ($app) { Stop-Process -Id $app.ProcessId -Force -ErrorAction SilentlyContinue }

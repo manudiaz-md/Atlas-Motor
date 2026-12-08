@@ -17,6 +17,33 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+      - name: Generar el ZIP reproducible y fijar su huella
+        shell: powershell
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'TITAN-artefacto'
+          New-Item -ItemType Directory -Path $dir | Out-Null
+          $zip = Join-Path $dir 'TITAN-Windows.zip'
+          python herramientas/preparar-zip.py $zip
+          if ($LASTEXITCODE -ne 0) { throw 'No se pudo empaquetar TITAN.' }
+          $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          [IO.File]::WriteAllText((Join-Path $dir 'SHA256.txt'), "$hash  TITAN-Windows.zip`n", [Text.Encoding]::ASCII)
       - name: Instalar como usuario estándar y verificar arranque local
         shell: powershell
-        run: ./pruebas/instalacion-windows.ps1
+        run: ./pruebas/instalacion-windows.ps1 -Paquete (Join-Path $env:RUNNER_TEMP 'TITAN-artefacto\TITAN-Windows.zip')
+      - name: Volver a contrastar el ZIP instalado
+        shell: powershell
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'TITAN-artefacto'
+          $expected = ((Get-Content -LiteralPath (Join-Path $dir 'SHA256.txt')) -split ' ')[0]
+          $actual = (Get-FileHash -LiteralPath (Join-Path $dir 'TITAN-Windows.zip') -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -cne $expected) { throw 'La huella del archivo a publicar cambio.' }
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "ZIP probado: $actual (SHA-256); commit: $env:GITHUB_SHA"
+      - name: Publicar el ZIP exacto probado y su huella
+        uses: actions/upload-artifact@v4
+        with:
+          name: TITAN-Windows-IDENT
+          path: |
+            ${{ runner.temp }}/TITAN-artefacto/TITAN-Windows.zip
+            ${{ runner.temp }}/TITAN-artefacto/SHA256.txt
+          if-no-files-found: error
+          retention-days: 30

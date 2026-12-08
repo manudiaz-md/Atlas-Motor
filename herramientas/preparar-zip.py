@@ -32,15 +32,22 @@ def package(root, destination):
     required = {Path(p) for p in ("Instalar TITAN.cmd", "TITÁN.html", "Performance.html", *spec["archivos"])}
     if not required <= files:
         raise ValueError("Faltan archivos de instalación.")
-    with zipfile.ZipFile(destination, "w", zipfile.ZIP_DEFLATED) as z:
+    # No timestamps from the checkout, platform flags or zlib version affect the bytes.
+    with zipfile.ZipFile(destination, "w", zipfile.ZIP_STORED) as z:
         for rel in sorted(files):
             p = root / rel
             if not permitted(rel) or not p.is_file() or any((root / a).is_symlink() for a in [rel, *rel.parents]):
                 raise ValueError(f"No se admite en la distribución: {rel}")
             data = p.read_bytes()
-            if p.suffix.lower() in (".ps1", ".cmd"):
-                data = data.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
-            z.writestr("TITAN Windows/" + rel.as_posix(), data)
+            suffix = p.suffix.lower()
+            if suffix in {".ps1", ".cmd", ".js", ".cjs", ".md", ".txt", ".json", ".html", ".svg", ".trc", ".csv"}:
+                data = data.replace(b"\r\n", b"\n")
+                if suffix in {".ps1", ".cmd"}:
+                    data = data.replace(b"\n", b"\r\n")
+            info = zipfile.ZipInfo("TITAN Windows/" + rel.as_posix(), date_time=(2020, 1, 1, 0, 0, 0))
+            info.create_system = 3
+            info.external_attr = 0o100644 << 16
+            z.writestr(info, data)
     with zipfile.ZipFile(destination) as z:
         if z.testzip() is not None or any(not permitted(Path(n)) for n in z.namelist()):
             raise ValueError("No se pudo verificar el ZIP final.")
