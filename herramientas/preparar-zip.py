@@ -34,7 +34,7 @@ def package(root, destination):
         raise ValueError("Faltan archivos de instalación.")
     # No timestamps from the checkout, platform flags or zlib version affect the bytes.
     with zipfile.ZipFile(destination, "w", zipfile.ZIP_STORED) as z:
-        for rel in sorted(files):
+        for rel in sorted(files, key=lambda x: x.as_posix().encode("utf-8")):
             p = root / rel
             if not permitted(rel) or not p.is_file() or any((root / a).is_symlink() for a in [rel, *rel.parents]):
                 raise ValueError(f"No se admite en la distribución: {rel}")
