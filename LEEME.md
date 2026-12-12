@@ -1,3 +1,5 @@
+> **0.6.6 · Buscar checksum sin terminal.** Performance → Buscar perfil de checksum reconstruye el perfil de otra versión MS43 (antes solo por terminal, `node herramientas/buscar-checksum.cjs`) con la misma lógica y las mismas garantías: un solo BIN nunca pasa de «sin contrastar», y un candidato ambiguo no se elige solo. El CLI se mantiene para scripting, ahora reutilizando esa misma lógica (`buscar-checksum.js`) en vez de duplicarla. El analizador de BIN/EEPROM por terminal (`motor.py`) queda como herramienta interna de pruebas: la misma comparación (SHA-256, longitud, rangos de diferencias) ya estaba integrada en TITÁN → Copias BIN y EEPROM desde la 0.4.0.
+
 > **0.6.5 · Compatibilidad con el paquete oficial.** Usa la carpeta de escenarios estándar junto al ejecutable, sin confundirla con las pruebas adicionales.
 
 > **0.6.4 · Emulación local.** Performance → Probar sin grabar admite evidencias del comparador externo. [Cómo ejecutar y comprobar el alcance](docs/EMULACION.md). No escribe ni modifica ningún BIN.
@@ -32,7 +34,7 @@
 
 > **0.4.1 · Garaje.** La portada incorpora una animación local del 330Ci con reproducción manual. Mantén la carpeta `media` junto a `TITÁN.html`. No requiere internet. Los módulos de diagnóstico y simulación conservan el código de la 0.4.0.
 
-# TITÁN · 0.6.5
+# TITÁN · 0.6.6
 
 Abre **TITÁN.html** con un navegador moderno y pulsa **Simular conversión a manual** o **Simular caso cuadro Bosch M3**. No requiere instalar nada para la demo; no abre una conexión al coche ni sale a Internet. Es una interfaz portátil, no un instalador Windows nativo. Los archivos permanecen en el equipo, en memoria mientras se usa la pestaña; conserva los originales como historial.
 
@@ -48,8 +50,8 @@ Abre **TITÁN.html** con un navegador moderno y pulsa **Simular conversión a ma
 - Comparar dos sesiones JSON locales del mismo vehículo: códigos nuevos, persistentes y no vueltos a registrar, diferenciando los módulos que no se leyeron.
 - Mostrar gráfica y procedencia por señal, sin mezclar unidades o atribuir una muestra a un módulo sin lectura.
 - Lista de verificaciones deterministas de embrague, crucero, EGS, autorización de arranque y discrepancia de RPM en el Bosch M3.
-- Analizador anterior de BIN/EEPROM, separado: `python herramientas/motor.py comparar lectura1.bin lectura2.bin`. No valida checksum del fabricante ni compatibilidad para escribir.
-- Ayuda offline para reconstruir el perfil de checksums de otra versión MS43 (semilla y límites de bloque), separado: `node herramientas/buscar-checksum.cjs`. [Guía](docs/BUSCAR-CHECKSUM.md). No decide un perfil por sí solo; cada resultado hay que contrastarlo aparte.
+- Buscar perfil de checksum de otra versión MS43 (semilla y límites de bloque), ya en Performance → Buscar perfil de checksum. [Guía](docs/BUSCAR-CHECKSUM.md). No decide un perfil por sí solo; cada resultado hay que contrastarlo aparte. El equivalente por terminal (`node herramientas/buscar-checksum.cjs`) se mantiene para scripting, con la misma lógica.
+- `herramientas/motor.py` es el analizador de BIN/EEPROM previo a la interfaz web; queda como herramienta interna de pruebas, no hace falta para usar TITÁN. La misma comparación (SHA-256, longitud, rangos de diferencias) está en TITÁN → Copias BIN y EEPROM.
 
 ## También incluido
 
@@ -62,6 +64,8 @@ Abre **TITÁN.html** con un navegador moderno y pulsa **Simular conversión a ma
 ## Qué no hace
 
 No interpreta archivos nativos de ISTA, BMW Scanner o Klemme15. El importador admite solo el formato de los JSON de ejemplo. No diagnostica automáticamente todo el coche, no corrige codificación, no calibra, no flashea, no conecta USB, no extrae VIN y no integra todavía un servicio de IA. Los códigos de demo no son fallos BMW; no deben interpretarse como tales.
+
+Un único paso sigue exigiendo terminal aparte: la emulación comparativa de `Probar sin grabar` ([guía](docs/EMULACION.md)), porque ejecuta el binario oficial de un tercero (MS43 Emulator) para cada BIN. Un navegador no puede lanzar ni verificar ese ejecutable por motivos de seguridad del propio navegador, así que esta pieza no se puede traer a la interfaz sin empaquetar y redistribuir el emulador de otro proyecto, algo que esta versión no hace. Es la única herramienta externa que sigue siendo imprescindible; todo lo demás (BIN/EEPROM, checksums conocidos y ahora la búsqueda de perfiles nuevos) ya vive dentro de TITÁN.
 
 ## Próxima prueba con el coche
 

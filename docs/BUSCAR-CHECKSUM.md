@@ -3,11 +3,15 @@
 `checksums-ms43.js` solo tiene contrastado el perfil MS430069. Para otra versión
 (430037, 430055, 430056, 430064, 430066) hacen falta cuatro datos por cada uno de los
 cuatro cálculos (dos CRC16 y dos sumas de monitorización): dónde está la semilla, qué
-valor tiene, qué bloques cubre y dónde está el valor final almacenado. `herramientas/buscar-checksum.cjs`
-ayuda a deducir esos datos a partir de un BIN completo de 512 KiB y un valor objetivo ya
-conocido (por ejemplo, el que ya documenta la wiki de MS4X para esa dirección). No escribe
-nada y no decide un perfil por sí solo: cada resultado es una candidata que hay que
-contrastar con una segunda lectura y con la documentación de esa versión concreta.
+valor tiene, qué bloques cubre y dónde está el valor final almacenado. **Performance →
+Buscar perfil de checksum**, en TITÁN.html, ayuda a deducir esos datos a partir de un BIN
+completo de 512 KiB y un valor objetivo ya conocido (por ejemplo, el que ya documenta la
+wiki de MS4X para esa dirección), sin salir del navegador. `herramientas/buscar-checksum.cjs`
+ofrece la misma lógica por terminal, para quien prefiera encadenarla con scripts. Ninguna de
+las dos vías escribe nada ni decide un perfil por sí sola: cada resultado es una candidata
+que hay que contrastar con una segunda lectura y con la documentación de esa versión
+concreta. Los ejemplos de esta guía usan el CLI; en la interfaz web, cada operación es la
+misma acción con los BIN y el archivo de bloques cargados desde los campos del formulario.
 
 ## Por qué un solo BIN no basta
 
