@@ -205,9 +205,18 @@ try {
     if ($infs.Count -ne 2 -or @($infs | Where-Object { $_.elemento.Name -ieq 'ftdibus.inf' }).Count -ne 1 -or
         @($infs | Where-Object { $_.elemento.Name -ieq 'ftdiport.inf' }).Count -ne 1) { throw 'La exportación no trajo exactamente los dos INF de FTDI previstos.' }
     foreach ($inf in $infs) {
-        $catalogos = @(Get-ChildItem -LiteralPath $inf.elemento.DirectoryName -File -Filter '*.cat')
-        if ($catalogos.Count -ne 1 -or (Get-AuthenticodeSignature -LiteralPath $catalogos[0].FullName).Status -ne 'Valid') {
-            throw 'Falta un catálogo FTDI con firma válida. No se toca el software BMW.'
+        $textoInf = Get-Content -LiteralPath $inf.elemento.FullName -Raw
+        $versionInf = [regex]::Match($textoInf,'(?ims)^[ \t]*\[Version\][ \t]*\r?\n(.*?)(?=^[ \t]*\[|\z)')
+        $declara = @([regex]::Matches($versionInf.Groups[1].Value,'(?im)^[ \t]*CatalogFile(?:\.NTamd64)?[ \t]*=[ \t]*"?([A-Z0-9._-]+\.cat)"?[ \t]*(?:;[^\r\n]*)?\r?$') |
+            ForEach-Object {$_.Groups[1].Value} | Select-Object -Unique)
+        if ($declara.Count -ne 1) { throw "El INF $($inf.elemento.Name) no declara un único catálogo x64." }
+        $catalogo = Join-Path $inf.elemento.DirectoryName $declara[0]
+        if (!(Test-Path -LiteralPath $catalogo -PathType Leaf)) { throw "Falta el catálogo declarado por $($inf.elemento.Name)." }
+        Confirmar-RutaTitanSinEnlaces $catalogo
+        $firmaCat = Get-AuthenticodeSignature -LiteralPath $catalogo
+        if ($firmaCat.Status -ne 'Valid' -or
+            $firmaCat.SignerCertificate.GetNameInfo([Security.Cryptography.X509Certificates.X509NameType]::SimpleName,$false) -ne 'Microsoft Windows Hardware Compatibility Publisher') {
+            throw "Firma FTDI no válida para $($declara[0]): $($firmaCat.Status). No se toca el software BMW."
         }
     }
     $metadatos = [ordered]@{
