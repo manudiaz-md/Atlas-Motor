@@ -43,6 +43,11 @@ Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 Name: "agente"; Description: "Añadir también un acceso a TITÁN Agente"; Flags: unchecked
 
 [Files]
+Source: "{#Staging}\escritorio\estilo.css"; DestDir: "{app}\escritorio"; Flags: ignoreversion
+Source: "{#Staging}\escritorio\fuentes\inter.woff2"; DestDir: "{app}\escritorio\fuentes"; Flags: ignoreversion
+Source: "{#Staging}\escritorio\fuentes\inter-ofl.txt"; DestDir: "{app}\escritorio\fuentes"; Flags: ignoreversion
+Source: "{#Staging}\escritorio\fuentes\space-grotesk.woff2"; DestDir: "{app}\escritorio\fuentes"; Flags: ignoreversion
+Source: "{#Staging}\escritorio\fuentes\space-grotesk-ofl.txt"; DestDir: "{app}\escritorio\fuentes"; Flags: ignoreversion
 ; No se empaquetan datos de usuario ni herramientas de terceros instaladas.
 Source: "{#Launcher}"; DestDir: "{app}"; DestName: "TITAN.exe"; Flags: ignoreversion
 Source: "{#Staging}\Abrir TITAN Agente.cmd"; DestDir: "{app}"; Flags: ignoreversion

@@ -10,6 +10,11 @@ const { makeWorkshop, WorkshopError, orientativa } = require('../escritorio/tall
 const { makeEnsayos } = require('../escritorio/ensayos-e46.cjs');
 
 const projectRoot = path.join(__dirname, '..');
+const uiAssets = Object.freeze({
+  'escritorio/estilo.css': 'text/css; charset=utf-8',
+  'escritorio/fuentes/inter.woff2': 'font/woff2',
+  'escritorio/fuentes/space-grotesk.woff2': 'font/woff2',
+});
 const legacyStatic = Object.freeze({
   'Banco.html': 'paginas/banco.html',
   'Codificacion.html': 'paginas/codificacion.html',
@@ -142,6 +147,12 @@ function start(options = {}) {
         name = decodeURIComponent(req.url.slice(1));
       } catch {
         return send(400, {});
+      }
+      if (Object.hasOwn(uiAssets, name)) {
+        const asset = path.join(projectRoot, name);
+        const stat = fs.lstatSync(asset, { throwIfNoEntry: false });
+        if (!stat?.isFile() || stat.isSymbolicLink()) return send(404, {});
+        return send(200, fs.readFileSync(asset), uiAssets[name]);
       }
       if (Object.hasOwn(legacyStatic, name)) {
         const target = legacyStatic[name];

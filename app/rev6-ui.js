@@ -164,6 +164,13 @@ function errText(e) {
     (translated ? ' Traducción orientativa: ' + translated : '')
   );
 }
+function faultStatus(f) {
+  if (f.presente === true || f.presente === 'SI' || f.presente === 'VORHANDEN')
+    return 'Presente ahora';
+  if (/sporadisch/i.test([f.tipo, f.texto].join(' '))) return 'Intermitente';
+  if (/statisch/i.test([f.tipo, f.texto].join(' '))) return 'Estática';
+  return 'Estado sin dato';
+}
 function renderFaults(place, faults) {
   place.replaceChildren();
   if (!Array.isArray(faults)) {
@@ -174,27 +181,61 @@ function renderFaults(place, faults) {
     place.append(node('p', 'Sin averías devueltas por esta lectura.', 'good'));
     return;
   }
+  const wrap = node('div', null, 'fault-table-wrap'),
+    table = node('table', null, 'fault-table');
+  const head = node('thead'),
+    labels = node('tr'),
+    body = node('tbody');
+  for (const name of ['Código', 'Qué pasa', 'Estado', 'Veces', 'Agente IA']) {
+    const cell = node('th', name);
+    cell.scope = 'col';
+    labels.append(cell);
+  }
+  head.append(labels);
   for (const f of faults) {
-    const block = node('div', null, 'fault');
-    block.append(
-      node(
-        'p',
-        'Código ' +
-          fmt(f.codigo) +
-          (f.frecuencia != null ? ' · frecuencia ' + fmt(f.frecuencia) : '') +
-          (f.tipo ? ' · ' + fmt(f.tipo) : ''),
-        'muted',
-      ),
-      node('p', fmt(f.texto)),
+    const row = node('tr'),
+      meaning = node('td'),
+      stat = node('td'),
+      link = node('a', 'Preguntar a la IA', 'pill');
+    link.href = '#agente-ia';
+    meaning.append(
       node(
         'p',
         'Traducción orientativa: ' +
-          (translation(f.orientativa) || 'Sin equivalencia en el glosario.'),
+          (translation(f.orientativa) || 'sin equivalencia en el glosario.'),
         'translations',
       ),
+      node('p', fmt(f.texto), 'muted'),
     );
-    place.append(block);
+    const status = faultStatus(f);
+    stat.append(
+      node(
+        'span',
+        status,
+        'chip ' +
+          (status === 'Presente ahora'
+            ? 'danger'
+            : status === 'Intermitente'
+              ? 'warning'
+              : 'unread'),
+      ),
+    );
+    const assistant = node('td');
+    assistant.append(link);
+    row.append(
+      node('td', fmt(f.codigo), 'num'),
+      meaning,
+      stat,
+      node('td', f.frecuencia == null ? 'Sin dato' : fmt(f.frecuencia), 'num'),
+      assistant,
+    );
+    for (const [i, cell] of [...row.children].entries())
+      cell.dataset.col = labels.children[i].textContent;
+    body.append(row);
   }
+  table.append(head, body);
+  wrap.append(table);
+  place.append(wrap);
 }
 function refresh(s) {
   for (const [id, b] of s.controls) {
@@ -217,8 +258,26 @@ function lock(flag) {
   for (const e of [mode, target, volts, charger, byId('cargar-ejemplo'), byId('update')])
     e.disabled = flag;
   for (const s of states.values()) refresh(s);
+  syncHeader();
 }
 function report(s, r) {
+  lastRead = new Date();
+  if (r.identidad) s.identRead = true;
+  if (s.moduleChips && r.variante) {
+    s.moduleChips.variant.textContent = 'Variante ' + fmt(r.variante);
+    s.moduleChips.variant.className = 'chip';
+    const version = Array.isArray(r.identidad)
+      ? r.identidad.find((x) => x.clave === 'ID_SW_NR')?.valor
+      : r.identidad?.ID_SW_NR;
+    if (version != null) s.moduleChips.software.textContent = 'Software ' + fmt(version);
+  }
+  if (s.moduleChips && r.copia) {
+    s.moduleChips.copy.textContent = 'Copia de la sesión guardada';
+    s.moduleChips.copy.className = 'chip ok';
+  }
+  if (Array.isArray(r.averias)) s.latestFaults = r.averias;
+  if (Array.isArray(r.despues)) s.latestFaults = r.despues;
+  if (Array.isArray(r.lectura)) s.latestLive = r.lectura;
   if (r.identidad && typeof r.identidad === 'object') {
     s.ident.replaceChildren();
     const values = Array.isArray(r.identidad)
@@ -293,6 +352,14 @@ async function action(s, id, confirmed = false) {
     return false;
   }
   lock(true);
+  s.reading = true;
+  dashboard();
+  const taskTimer = activeRead
+    ? null
+    : setTimeout(
+        () => showTask((catalogAction(s, id)?.nombre || id) + ' · ' + s.item.nombre),
+        2000,
+      );
   s.notice.textContent = '';
   try {
     const r = await post('/taller/accion', payload(s, id, confirmed));
@@ -302,6 +369,11 @@ async function action(s, id, confirmed = false) {
       s.capture.textContent = 'Grabando muestras para CSV.';
     }
     if (id === 'guardar-csv') s.recording = false;
+    if (s.history)
+      s.history.textContent =
+        'Última operación de esta sesión: ' +
+        (catalogAction(s, id)?.nombre || id) +
+        (r.modo === 'demo' ? ' · Simulación' : '');
     s.result.textContent =
       (r.modo === 'demo' ? 'Simulación · ' : '') +
       'Operación completada: ' +
@@ -312,7 +384,11 @@ async function action(s, id, confirmed = false) {
     s.notice.textContent = errText(e);
     return false;
   } finally {
+    clearTimeout(taskTimer);
+    if (!activeRead) showTask('');
+    s.reading = false;
     lock(false);
+    dashboard();
   }
 }
 function requestConfirm(title, text) {
@@ -360,6 +436,128 @@ function playPolling(s) {
   };
   void tick();
 }
+
+function moduleTabs(section, s, groups, grid, line, evidence, evidenceAvailable) {
+  const tabs = [
+    ['resumen', 'Resumen'],
+    ['averias', 'Averías'],
+    ['vivo', 'Datos en vivo'],
+    ['pruebas', 'Pruebas'],
+    ['servicio', 'Servicio y ajustes'],
+    ['codificacion', 'Codificación'],
+    ['historial', 'Historial'],
+  ];
+  const breadcrumb = node('nav', null, 'breadcrumbs');
+  breadcrumb.setAttribute('aria-label', 'Ruta del módulo');
+  for (const [id, label] of [
+    ['inicio', 'Inicio'],
+    ['modulos', 'Módulos'],
+  ]) {
+    const link = node('a', label);
+    link.href = '#' + id;
+    breadcrumb.append(link, node('span', '/'));
+  }
+  breadcrumb.append(node('span', s.item.nombre));
+  section.prepend(breadcrumb);
+  const chips = node('div', null, 'actions module-chips');
+  const copy = node('span', 'Sin copia de la sesión', 'chip unread');
+  const variant = node('span', 'Variante sin leer', 'chip unread');
+  const software = node('span', 'Software sin leer', 'chip unread');
+  chips.append(
+    variant,
+    software,
+    copy,
+    node('span', s.item.banco ? 'Banco disponible' : 'Sin pieza de banco conocida', 'chip'),
+  );
+  s.moduleChips = { variant, software, copy };
+  section.querySelector('h2').after(chips);
+  const bar = node('div', null, 'module-tabs');
+  bar.setAttribute('role', 'tablist');
+  bar.setAttribute('aria-label', 'Vistas del módulo');
+  const buttons = [],
+    panes = new Map();
+  const select = (index, focus = false) => {
+    for (const [i, b] of buttons.entries()) {
+      b.setAttribute('aria-selected', String(index === i));
+      b.tabIndex = index === i ? 0 : -1;
+      panes.get(tabs[i][0]).hidden = index !== i;
+    }
+    if (focus) buttons[index].focus();
+  };
+  for (const [index, [id, label]] of tabs.entries()) {
+    const b = button(label, () => select(index), true),
+      pane = node('div', null, 'module-pane');
+    b.setAttribute('role', 'tab');
+    b.id = 'tab-' + s.item.id + '-' + id;
+    pane.setAttribute('role', 'tabpanel');
+    pane.id = 'pane-' + s.item.id + '-' + id;
+    pane.tabIndex = 0;
+    b.setAttribute('aria-controls', pane.id);
+    pane.setAttribute('aria-labelledby', b.id);
+    buttons.push(b);
+    panes.set(id, pane);
+    bar.append(b);
+  }
+  bar.addEventListener('keydown', (e) => {
+    const i = buttons.indexOf(document.activeElement);
+    if (i < 0) return;
+    const k = {
+      ArrowRight: (i + 1) % tabs.length,
+      ArrowLeft: (i + tabs.length - 1) % tabs.length,
+      Home: 0,
+      End: tabs.length - 1,
+    };
+    if (Object.hasOwn(k, e.key)) {
+      e.preventDefault();
+      select(k[e.key], true);
+    }
+  });
+  const a = panes.get('averias'),
+    v = panes.get('vivo'),
+    r = panes.get('resumen');
+  const actions = node('div', null, 'actions');
+  const read = s.controls.get('leer-averias'),
+    del = s.controls.get('borrar-averias');
+  if (read) {
+    read.textContent = 'Leer de nuevo';
+    actions.append(read);
+  }
+  if (del) {
+    del.textContent = 'Borrar averías';
+    del.classList.add('danger');
+    actions.append(del);
+  }
+  a.append(actions);
+  if (del)
+    a.append(
+      node('p', 'TITÁN guarda las averías antes de borrar, y vuelve a leerla después.', 'muted'),
+    );
+  a.append(s.faults.parentElement);
+  if (evidenceAvailable) v.append(line, evidence);
+  v.append(s.live.parentElement);
+  for (const [group, tab] of [
+    ['vivo', 'vivo'],
+    ['pruebas', 'pruebas'],
+    ['servicio', 'servicio'],
+  ]) {
+    const block = groups.querySelector('[data-grupo="' + group + '"]');
+    if (block) panes.get(tab).prepend(block);
+    else if (tab !== 'vivo')
+      panes.get(tab).append(node('p', 'No hay funciones con ficha disponible en esta sección.'));
+  }
+  r.append(groups, grid);
+  panes
+    .get('codificacion')
+    .append(node('p', 'La codificación en TITÁN se prepara sin escribir en el vehículo.'));
+  const prep = node('a', 'Ir a Codificación', 'pill');
+  prep.href = '#codificacion';
+  panes.get('codificacion').append(prep);
+  s.history = node('p', 'No hay operaciones registradas en esta vista durante la sesión.');
+  panes.get('historial').append(s.history);
+  section.append(bar, ...panes.values());
+  select(0);
+}
+
 function makeSection(item, index) {
   const section = node('section');
   section.id = item.id;
@@ -435,7 +633,7 @@ function makeSection(item, index) {
   s.startCsv = button('Grabar CSV', () => action(s, 'iniciar-csv'), true);
   s.saveCsv = button('Guardar CSV', () => action(s, 'guardar-csv'), true);
   line.append(s.play, s.stop, s.startCsv, s.saveCsv);
-  const pendientes = node('div', null, 'muted pending-list');
+  const pendientes = node('details', null, 'muted pending-list');
   if (item.pendientes?.length) {
     const ul = node('ul');
     for (const p of item.pendientes) {
@@ -443,11 +641,19 @@ function makeSection(item, index) {
       const why = asText(p.falta ?? p.explicacion ?? p.nota);
       ul.append(node('li', title + (why ? ' · ' + why : '')));
     }
-    pendientes.append(node('h3', 'Pendiente de ficha'), ul);
+    pendientes.append(node('summary', item.pendientes.length + ' funciones esperan ficha'), ul);
   }
   if (s.controls.size) {
-    section.append(groups, note, result, grid);
-    if (item.acciones.some((a) => a.id === 'datos-vivo')) section.append(line, evidence);
+    section.append(note, result);
+    moduleTabs(
+      section,
+      s,
+      groups,
+      grid,
+      line,
+      evidence,
+      item.acciones.some((a) => a.id === 'datos-vivo'),
+    );
   } else {
     section.append(node('p', 'No hay trabajos con ficha aprobada para ejecutar en TITÁN.', 'note'));
   }
@@ -503,9 +709,21 @@ modules.forEach(([id, nombre], index) => {
   );
 });
 function resetView() {
+  lastRead = null;
   for (const s of states.values()) {
     stopPolling(s);
     s.copia = null;
+    s.identRead = false;
+    s.latestFaults = null;
+    s.latestLive = null;
+    if (s.moduleChips) {
+      s.moduleChips.variant.textContent = 'Variante sin leer';
+      s.moduleChips.software.textContent = 'Software sin leer';
+      s.moduleChips.copy.textContent = 'Sin copia de la sesión';
+      for (const chip of Object.values(s.moduleChips)) chip.className = 'chip unread';
+    }
+    if (s.history)
+      s.history.textContent = 'No hay operaciones registradas en esta vista durante la sesión.';
     s.recording = false;
     s.copy.replaceChildren(node('p', 'Aún no hay copia guardada.'));
     s.ident.replaceChildren(node('p', 'Aún sin identificar.'));
@@ -514,6 +732,7 @@ function resetView() {
     for (const n of [s.result, s.notice, s.capture]) n.textContent = '';
     refresh(s);
   }
+  dashboard();
 }
 mode.addEventListener('change', async () => {
   if (ensayoActivo()) {
@@ -547,6 +766,8 @@ byId('update').addEventListener('click', async () => {
   p.textContent = 'Comprobando cable y configuración local…';
   try {
     const data = await post('/estado');
+    cablePresent = !!data.k;
+    syncHeader();
     p.textContent =
       (data.k ? 'K+DCAN detectado en COM1.' : 'No se detecta K+DCAN en COM1.') +
       ' ' +
@@ -569,7 +790,7 @@ byId('cargar-ejemplo').addEventListener('click', async () => {
     resetView();
   }
   for (const id of ['identificar', 'leer-averias', 'datos-vivo']) if (!(await action(s, id))) break;
-  document.getElementById('motor')?.scrollIntoView();
+  location.hash = 'motor';
 });
 document.querySelectorAll('button[data-app]').forEach((b) =>
   b.addEventListener('click', async () => {
@@ -665,3 +886,222 @@ byId('ensayo-iniciar').addEventListener('click', async () => {
 });
 byId('ensayo-paso').addEventListener('click', () => ensayoAccion('paso', true));
 byId('ensayo-parar').addEventListener('click', () => ensayoAccion('parar', true));
+
+let activeRead = null,
+  lastRead = null,
+  cablePresent = null;
+const availableReads = () => [...states.values()].filter((s) => allowedInView(s, 'identificar'));
+function syncHeader() {
+  const simulated = currentMode() === 'demo';
+  byId('chip-modo').textContent = simulated
+    ? 'Simulación'
+    : target.value === 'banco'
+      ? 'Banco'
+      : 'Coche';
+  const c = byId('chip-cable');
+  c.textContent =
+    cablePresent === null
+      ? 'Cable sin comprobar'
+      : cablePresent
+        ? 'K+DCAN · COM1'
+        : 'K+DCAN no detectado';
+  c.className = 'chip ' + (cablePresent ? 'ok' : 'unread');
+  byId('chip-tension').textContent =
+    !simulated && volts.value !== ''
+      ? volts.value.replace('.', ',') + ' V · declarada'
+      : 'Batería sin dato';
+  byId('leer-todo').disabled = busy || !!activeRead || availableReads().length === 0;
+}
+function showTask(label, percent = null, stop = false) {
+  const p = byId('tarea-progreso');
+  byId('tarea-global').hidden = !label;
+  byId('tarea-nombre').textContent = label;
+  byId('tarea-detener').hidden = !stop;
+  if (percent === null) {
+    p.removeAttribute('value');
+    p.removeAttribute('aria-valuenow');
+    byId('tarea-porcentaje').textContent = '';
+  } else {
+    p.value = percent;
+    p.setAttribute('aria-valuenow', String(percent));
+    byId('tarea-porcentaje').textContent = percent + ' %';
+  }
+}
+function dashboard() {
+  syncHeader();
+  let modulesRead = 0,
+    faultsCount = 0;
+  const liveFaults = [];
+  for (const s of states.values()) {
+    const links = document.querySelectorAll(
+      '[data-map-module="' + s.item.id + '"],.module-nav a[href="#' + s.item.id + '"]',
+    );
+    const counted = Array.isArray(s.latestFaults);
+    const status = s.reading
+      ? 'reading'
+      : !counted
+        ? 'unread'
+        : s.latestFaults.length
+          ? 'danger'
+          : 'ok';
+    for (const link of links) {
+      link.dataset.status = status;
+      let caption = link.querySelector('small');
+      if (!caption) {
+        caption = node('small');
+        link.append(caption);
+      }
+      caption.textContent = s.reading
+        ? 'Leyendo…'
+        : !counted
+          ? s.identRead
+            ? 'Identificado'
+            : 'Sin leer'
+          : s.latestFaults.length + (s.latestFaults.length === 1 ? ' avería' : ' averías');
+    }
+    if (!counted) continue;
+    modulesRead++;
+    faultsCount += s.latestFaults.length;
+    for (const f of s.latestFaults)
+      if (faultStatus(f) !== 'Estado sin dato') liveFaults.push([s.item.nombre, f]);
+  }
+  byId('dashboard-title').textContent = !modulesRead
+    ? lastRead
+      ? 'Lecturas parciales en esta sesión'
+      : 'El coche aún no se ha leído'
+    : faultsCount +
+      (faultsCount === 1 ? ' avería registrada' : ' averías registradas') +
+      ' · ' +
+      modulesRead +
+      ' de ' +
+      states.size +
+      ' módulos leídos';
+  byId('dashboard-last').textContent = lastRead
+    ? 'Última respuesta: ' +
+      new Intl.DateTimeFormat('es-ES', { dateStyle: 'short', timeStyle: 'short' }).format(
+        lastRead,
+      ) +
+      (currentMode() === 'demo' ? ' · Simulación' : '')
+    : 'Sin lecturas en esta sesión.';
+  const faults = byId('dashboard-faults');
+  faults.replaceChildren();
+  if (!modulesRead) faults.append(node('p', 'Aún no hay una lectura de averías en esta sesión.'));
+  else if (!liveFaults.length)
+    faults.append(
+      node(
+        'p',
+        faultsCount
+          ? 'Hay averías registradas, pero no se ha confirmado que estén presentes ahora.'
+          : 'Las lecturas de esta sesión no han devuelto averías.',
+      ),
+    );
+  for (const [module, fault] of liveFaults) {
+    const card = node('article', null, 'fault');
+    card.append(
+      node('h3', module + ' · ' + fmt(fault.codigo)),
+      node(
+        'span',
+        faultStatus(fault),
+        'chip ' + (faultStatus(fault) === 'Presente ahora' ? 'danger' : 'warning'),
+      ),
+    );
+    if (fault.frecuencia != null)
+      card.append(node('p', 'Veces: ' + fmt(fault.frecuencia), 'muted'));
+    card.append(
+      node('p', fmt(fault.texto)),
+      node(
+        'p',
+        'Traducción orientativa: ' +
+          (translation(fault.orientativa) || 'sin equivalencia en el glosario.'),
+        'translations',
+      ),
+    );
+    faults.append(card);
+  }
+  const live = states.get('motor')?.latestLive ?? [];
+  const definitions = {
+    rpm: /^(?:rpm|sim_rpm|motor_rpm|drehzahl|status_nmot)$/i,
+    temperatura: /^(?:temp_refrigerante|sim_refrigerante|coolant|coolant_temp|status_tmot)$/i,
+    vanos: /^(?:vanos_adm_diferencia|vanos_adm_delta)$/i,
+    mezcla: /^(?:correccion_mezcla|fuel_trim)$/i,
+  };
+  for (const m of document.querySelectorAll('[data-gauge]')) {
+    const match = live.find((s) => definitions[m.dataset.gauge]?.test(s.clave));
+    m.textContent = match ? fmt(match.valor) : 'Sin dato';
+    const scale = { rpm: 8000, temperatura: 140, vanos: 30, mezcla: 25 }[m.dataset.gauge];
+    const bar = m.parentElement.querySelector('progress');
+    const num = match && match.valor !== '' ? Number(String(match.valor).replace(',', '.')) : NaN;
+    bar.hidden = !Number.isFinite(num);
+    if (!bar.hidden) {
+      bar.max = scale;
+      bar.value = Math.min(Math.abs(num), scale);
+      bar.setAttribute('aria-label', m.parentElement.querySelector('h3').textContent);
+    }
+  }
+}
+function openView() {
+  const hash = location.hash.slice(1) || 'inicio';
+  const selected = states.has(hash) ? 'modulos' : hash;
+  const views = [...document.querySelectorAll('[data-view]')];
+  if (!views.some((s) => s.dataset.view === selected)) return;
+  for (const v of views) v.hidden = v.dataset.view !== selected;
+  for (const s of states.values()) {
+    const el = byId(s.item.id);
+    if (el) el.hidden = states.has(hash) && hash !== s.item.id;
+  }
+  for (const a of document.querySelectorAll('.app-nav a,.module-nav a')) {
+    if (a.getAttribute('href') === '#' + (a.closest('.app-nav') ? selected : hash))
+      a.setAttribute('aria-current', 'location');
+    else a.removeAttribute('aria-current');
+  }
+  const mobile = matchMedia('(max-width: 899px)').matches;
+  document.querySelector('.nav-disclosure').open = !mobile;
+  document.querySelector('.module-nav').hidden = selected !== 'modulos';
+  if (selected === 'programas') byId('programas').open = true;
+  if (location.hash) byId('contenido').focus({ preventScroll: true });
+}
+async function readAllModules() {
+  if (busy || activeRead) return;
+  if (currentMode() === 'fisico' && !agreedPhysical) {
+    location.hash = 'ajustes';
+    byId('aviso-sesion').textContent = 'Confirma la conexión física antes de leer.';
+    return;
+  }
+  const selected = availableReads();
+  if (!selected.length) return;
+  const sequence = { stop: false };
+  activeRead = sequence;
+  syncHeader();
+  try {
+    for (const [i, s] of selected.entries()) {
+      if (sequence.stop) break;
+      showTask(
+        'Leyendo el coche · módulo ' + (i + 1) + ' de ' + selected.length + ' · ' + s.item.nombre,
+        Math.round((100 * i) / selected.length),
+        true,
+      );
+      if (!(await action(s, 'identificar'))) break;
+      if (!sequence.stop && allowedInView(s, 'leer-averias') && !(await action(s, 'leer-averias')))
+        break;
+    }
+  } finally {
+    activeRead = null;
+    showTask('');
+    dashboard();
+  }
+}
+byId('leer-todo').addEventListener('click', readAllModules);
+byId('tarea-detener').addEventListener('click', () => {
+  if (!activeRead) return;
+  activeRead.stop = true;
+  byId('tarea-detener').hidden = true;
+  byId('tarea-nombre').textContent = 'Deteniendo antes de la siguiente lectura…';
+});
+volts.addEventListener('input', syncHeader);
+window.addEventListener('hashchange', openView);
+openView();
+dashboard();
+
+document.querySelector('[data-abrir-vivo]').addEventListener('click', () => {
+  window.setTimeout(() => byId('tab-motor-vivo')?.click(), 0);
+});
