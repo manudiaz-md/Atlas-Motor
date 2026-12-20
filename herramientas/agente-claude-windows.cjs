@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path');
 const {spawnSync}=require('node:child_process');
-const {apply}=require('./agente claude config.cjs');
+const {apply}=require('./agente-claude-config.cjs');
 function fail(message){const e=new Error(message);e.titan=true;throw e}
 function ordinary(p,dir=false){
  try{const st=fs.lstatSync(p);return !st.isSymbolicLink()&&(dir?st.isDirectory():st.isFile())}catch{return false}

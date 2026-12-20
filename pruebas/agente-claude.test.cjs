@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {test}=require('node:test'),a=require('node:assert/strict');
-const {apply}=require('../herramientas/agente claude config.cjs');
+const {apply}=require('../herramientas/agente-claude-config.cjs');
 const entry={command:'C:\\TITAN\\runtime\\node.exe',args:['C:\\TITAN\\agente\\servidor-mcp.cjs'],env:{NODE_OPTIONS:'',NODE_PATH:''}};
 function fixture(t,source){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'titan claude prueba '));

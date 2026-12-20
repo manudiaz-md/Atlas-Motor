@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),a=require('node:assert/strict');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{createHash}=require('node:crypto');
-const {preparar}=require('../herramientas/lote fichas.cjs');
+const {preparar}=require('../herramientas/lote-fichas.cjs');
 const fichaMotor=require('../docs/fichas/MS430DS0.json');
 const referencia=fs.readFileSync(path.join(__dirname,'..','docs','tool32-ms43-ms42.md'),'utf8');
 const item=nombre=>'name : '+nombre+' comment : Sintético result : JOB_STATUS type : string comment : ';

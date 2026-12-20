@@ -1,8 +1,8 @@
 'use strict';
 const test=require('node:test'),a=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
-const {entradas,manifiestos,ensamblar}=require('../herramientas/agente chatgpt.cjs');
-const root=path.join(__dirname,'..'),templates=path.join(root,'agente chatgpt');
+const {entradas,manifiestos,ensamblar}=require('../herramientas/agente-chatgpt.cjs');
+const root=path.join(__dirname,'..'),templates=path.join(root,'agente-chatgpt');
 const read=f=>fs.readFileSync(path.join(templates,f));
 test('plugin privado declara exactamente un servidor stdio Windows de consulta, sin red ni credenciales',()=>{
  manifiestos(read('plugin.json'),read('mcp.json'));

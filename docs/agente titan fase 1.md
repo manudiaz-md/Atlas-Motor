@@ -19,7 +19,7 @@ La ficha del coche no incluye bastidor. Se sirven metadatos de copias y firmware
 Desde una copia limpia del commit, con el Node oficial ya presente y verificado, ejecuta:
 
 ```powershell
-& .\runtime\node.exe '.\herramientas\empaquetar agente.cjs'
+& .\runtime\node.exe '.\herramientas\empaquetar-agente.cjs'
 ```
 
 El ZIP de salida se construye con el árbol del commit, más Node y su licencia. No incluye permisos, PIN, copias, capturas, registro ni configuraciones de los clientes. Expande en una carpeta privada del mini PC y usa el mismo lanzador. No hay un TITAN.exe/MSI en este proyecto: la entrada portable es Abrir TITAN Agente.cmd.

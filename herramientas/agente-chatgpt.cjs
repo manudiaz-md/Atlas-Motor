@@ -3,8 +3,8 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {execFileSync}=require('node:child_process'),{createHash}=require('node:crypto'),{isDeepStrictEqual:same}=require('node:util');
 const {sha256:SHA_NODE,licenciaSha256:SHA_LICENCIA}=require('../escritorio/config.cjs').node;
 const entradas=Object.freeze({
- 'plugin.json':'agente chatgpt/plugin.json',
- 'mcp.json':'agente chatgpt/mcp.json',
+ 'plugin.json':'agente-chatgpt/plugin.json',
+ 'mcp.json':'agente-chatgpt/mcp.json',
  'runtime/node.exe':'runtime/node.exe',
  'runtime/LICENSE':'runtime/LICENSE',
  'agente/servidor-mcp.cjs':'agente/servidor-mcp.cjs',
@@ -67,7 +67,7 @@ function ensamblar({raiz=path.resolve(__dirname,'..'),destino}={}){
  }
 }
 if(require.main===module){
- try{if(process.argv.length!==3)throw Error('Uso: runtime\\node.exe "herramientas\\agente chatgpt.cjs" "ruta\\TITAN Consulta ChatGPT.zip"');
+ try{if(process.argv.length!==3)throw Error('Uso: runtime\\node.exe "herramientas\\agente-chatgpt.cjs" "ruta\\TITAN Consulta ChatGPT.zip"');
   const r=ensamblar({destino:process.argv[2]});console.log(r.archivo);
  }catch(e){console.error(e.message);process.exitCode=1;}
 }

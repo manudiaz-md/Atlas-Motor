@@ -46,7 +46,7 @@ function preparar({ecu,exportaciones,inventario,referencia,fichaMotor}){
 if(require.main===module){
  try{
   const [ecu,exportaciones,...rest]=process.argv.slice(2);
-  if(!ecu||!exportaciones||rest.length)throw Error('Uso: node "herramientas/lote fichas.cjs" <carpeta ECU> <carpeta exportaciones Job-Info>');
+  if(!ecu||!exportaciones||rest.length)throw Error('Uso: node "herramientas/lote-fichas.cjs" <carpeta ECU> <carpeta exportaciones Job-Info>');
   const read=p=>fs.readFileSync(path.join(raiz,p),'utf8');
   const r=preparar({ecu,exportaciones,inventario:JSON.parse(read('docs/fichas/inventario-ampliado.json')),referencia:read('docs/tool32-ms43-ms42.md'),fichaMotor:JSON.parse(read('docs/fichas/MS430DS0.json'))});
   process.stdout.write(JSON.stringify(r,null,2)+'\n');

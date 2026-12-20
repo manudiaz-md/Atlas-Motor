@@ -7,7 +7,7 @@ $ErrorActionPreference='Stop'
 $root=(Get-Item -LiteralPath (Join-Path $PSScriptRoot '..')).FullName
 $node=Join-Path $root 'runtime\node.exe'
 $server=Join-Path $root 'agente\servidor-mcp.cjs'
-$instalador=Join-Path $PSScriptRoot 'agente claude config.cjs'
+$instalador=Join-Path $PSScriptRoot 'agente-claude-config.cjs'
 if($Accion -eq 'AccesoInicio'){
  $programs=[Environment]::GetFolderPath('Programs')
  if([string]::IsNullOrWhiteSpace($programs) -or !(Test-Path -LiteralPath $programs -PathType Container)){throw 'No se encuentra el menu Inicio del usuario.'}
