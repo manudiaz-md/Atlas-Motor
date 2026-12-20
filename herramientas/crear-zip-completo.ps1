@@ -242,7 +242,7 @@ try {
     Verificar-ManifiestoTitan -Raiz $paquete
     $nombreZip = 'TITAN completo 6.0.zip'
     $temporalZip = Join-Path $trabajo $nombreZip
-    & $tar -a -cf $temporalZip -C $paquete .
+    & $tar --options 'zip:hdrcharset=UTF-8' -a -cf $temporalZip -C $paquete .
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $temporalZip -PathType Leaf)) { throw 'tar.exe no produjo el ZIP.' }
     & $tar -tf $temporalZip | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'tar.exe no puede leer el ZIP que creó.' }
