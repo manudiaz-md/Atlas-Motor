@@ -1,18 +1,22 @@
 'use strict';
 const config = require('./config.cjs');
-const fs=require('node:fs');
-const {promisify}=require('node:util');
-const exec=promisify(require('node:child_process').execFile);
-const {physicalAction}=require('./catalogo-rev6.cjs');
-const obd=require('./obd.cjs');
-const protectedLabels=/VIN|FAHRGESTELL|CHASS?IS|(?:^|_)FIN(?:_|$)|(?:^|_)FG(?:NR|_NR|STNR)(?:_|$)|(?:^|_)(?:ISN|ZCS)(?:_|$)|IMMOBIL|EEPROM|PASSWORT|PASSWORD|SECRET|SICHERHEITSCODE/i;
-const vinFlat=/\b[A-HJ-NPR-Z0-9]{17}\b/gi;
-const vinSpaced=/\b(?:[A-HJ-NPR-Z0-9][ .-]?){16}[A-HJ-NPR-Z0-9]\b/gi;
-function withoutVin(value){
- return value.replace(vinFlat,'[bastidor omitido]').replace(vinSpaced,s=>
-  /\d/.test(s)&&/\d/.test(s.trim().slice(-4))?'[bastidor omitido]':s);
+const fs = require('node:fs');
+const { promisify } = require('node:util');
+const exec = promisify(require('node:child_process').execFile);
+const { physicalAction } = require('./catalogo-rev6.cjs');
+const obd = require('./obd.cjs');
+const protectedLabels =
+  /VIN|FAHRGESTELL|CHASS?IS|(?:^|_)FIN(?:_|$)|(?:^|_)FG(?:NR|_NR|STNR)(?:_|$)|(?:^|_)(?:ISN|ZCS)(?:_|$)|IMMOBIL|EEPROM|PASSWORT|PASSWORD|SECRET|SICHERHEITSCODE/i;
+const vinFlat = /\b[A-HJ-NPR-Z0-9]{17}\b/gi;
+const vinSpaced = /\b(?:[A-HJ-NPR-Z0-9][ .-]?){16}[A-HJ-NPR-Z0-9]\b/gi;
+function withoutVin(value) {
+  return value
+    .replace(vinFlat, '[bastidor omitido]')
+    .replace(vinSpaced, (s) =>
+      /\d/.test(s) && /\d/.test(s.trim().slice(-4)) ? '[bastidor omitido]' : s,
+    );
 }
-const script=String.raw`
+const script = String.raw`
 $ErrorActionPreference='Stop'
 [Console]::OutputEncoding=[Text.Encoding]::UTF8
 $unit=$env:TITAN_SGBD
@@ -72,49 +76,113 @@ try{
  @{unit=$unit;job=$job;complete=$complete;lastSet=$n;statuses=$statuses;rows=$rows;error=[Ediabas.API]::apiErrorCode();camposPrivadosOmitidos=$omitted} | ConvertTo-Json -Compress -Depth 6
 }finally{[Ediabas.API]::apiEnd()}
 `;
-function sanitizePayload(data,expected){
- if(data?.unit!==expected.sgbd||data.job!==expected.job||!Number.isInteger(data.lastSet)||
-    data.lastSet<0||data.lastSet>128||!Array.isArray(data.rows)||data.rows.length!==data.lastSet+1||
-    !Array.isArray(data.statuses)||!Number.isInteger(data.error))
-  throw Error('Respuesta EDIABAS inválida.');
- const clean=[];
- for(const raw of data.rows){
-  if(raw?.set!==clean.length||!raw.campos||typeof raw.campos!=='object'||Array.isArray(raw.campos))
-   throw Error('Conjuntos EDIABAS no consecutivos.');
-  const campos=Object.create(null);
-  for(const [key,value] of Object.entries(raw.campos)){
-   if(protectedLabels.test(key))continue;
-   if(!/^[A-Z0-9_]{1,64}$/i.test(key)||typeof value!=='string')throw Error('Campo EDIABAS inválido.');
-   campos[key]=withoutVin(value);
+function sanitizePayload(data, expected) {
+  if (
+    data?.unit !== expected.sgbd ||
+    data.job !== expected.job ||
+    !Number.isInteger(data.lastSet) ||
+    data.lastSet < 0 ||
+    data.lastSet > 128 ||
+    !Array.isArray(data.rows) ||
+    data.rows.length !== data.lastSet + 1 ||
+    !Array.isArray(data.statuses) ||
+    !Number.isInteger(data.error)
+  )
+    throw Error('Respuesta EDIABAS inválida.');
+  const clean = [];
+  for (const raw of data.rows) {
+    if (
+      raw?.set !== clean.length ||
+      !raw.campos ||
+      typeof raw.campos !== 'object' ||
+      Array.isArray(raw.campos)
+    )
+      throw Error('Conjuntos EDIABAS no consecutivos.');
+    const campos = Object.create(null);
+    for (const [key, value] of Object.entries(raw.campos)) {
+      if (protectedLabels.test(key)) continue;
+      if (!/^[A-Z0-9_]{1,64}$/i.test(key) || typeof value !== 'string')
+        throw Error('Campo EDIABAS inválido.');
+      campos[key] = withoutVin(value);
+    }
+    clean.push({ set: raw.set, campos });
   }
-  clean.push({set:raw.set,campos});
- }
- const statuses=clean.flatMap(({set,campos})=>Object.hasOwn(campos,'JOB_STATUS')?[{set,valor:campos.JOB_STATUS}]:[]);
- if(statuses.length!==data.statuses.length||statuses.some((s,i)=>s.set!==data.statuses[i]?.set||
-    typeof data.statuses[i]?.valor!=='string'||s.valor!==withoutVin(data.statuses[i].valor)))
-  throw Error('Estados EDIABAS inconsistentes.');
- const variants=new Set(clean.map(x=>x.campos.VARIANTE).filter(v=>typeof v==='string'&&/^[A-Z0-9_]{1,48}$/i.test(v)));
- return {unit:expected.sgbd,job:expected.job,exit:0,error:data.error,complete:data.complete===true,
-  lastSet:data.lastSet,rows:clean,statuses,reportedVariant:variants.size===1?[...variants][0]:null,
-  resolvedVariant:null,variantSource:'sgbd-fijo',
-  camposPrivadosOmitidos:Number.isSafeInteger(data.camposPrivadosOmitidos)?data.camposPrivadosOmitidos:0};
+  const statuses = clean.flatMap(({ set, campos }) =>
+    Object.hasOwn(campos, 'JOB_STATUS') ? [{ set, valor: campos.JOB_STATUS }] : [],
+  );
+  if (
+    statuses.length !== data.statuses.length ||
+    statuses.some(
+      (s, i) =>
+        s.set !== data.statuses[i]?.set ||
+        typeof data.statuses[i]?.valor !== 'string' ||
+        s.valor !== withoutVin(data.statuses[i].valor),
+    )
+  )
+    throw Error('Estados EDIABAS inconsistentes.');
+  const variants = new Set(
+    clean
+      .map((x) => x.campos.VARIANTE)
+      .filter((v) => typeof v === 'string' && /^[A-Z0-9_]{1,48}$/i.test(v)),
+  );
+  return {
+    unit: expected.sgbd,
+    job: expected.job,
+    exit: 0,
+    error: data.error,
+    complete: data.complete === true,
+    lastSet: data.lastSet,
+    rows: clean,
+    statuses,
+    reportedVariant: variants.size === 1 ? [...variants][0] : null,
+    resolvedVariant: null,
+    variantSource: 'sgbd-fijo',
+    camposPrivadosOmitidos: Number.isSafeInteger(data.camposPrivadosOmitidos)
+      ? data.camposPrivadosOmitidos
+      : 0,
+  };
 }
-async function runCatalog(moduleId,actionId,...extra){
- if(extra.length)throw Error('TITÁN no acepta argumentos de ejecución externos.');
- const conf=physicalAction(moduleId,actionId);
- try{
-  if(!obd(fs.readFileSync(config.bmw.ediabas.obdIni,'latin1')))return {exit:4,error:null,complete:false};
-  const {stdout}=await exec('C:\\Windows\\SysWOW64\\WindowsPowerShell\\v1.0\\powershell.exe',
-   ['-NoProfile','-NonInteractive','-Command',script],{
-    cwd:config.bmw.ediabas.bin,windowsHide:true,shell:false,timeout:30000,maxBuffer:1024*1024,
-    env:{...config.entornoEdiabas,SystemRoot:'C:\\Windows',WINDIR:'C:\\Windows',TEMP:process.env.TEMP,TMP:process.env.TMP,
-     PATH:config.bmw.ediabas.bin+';C:\\Windows\\System32;C:\\Windows',
-     PSModulePath:'C:\\Windows\\SysWOW64\\WindowsPowerShell\\v1.0\\Modules',
-     TITAN_SGBD:conf.sgbd,TITAN_JOB:conf.job,TITAN_FIXED:conf.args,TITAN_PRG_HASH:conf.hash}});
-  try{return sanitizePayload(JSON.parse(stdout),conf)}catch{return {exit:10,error:null,complete:false}}
- }catch(e){
-  return {exit:e.killed?5:Number.isInteger(e.code)?e.code:-1,
-   error:e.code===6&&/^\d+$/.test(e.stdout?.trim())?Number(e.stdout):null,complete:false};
- }
+async function runCatalog(moduleId, actionId, ...extra) {
+  if (extra.length) throw Error('TITÁN no acepta argumentos de ejecución externos.');
+  const conf = physicalAction(moduleId, actionId);
+  try {
+    if (!obd(fs.readFileSync(config.bmw.ediabas.obdIni, 'latin1')))
+      return { exit: 4, error: null, complete: false };
+    const { stdout } = await exec(
+      'C:\\Windows\\SysWOW64\\WindowsPowerShell\\v1.0\\powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-Command', script],
+      {
+        cwd: config.bmw.ediabas.bin,
+        windowsHide: true,
+        shell: false,
+        timeout: 30000,
+        maxBuffer: 1024 * 1024,
+        env: {
+          ...config.entornoEdiabas,
+          SystemRoot: 'C:\\Windows',
+          WINDIR: 'C:\\Windows',
+          TEMP: process.env.TEMP,
+          TMP: process.env.TMP,
+          PATH: config.bmw.ediabas.bin + ';C:\\Windows\\System32;C:\\Windows',
+          PSModulePath: 'C:\\Windows\\SysWOW64\\WindowsPowerShell\\v1.0\\Modules',
+          TITAN_SGBD: conf.sgbd,
+          TITAN_JOB: conf.job,
+          TITAN_FIXED: conf.args,
+          TITAN_PRG_HASH: conf.hash,
+        },
+      },
+    );
+    try {
+      return sanitizePayload(JSON.parse(stdout), conf);
+    } catch {
+      return { exit: 10, error: null, complete: false };
+    }
+  } catch (e) {
+    return {
+      exit: e.killed ? 5 : Number.isInteger(e.code) ? e.code : -1,
+      error: e.code === 6 && /^\d+$/.test(e.stdout?.trim()) ? Number(e.stdout) : null,
+      complete: false,
+    };
+  }
 }
-module.exports={runCatalog,script,withoutVin,sanitizePayload};
+module.exports = { runCatalog, script, withoutVin, sanitizePayload };

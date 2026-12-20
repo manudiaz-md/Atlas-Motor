@@ -8,15 +8,21 @@ const grupo = /^[A-Za-z0-9_]{1,48}\.grp$/i;
 const port = /^COM[1-9]\d{0,2}$/;
 const mode = /^[A-Z0-9]+(?::[A-Z0-9]+)?$/;
 const exact = (re, value) => typeof value === 'string' && re.exec(value)?.[0] === value;
-const volts = value => Number.isFinite(value) && value >= 0 && value <= 30;
+const volts = (value) => Number.isFinite(value) && value >= 0 && value <= 30;
 
 function reject() {
   throw Error('Configuración local de TITÁN incompleta o inválida.');
 }
 
-if (config.version !== 1 || !exact(hue, config.node?.sha256) ||
-    !exact(hue, config.node?.licenciaSha256) || !exact(hue, config.node?.zipSha256) ||
-    !exact(/^\d+\.\d+\.\d+$/, config.node?.version) || !exact(/^[a-z0-9-]+$/, config.node?.paquete)) reject();
+if (
+  config.version !== 1 ||
+  !exact(hue, config.node?.sha256) ||
+  !exact(hue, config.node?.licenciaSha256) ||
+  !exact(hue, config.node?.zipSha256) ||
+  !exact(/^\d+\.\d+\.\d+$/, config.node?.version) ||
+  !exact(/^[a-z0-9-]+$/, config.node?.paquete)
+)
+  reject();
 
 for (const name of ['inpa', 'ncs', 'winkfp', 'tool32', 'apiNet32']) {
   const b = config.bmw?.programas?.[name];
@@ -27,10 +33,15 @@ for (const name of ['bin', 'ecu', 'ediabasIni', 'obdIni']) {
   if (!exact(win, config.bmw?.ediabas?.[name])) reject();
 }
 
-if (!exact(port, config.obd?.puerto) || !exact(mode, config.obd?.interfaz) ||
-    !exact(mode, config.obd?.hardware) || !volts(config.tensiones?.lectura) ||
-    !volts(config.tensiones?.programacion) ||
-    config.tensiones.programacion < config.tensiones.lectura) reject();
+if (
+  !exact(port, config.obd?.puerto) ||
+  !exact(mode, config.obd?.interfaz) ||
+  !exact(mode, config.obd?.hardware) ||
+  !volts(config.tensiones?.lectura) ||
+  !volts(config.tensiones?.programacion) ||
+  config.tensiones.programacion < config.tensiones.lectura
+)
+  reject();
 
 for (const [name, digest] of Object.entries(config.sgbd?.variantes ?? {})) {
   if (!exact(sgbd, name) || !exact(hue, digest)) reject();
@@ -57,7 +68,7 @@ config.entornoEdiabas = {
   TITAN_API_HASH: config.bmw.programas.apiNet32.sha256,
   TITAN_EDIABAS_INI: config.bmw.ediabas.ediabasIni,
   TITAN_OBD_PORT: config.obd.puerto,
-  TITAN_EDIABAS_IF: config.obd.interfaz
+  TITAN_EDIABAS_IF: config.obd.interfaz,
 };
 
 module.exports = freeze(config);

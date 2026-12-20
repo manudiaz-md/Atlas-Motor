@@ -10,12 +10,23 @@ function suficiente(valor, minimo) {
   const v = Number(texto.replace(',', '.'));
   return Number.isFinite(v) && v >= minimo;
 }
-const lectura = valor => suficiente(valor, MIN_LECTURA_V);
+const lectura = (valor) => suficiente(valor, MIN_LECTURA_V);
 // Solo para ensayos de lógica. No autoriza trabajos ni recibe datos de la interfaz.
 function banco(valor, bancoVerificado, fuenteEstabilizada) {
   return bancoVerificado === true && fuenteEstabilizada === true && suficiente(valor, MIN_BANCO_V);
 }
-const programacion = (valor, cargador) => cargador === true && suficiente(valor, MIN_PROGRAMACION_V);
-const requisito = 'tensión de batería de ' + MIN_LECTURA_V.toFixed(1).replace('.', ',') + ' V o más';
+const programacion = (valor, cargador) =>
+  cargador === true && suficiente(valor, MIN_PROGRAMACION_V);
+const requisito =
+  'tensión de batería de ' + MIN_LECTURA_V.toFixed(1).replace('.', ',') + ' V o más';
 const requisitoProgramacion = MIN_PROGRAMACION_V.toFixed(1).replace('.', ',') + ' V';
-module.exports = { MIN_BANCO_V, banco, MIN_LECTURA_V, MIN_PROGRAMACION_V, lectura, programacion, requisito, requisitoProgramacion };
+module.exports = {
+  MIN_BANCO_V,
+  banco,
+  MIN_LECTURA_V,
+  MIN_PROGRAMACION_V,
+  lectura,
+  programacion,
+  requisito,
+  requisitoProgramacion,
+};

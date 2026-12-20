@@ -1,7 +1,7 @@
 'use strict';
 const config = require('./config.cjs');
 const unit = config.sgbd.fijos.motor;
-const script=String.raw`
+const script = String.raw`
 $ErrorActionPreference='Stop'
 [Console]::OutputEncoding=[Text.Encoding]::UTF8
 $unit='${unit}'
@@ -57,35 +57,71 @@ try{
  @{unit=$unit;job=$job;complete=$true;lastSet=$n;statuses=$statuses;rows=$rows;error=[Ediabas.API]::apiErrorCode()}|ConvertTo-Json -Compress -Depth 6
 }finally{[Ediabas.API]::apiEnd()}
 `;
-const ms43=require('./ms43.cjs');
-const fields=Object.freeze({
- IDENT:Object.freeze([...ms43.CAMPOS_IDENT,'JOB_STATUS','VARIANTE']),
- FS_LESEN:Object.freeze([...ms43.CAMPOS_FS,'JOB_STATUS','VARIANTE'])
+const ms43 = require('./ms43.cjs');
+const fields = Object.freeze({
+  IDENT: Object.freeze([...ms43.CAMPOS_IDENT, 'JOB_STATUS', 'VARIANTE']),
+  FS_LESEN: Object.freeze([...ms43.CAMPOS_FS, 'JOB_STATUS', 'VARIANTE']),
 });
-const validList=/^[A-Z0-9_]+(,[A-Z0-9_]+)*$/;
-function fieldList(job){
- if(!Object.hasOwn(fields,job))throw Error('Bloqueado');
- const list=fields[job].join(',');
- if(!validList.test(list)||list.match(validList)?.[0]!==list)throw Error('Campos inválidos');
- return list;
+const validList = /^[A-Z0-9_]+(,[A-Z0-9_]+)*$/;
+function fieldList(job) {
+  if (!Object.hasOwn(fields, job)) throw Error('Bloqueado');
+  const list = fields[job].join(',');
+  if (!validList.test(list) || list.match(validList)?.[0] !== list) throw Error('Campos inválidos');
+  return list;
 }
 
-const exec=require('node:util').promisify(require('node:child_process').execFile);
-async function invoke(job){
- try{
-  if(!require('./obd.cjs')(require('node:fs').readFileSync(config.bmw.ediabas.obdIni,'latin1')))return job==='CHECK'?false:{exit:4};
-  const {stdout}=await exec('C:\\Windows\\SysWOW64\\WindowsPowerShell\\v1.0\\powershell.exe',['-NoProfile','-NonInteractive','-Command',script],{cwd:config.bmw.ediabas.bin,windowsHide:true,shell:false,timeout:30000,env:{...config.entornoEdiabas,TITAN_PRG_HASH:config.sgbd.variantes[unit],SystemRoot:'C:\\Windows',WINDIR:'C:\\Windows',TEMP:process.env.TEMP,TMP:process.env.TMP,PATH:config.bmw.ediabas.bin+';C:\\Windows\\System32;C:\\Windows',PSModulePath:'C:\\Windows\\SysWOW64\\WindowsPowerShell\\v1.0\\Modules',TITAN_JOB:job,TITAN_CAMPOS:job==='CHECK'?'':fieldList(job)}});
-  if(job==='CHECK')return stdout.trim()==='OK';
-  try{return {...JSON.parse(stdout),exit:0}}catch{return {exit:0,complete:false}}
- }catch(e){
-  if(job==='CHECK')return false;
-  return {exit:e.killed?5:Number.isInteger(e.code)?e.code:-1,error:e.code===6&&/^\d+$/.test(e.stdout?.trim())?Number(e.stdout):null};
- }
+const exec = require('node:util').promisify(require('node:child_process').execFile);
+async function invoke(job) {
+  try {
+    if (!require('./obd.cjs')(require('node:fs').readFileSync(config.bmw.ediabas.obdIni, 'latin1')))
+      return job === 'CHECK' ? false : { exit: 4 };
+    const { stdout } = await exec(
+      'C:\\Windows\\SysWOW64\\WindowsPowerShell\\v1.0\\powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-Command', script],
+      {
+        cwd: config.bmw.ediabas.bin,
+        windowsHide: true,
+        shell: false,
+        timeout: 30000,
+        env: {
+          ...config.entornoEdiabas,
+          TITAN_PRG_HASH: config.sgbd.variantes[unit],
+          SystemRoot: 'C:\\Windows',
+          WINDIR: 'C:\\Windows',
+          TEMP: process.env.TEMP,
+          TMP: process.env.TMP,
+          PATH: config.bmw.ediabas.bin + ';C:\\Windows\\System32;C:\\Windows',
+          PSModulePath: 'C:\\Windows\\SysWOW64\\WindowsPowerShell\\v1.0\\Modules',
+          TITAN_JOB: job,
+          TITAN_CAMPOS: job === 'CHECK' ? '' : fieldList(job),
+        },
+      },
+    );
+    if (job === 'CHECK') return stdout.trim() === 'OK';
+    try {
+      return { ...JSON.parse(stdout), exit: 0 };
+    } catch {
+      return { exit: 0, complete: false };
+    }
+  } catch (e) {
+    if (job === 'CHECK') return false;
+    return {
+      exit: e.killed ? 5 : Number.isInteger(e.code) ? e.code : -1,
+      error: e.code === 6 && /^\d+$/.test(e.stdout?.trim()) ? Number(e.stdout) : null,
+    };
+  }
 }
-module.exports={fields,fieldList,script,check:()=>invoke('CHECK'),run:async(u,j,...extra)=>{
- if(extra.length||u!==unit||!Object.hasOwn(fields,j))throw Error('Bloqueado');
- if(ms43.JOB_STATUS_OK===null||ms43.ESQUEMA_CONJUNTOS===null)throw Error('Bloqueado: paso 2 pendiente');
- return invoke(j);
-}};
+module.exports = {
+  fields,
+  fieldList,
+  script,
+  check: () => invoke('CHECK'),
+  run: async (u, j, ...extra) => {
+    if (extra.length || u !== unit || !Object.hasOwn(fields, j)) throw Error('Bloqueado');
+    if (ms43.JOB_STATUS_OK === null || ms43.ESQUEMA_CONJUNTOS === null)
+      throw Error('Bloqueado: paso 2 pendiente');
+    return invoke(j);
+  },
+};
 // Rev 6: la sesión nueva usa el catálogo cerrado; la API antigua queda aislada.
-module.exports.runCatalog=require('./ediabas-rev6.cjs').runCatalog;
+module.exports.runCatalog = require('./ediabas-rev6.cjs').runCatalog;
