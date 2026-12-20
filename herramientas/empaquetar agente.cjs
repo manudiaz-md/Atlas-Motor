@@ -5,7 +5,22 @@ const {execFileSync}=require('node:child_process'),{createHash,randomBytes}=requ
 const root=path.join(__dirname,'..'),hashEsperado='f691be7921d1e32d13307f3ed4ef16958d2ea36b69586c5a51043cbd220ca825';
 const sha=p=>createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 function run(bin,args){return execFileSync(bin,args,{cwd:root,windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:60000});}
-function paquete(){
+
+function compilarNativo(inside,finalRuntime){
+ const system=process.env.SystemRoot||'C:\\Windows';
+ const csc=path.join(system,'Microsoft.NET','Framework64','v4.0.30319','csc.exe');
+ const ps=path.join(system,'System32','WindowsPowerShell','v1.0','powershell.exe');
+ if(!fs.existsSync(csc))throw Error('No encontré el compilador de Windows x64.');
+ const cert=run(ps,['-NoProfile','-NonInteractive','-Command',
+  "$s=Get-AuthenticodeSignature -LiteralPath '"+csc.replaceAll("'","''")+"';if($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch 'Microsoft') {exit 2}"]).toString('utf8');
+ const icon=path.join(inside,'lanzador','titan.ico'),src=path.join(inside,'lanzador','TITAN.cs'),out=path.join(inside,'TITAN.exe');
+ if(!fs.existsSync(icon)||!fs.existsSync(src)||!fs.existsSync(finalRuntime))throw Error('Falta el lanzador de la revisión.');
+ run(csc,['/nologo','/target:winexe','/codepage:65001','/out:'+out,'/win32icon:'+icon,'/r:System.Windows.Forms.dll','/r:System.Drawing.dll',src]);
+ run(out,['--verificar']);
+ return {sha256:sha(out),bytes:fs.statSync(out).size};
+}
+
+function paquete({conLanzador=false}={}){
  if(process.platform!=='win32')throw Error('Este empaquetador necesita Windows y tar.exe de Microsoft.');
  const g=(...args)=>run('git',['-c','safe.directory='+root.replace(/\\/g,'/'),...args]);
  const head=g('rev-parse','HEAD').toString().trim();
@@ -30,13 +45,15 @@ function paquete(){
   const finalRuntime=path.join(inside,'runtime','node.exe');
   fs.copyFileSync(node,finalRuntime,fs.constants.COPYFILE_EXCL);
   if(sha(finalRuntime)!==hashEsperado||!fs.statSync(path.join(inside,'runtime','LICENSE')).isFile())throw Error('Runtime incompleto.');
+  const lanzador=conLanzador?compilarNativo(inside,finalRuntime):null;
   run(tar,['-a','-cf',zip,'-C',stage,'TITAN Agente']);
   const list=run(tar,['-tf',zip]).toString('utf8');
   for(const n of ['runtime/node.exe','runtime/LICENSE','Abrir TITAN Agente.cmd','iniciar.cjs','escritorio/agente/servidor-mcp.cjs']){
    if(!list.includes('TITAN Agente/'+n))throw Error('Falta un componente en el ZIP.');
   }
   if(/\/(?:agente\.token|registro-local\.jsonl)$|\/(?:copias|capturas)\//mi.test(list))throw Error('El ZIP no es una instalación limpia.');
-  return {zip,sha256:sha(zip),bytes:fs.statSync(zip).size,commit:head};
+  if(conLanzador&&!list.includes('TITAN Agente/TITAN.exe'))throw Error('El lanzador no quedó dentro del ZIP.');
+  return {zip,sha256:sha(zip),bytes:fs.statSync(zip).size,commit:head,lanzador};
  }catch(e){try{if(path.dirname(zip)===base&&/^TITAN Agente Windows [0-9a-f]{7} [0-9a-f]{6}\.zip$/.test(path.basename(zip)))fs.unlinkSync(zip);}catch{}throw e;}
  finally{
   const verified=fs.realpathSync(stage);
@@ -44,7 +61,7 @@ function paquete(){
  }
 }
 if(require.main===module){
- try{console.log(JSON.stringify(paquete()));}
+ try{const args=process.argv.slice(2);if(args.length>1||args.length===1&&args[0]!=='--con-lanzador')throw Error('Usa solo --con-lanzador, de forma opcional.');console.log(JSON.stringify(paquete({conLanzador:args.length===1})));}
  catch(e){console.error(e.message);process.exitCode=1;}
 }
 module.exports={paquete};

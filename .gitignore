@@ -8,3 +8,6 @@ registro-local.jsonl
 !/pruebas de banco/.gitkeep
 
 /expediente agente.jsonl
+
+/TITAN.exe
+/lanzador/TITAN.exe

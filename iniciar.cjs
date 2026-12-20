@@ -99,7 +99,9 @@ function start(options={}){
   if(agent){try{agent.start(server.address().port);}catch{console.error('No se pudo crear el permiso privado del agente.');server.close();if(require.main===module)process.exitCode=1;return;}}
   console.log(url); // No incluir la clave del panel en ninguna salida.
   const entry=agent?new URL(agent.launchPath(),url).href:url;
-  if(require.main===module||typeof options.openBrowser==='function')void (options.openBrowser||require('./escritorio/browser.cjs'))(entry);
+  if(!options.ventanaNativa&&(require.main===module||typeof options.openBrowser==='function'))
+   void (options.openBrowser||require('./escritorio/browser.cjs'))(entry);
+  else if(options.ventanaNativa&&agent)process.stdout.write('TITAN_AGENT_READY '+entry+'\n');
  });
  if(agent){
   server.once('close',()=>agent.close());
@@ -131,10 +133,37 @@ function pedirPin(){
   process.stdin.setRawMode(true);process.stdin.on('data',read);process.stdin.resume();
  });
 }
+function recibirPinVentana(){
+ if(process.stdin.isTTY||process.stdout.isTTY)return Promise.reject(Error('Este modo requiere el lanzador nativo de TITÁN.'));
+ return new Promise((ok,no)=>{
+  let data='',finished=false;
+  const timer=setTimeout(()=>end(null),8000);
+  function end(pin){
+   if(finished)return;
+   finished=true;clearTimeout(timer);
+   process.stdin.off('data',read);process.stdin.off('end',eof);process.stdin.off('error',eof);process.stdin.pause();
+   data='';
+   if(pin)ok(pin);
+   else no(Error('No se recibió un PIN válido del lanzador. No se inició TITÁN.'));
+  }
+  function eof(){end(null);}
+  function read(chunk){
+   data+=chunk.toString('utf8');
+   if(data.length>14){end(null);return;}
+   if(!data.includes('\n'))return;
+   const line=/^([0-9]{6,12})\r?\n$/.exec(data);
+   end(line?.[1]??null);
+  }
+  process.stdin.on('data',read);process.stdin.once('end',eof);process.stdin.once('error',eof);process.stdin.resume();
+ });
+}
 if(require.main===module){
  const mode=process.argv.slice(2);
  if(mode.length===1&&mode[0]==='--agente-demo')void pedirPin().then(pin=>start({agentDemo:{pin}})).catch(e=>{console.error(e.message);process.exitCode=1;});
- else if(!mode.length)start();
+ else if(mode.length===1&&mode[0]==='--agente-ventana')void recibirPinVentana()
+  .then(pin=>start({agentDemo:{pin},ventanaNativa:true}))
+  .catch(e=>{console.error(e.message);process.exitCode=1;});
+ else if(!mode.length)start({ventanaNativa:process.env.TITAN_LANZADOR==='1'});
  else{console.error('Modo de inicio no permitido.');process.exitCode=1;}
 }
 module.exports=start;
