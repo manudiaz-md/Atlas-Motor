@@ -87,7 +87,7 @@ function start(options={}){
  server.listen(0,'127.0.0.1',()=>{
   const url='http://127.0.0.1:'+server.address().port+'/';
   console.log(url);
-  if(require.main===module)void require('./escritorio/browser.cjs')(url);
+  if(require.main===module&&process.env.TITAN_LANZADOR!=='1')void require('./escritorio/browser.cjs')(url);
  });
  return server;
 }

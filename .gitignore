@@ -6,3 +6,21 @@ registro-local.jsonl
 /copias/
 /pruebas de banco/*
 !/pruebas de banco/.gitkeep
+
+# Instalador: el paquete con software de BMW nunca entra en el repositorio
+/Instalador TITAN/
+/bmw/
+/controladores/
+/datos/
+Manifiesto.json
+*.prg
+*.PRG
+*.grp
+*.GRP
+*.ipo
+*.IPO
+
+# Lanzador
+registro-lanzador.txt
+/lanzador/TITAN.exe
+/TITAN.exe
