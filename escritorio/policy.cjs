@@ -31,6 +31,14 @@ function validFields(job,data){
 const ms43=require('./ms43.cjs');
 const pendiente='Lectura no validada: falta el paso 2 en Tool32 (JOB_STATUS y conjuntos).';
 const decimal=(v,re)=>typeof v==='string' && re.test(v) && v.match(re)[0]===v;
+function object(v){return v!=null&&typeof v==='object'&&!Array.isArray(v)}
+function workRules(schema,job){
+ const r=object(schema)&&Object.hasOwn(schema,job)?schema[job]:null;
+ if(!object(r)||!(['ultimo','todos'].includes(r.estado)||natural(r.estado)))return null;
+ if(job==='IDENT')return natural(r.ident)?r:null;
+ return (natural(r.contador)||r.contador==='en-cada-fallo')&&object(r.fallos)&&
+  natural(r.fallos.desde)&&r.fallos.consecutivos===true?r:null;
+}
 function checkResponse(job,data,p=ms43){
  const refuse=(reason)=>({valid:false,reason});
  if(p?.JOB_STATUS_OK==null||p?.ESQUEMA_CONJUNTOS==null)return refuse('pendiente-paso-2');
@@ -40,14 +48,19 @@ function checkResponse(job,data,p=ms43){
  const simulated=p!==ms43&&p.ESQUEMA_CONJUNTOS==='simulado';
  const schema=p.ESQUEMA_CONJUNTOS;
  if(simulated?data.origin!=='sintetico':data.origin==='sintetico')return refuse('origen');
- if(!simulated&&(!schema||typeof schema!=='object'||!Array.isArray(schema.statusSets?.[job])||
-     !natural(job==='IDENT'?schema.ident:schema.counter)||
-     job==='FS_LESEN'&&!Array.isArray(schema.faults)))return refuse('conjuntos');
- if(data.statuses.some(x=>!natural(x?.set)||x.valor!==p.JOB_STATUS_OK||
-    (!simulated&&!schema.statusSets[job].includes(x.set))))return refuse('estado');
- if(new Set(data.statuses.map(x=>x.set)).size!==data.statuses.length)return refuse('estado');
- if(data.rows.some(r=>!natural(r?.set)||!r.campos||typeof r.campos!=='object'||Array.isArray(r.campos))||
+ const rules=simulated?null:workRules(schema,job);
+ if(!simulated&&!rules)return refuse('conjuntos');
+ if(data.statuses.some(x=>!natural(x?.set)||x.valor!==p.JOB_STATUS_OK)||
+    new Set(data.statuses.map(x=>x.set)).size!==data.statuses.length)return refuse('estado');
+ if(data.rows.some(r=>!natural(r?.set)||!object(r.campos))||
     new Set(data.rows.map(r=>r.set)).size!==data.rows.length)return refuse('filas');
+ if(!simulated){
+  const visibleLast=[...data.rows,...data.statuses].reduce((n,r)=>Math.max(n,r.set),0);
+  const lastSet=Object.hasOwn(data,'lastSet')?data.lastSet:visibleLast;
+  if(!natural(lastSet)||lastSet<visibleLast)return refuse('conjuntos');
+  const expected=rules.estado==='ultimo'?lastSet:rules.estado;
+  if(expected!=='todos'&&data.statuses.some(s=>s.set!==expected))return refuse('estado');
+ }
  for(const {set,campos} of data.rows){
   if(Object.hasOwn(campos,'JOB_STATUS')&&!data.statuses.some(s=>s.set===set&&s.valor===campos.JOB_STATUS))
    return refuse('estado');
@@ -58,16 +71,21 @@ function checkResponse(job,data,p=ms43){
   const rows=data.rows.filter(r=>Object.hasOwn(r.campos,'ID_BMW_NR'));
   if(!rows.length||rows.some(r=>!decimal(r.campos.ID_BMW_NR,/^\d{7,11}$/))||
      new Set(rows.map(r=>r.campos.ID_BMW_NR)).size!==1||
-     (!simulated&&!rows.some(r=>r.set===schema.ident)))return refuse('ident');
+     (!simulated&&rows.some(r=>r.set!==rules.ident)))return refuse('ident');
  }else{
   const counters=data.rows.filter(r=>Object.hasOwn(r.campos,'F_ANZ_NR'));
-  if(!counters.length||counters.some(r=>!decimal(r.campos.F_ANZ_NR,/^\d{1,3}$/))||
-     (!simulated&&!counters.some(r=>r.set===schema.counter)))return refuse('contador');
+  if(!counters.length||counters.some(r=>!decimal(r.campos.F_ANZ_NR,/^\d{1,3}$/)))return refuse('contador');
   const n=Number(counters[0].campos.F_ANZ_NR);
   if(counters.some(r=>Number(r.campos.F_ANZ_NR)!==n))return refuse('contador');
-  const faults=data.rows.filter(r=>Object.hasOwn(r.campos,'F_ORT_NR'));
-  if(faults.length!==n||faults.some(r=>!decimal(r.campos.F_ORT_NR,/^\d{1,5}$/)||
-     (!simulated&&!schema.faults.includes(r.set))))return refuse('fallos');
+  const faults=data.rows.filter(r=>Object.hasOwn(r.campos,'F_ORT_NR')).sort((a,b)=>a.set-b.set);
+  if(faults.length!==n||faults.some(r=>!decimal(r.campos.F_ORT_NR,/^\d{1,5}$/)))return refuse('fallos');
+  if(!simulated){
+   if(faults.some((r,i)=>r.set!==rules.fallos.desde+i))return refuse('fallos');
+   if(rules.contador==='en-cada-fallo'){
+    if(counters.length!==faults.length||counters.some(r=>!Object.hasOwn(r.campos,'F_ORT_NR')))
+     return refuse('contador');
+   }else if(counters.some(r=>r.set!==rules.contador))return refuse('contador');
+  }
  }
  return {valid:true,reason:null};
 }
@@ -88,7 +106,7 @@ function simulate(job,data){
  if(job==='IDENT')return {...result,identity:filter(job,data.identity)};
  return {...result,F_ANZ_NR:data.F_ANZ_NR,faults:data.faults.map(f=>filter(job,f))};
 }
-function makeSession(run,audit,clock,synthetic){
+function makeSession(run,audit,clock,synthetic,p=ms43){
  let until=0,busy=false;
  return async(u,j,...extra)=>{
   if(extra.length||busy||!allowed(u,j)||j==='FS_LESEN'&&until<=clock())throw Error('Acción bloqueada. Identifica primero la DME.');
@@ -96,21 +114,24 @@ function makeSession(run,audit,clock,synthetic){
   try{
    const meta={date:new Date(clock()).toISOString(),port:synthetic?null:'COM1',synthetic,sgbd:u,job:j};
    audit({...meta,exit:null,event:'inicio'});
-   if(!synthetic&&(ms43.JOB_STATUS_OK===null||ms43.ESQUEMA_CONJUNTOS===null)){
+   if(!synthetic&&(p?.JOB_STATUS_OK==null||p?.ESQUEMA_CONJUNTOS==null)){
     audit({...meta,exit:null,error:null,verified:false});
     throw Error(pendiente);
    }
    let result;
    try{result=await run(u,j)??{exit:-1}}catch{result={exit:-1}}
-   const demo=synthetic?simulate(j,result):null; const ok=synthetic?!!demo:verify(j,result);
+   const demo=synthetic?simulate(j,result):null; const ok=synthetic?!!demo:verify(j,result,p);
    const error=Number.isInteger(result.error)?result.error:null;
    audit({...meta,exit:Number.isInteger(result.exit)?result.exit:-1,error,verified:!synthetic&&ok});
    if(!ok)throw Error('Lectura sin verificar. '+(error?'EDIABAS '+error:({1:'Revisa la respuesta y la configuración EDIABAS.',2:'Falta FTDI en COM1.',3:'Cierra las herramientas BMW.',4:'Configuración no verificada.',5:'Tiempo agotado.'}[result.exit]||'Respuesta incompleta o estado del trabajo sin confirmar.')));
-   if(j==='IDENT')until=clock()+90000;
-   if(synthetic)return demo; throw Error("Lectura física bloqueada");
+   if(synthetic){
+    if(j==='IDENT')until=clock()+90000;
+    return demo;
+   }
+   throw Error('Lectura física bloqueada');
   }finally{busy=false}
  };
 }
-const session=(run,audit,clock=Date.now)=>makeSession(run,audit,clock,false);
+const session=(run,audit,clock=Date.now,p=ms43)=>makeSession(run,audit,clock,false,p);
 const demoSession=(run,audit,clock=Date.now)=>makeSession(run,audit,clock,true);
 module.exports={allowed,verify,checkResponse,session,unit,filter,simulate,demoSession};

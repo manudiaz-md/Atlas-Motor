@@ -49,7 +49,7 @@ try{
    }
    if($row.Count){$rows+=@{set=$i;campos=$row}}
   }
- @{unit=$unit;job=$job;complete=$true;statuses=$statuses;rows=$rows;error=[Ediabas.API]::apiErrorCode()}|ConvertTo-Json -Compress -Depth 6
+ @{unit=$unit;job=$job;complete=$true;lastSet=$n;statuses=$statuses;rows=$rows;error=[Ediabas.API]::apiErrorCode()}|ConvertTo-Json -Compress -Depth 6
 }finally{[Ediabas.API]::apiEnd()}
 `;
 const ms43=require('./ms43.cjs');

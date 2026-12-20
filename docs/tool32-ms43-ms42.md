@@ -124,3 +124,21 @@ No se ejecutó ningún trabajo para esta revisión.
 
 `SIMULADO` y la estructura de las pruebas son datos ficticios. El panel no valida lecturas físicas ni habilita la lectura de fallos con estos parámetros pendientes.
 
+### Reglas de conjuntos (sin valores confirmados)
+
+ESQUEMA_CONJUNTOS sigue en null. Tras la captura, la forma esperada es:
+
+| Trabajo | Reglas |
+|---|---|
+| IDENT | estado: 'ultimo', 'todos' o número de conjunto; ident: conjunto de ID_BMW_NR. |
+| FS_LESEN | estado: la misma regla; contador: número de conjunto o 'en-cada-fallo'; fallos: objeto con desde (primer conjunto con código) y consecutivos: true. |
+
+El estado debe estar exclusivamente en el conjunto indicado por número o por 'ultimo'. 'todos' valida cada JOB_STATUS presente. El puente informa del último conjunto recorrido incluso si no contiene campos admitidos. Cada código debe ocupar un conjunto consecutivo desde el indicado, sin huecos, y el total ha de coincidir con F_ANZ_NR. La regla 'en-cada-fallo' exige el mismo contador en todas las filas de fallo y en ninguna otra; para validar cero hace falta un conjunto que traiga el contador explícito, sin inferir un cero de su ausencia.
+
+### Qué habría que cambiar para habilitar la lectura física tras el paso 2
+
+1. Fijar JOB_STATUS_OK y ESQUEMA_CONJUNTOS en escritorio/ms43.cjs con los datos observados y revisados.
+2. Revisar la respuesta 403 que hoy mantiene bloqueado /dme/ident en iniciar.cjs antes de conectar la ruta a la sesión. No habilitar fallos como parte de ese cambio sin revisión aparte.
+3. Revisar el throw final de makeSession en escritorio/policy.cjs. La ventana de fallos solo se abre al entregar con éxito IDENT, nunca si el camino físico termina en ese throw.
+
+Rellenar los dos parámetros por sí solo no habilita la lectura física. El panel de fallos sigue desactivado.

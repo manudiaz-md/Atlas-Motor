@@ -1,6 +1,10 @@
 'use strict';
 module.exports=Object.freeze({
  JOB_STATUS_OK:null,
+ // Pendiente paso 2. Reglas por trabajo, no una lista de índices:
+ // IDENT: { estado: 'ultimo' | 'todos' | número, ident: número }
+ // FS_LESEN: { estado: 'ultimo' | 'todos' | número,
+ //   contador: número | 'en-cada-fallo', fallos: { desde: número, consecutivos: true } }
  ESQUEMA_CONJUNTOS:null,
  CAMPOS_IDENT:Object.freeze([
   'ID_BMW_NR','ID_HW_NR','ID_SW_NR','ID_COD_INDEX','ID_DIAG_INDEX',
