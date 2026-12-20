@@ -1,24 +1,12 @@
-const pins={
-  "ncs": [
-    "C:\\NCSEXPER\\BIN\\NCSEXPER.exe",
-    "3b88b0ba54cc9190394d0c7910529547eb805389d234532cfa876f261ccc894c"
-  ],
-  "winkfp": [
-    "C:\\EC-APPS\\NFS\\BIN\\winkfpt.exe",
-    "d19106c4aca96aa9eb455ae3d457a16b460e2d3225578cbad3ff9fd0d52eca6b"
-  ],
-  "tool32": [
-    "C:\\EDIABAS\\Bin\\Tool32.exe",
-    "c1f7db786c5c2df16a17749fdd61756f68f30258a617bd3826f7b9f7cd7ccc3f"
-  ]
-};
+const bmw=require('./config.cjs').bmw.programas;
+const pins=Object.fromEntries(['ncs','winkfp','tool32'].map(id=>[id,[bmw[id].ruta,bmw[id].sha256]]));
 const fs=require('node:fs'),path=require('node:path');
 const running=new Map();
 function valid(id){
  try{
  const [exe,sha]=pins[id];
  return fs.realpathSync.native(exe).toLowerCase()===exe.toLowerCase() &&
- require('node:crypto').createHash('sha256').update(fs.readFileSync(exe)).digest('hex')===sha;
+ require('node:crypto').createHash('sha256').update(fs.readFileSync(exe)).digest('hex').toUpperCase()===sha;
  }catch{return false}
 }
 module.exports=async id=>{

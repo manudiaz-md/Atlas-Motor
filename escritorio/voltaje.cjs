@@ -1,7 +1,8 @@
 'use strict';
-const MIN_LECTURA_V = 12.2;
+const { tensiones } = require('./config.cjs');
+const MIN_LECTURA_V = tensiones.lectura;
 const MIN_BANCO_V = MIN_LECTURA_V;
-const MIN_PROGRAMACION_V = 13.0;
+const MIN_PROGRAMACION_V = tensiones.programacion;
 function suficiente(valor, minimo) {
   if (typeof valor !== 'number' && typeof valor !== 'string') return false;
   const texto = String(valor ?? '').trim();
@@ -16,4 +17,5 @@ function banco(valor, bancoVerificado, fuenteEstabilizada) {
 }
 const programacion = (valor, cargador) => cargador === true && suficiente(valor, MIN_PROGRAMACION_V);
 const requisito = 'tensión de batería de ' + MIN_LECTURA_V.toFixed(1).replace('.', ',') + ' V o más';
-module.exports = { MIN_BANCO_V, banco, MIN_LECTURA_V, MIN_PROGRAMACION_V, lectura, programacion, requisito };
+const requisitoProgramacion = MIN_PROGRAMACION_V.toFixed(1).replace('.', ',') + ' V';
+module.exports = { MIN_BANCO_V, banco, MIN_LECTURA_V, MIN_PROGRAMACION_V, lectura, programacion, requisito, requisitoProgramacion };

@@ -141,11 +141,11 @@ function makeWorkshop({catalog,runCatalog,store,clock=Date.now}){
   const tipo=a?.tipo;
   if(recordingIds.has(accion)&&!Object.hasOwn(list,'datos-vivo'))refuse('Datos en vivo: pendiente de ficha.',400);
   if(tipo==='codificación'||tipo==='programación'||accion==='codificar'||accion==='programar'){
-   if(!volt.programacion(tension,cargador))refuse('Se requieren 13,0 V o más y cargador.',422);
+   if(!volt.programacion(tension,cargador))refuse('Se requieren '+volt.requisitoProgramacion+' o más y cargador.',422);
    refuse('Codificación y programación se desarrollan en fases posteriores.');
   }
-  if(modo==='fisico'&&writing&&!volt.programacion(tension,cargador))refuse('Para escribir se requieren 13,0 V o más y cargador conectado.',422);
-  if(modo==='fisico'&&!writing&&!volt.lectura(tension))refuse('Se requiere una tensión de batería de 12,2 V o más.',422);
+  if(modo==='fisico'&&writing&&!volt.programacion(tension,cargador))refuse('Para escribir se requieren '+volt.requisitoProgramacion+' o más y cargador conectado.',422);
+  if(modo==='fisico'&&!writing&&!volt.lectura(tension))refuse('Se requiere una '+volt.requisito+'.',422);
   if(modo==='fisico'&&unimplementedPhysical(a))refuse('Procedimiento físico pendiente de la ficha y sus condiciones completas.',409);
   if(modo==='fisico'&&confirmado!==true)refuse('Confirma el diagnóstico físico antes de proceder.',422);
   if(writing&&confirmado!==true)refuse('Confirma en español la acción y sus consecuencias.',422);

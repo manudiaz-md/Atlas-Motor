@@ -1,5 +1,25 @@
 'use strict';
-const catalog=require('./catalogo-e46.json'),pending=require('./fichas-pendientes-e46.json');
+const config = require('./config.cjs');
+const source = require('./catalogo-e46.json');
+const pending = require('./fichas-pendientes-e46.json');
+const catalog = {
+ version: source.version,
+ modulos: Object.fromEntries(Object.entries(source.modulos).map(([id, m]) => {
+  if (Object.hasOwn(m, 'sha256') || Object.hasOwn(m, 'sgbd') ||
+      m.variantes.some(v => Object.hasOwn(v, 'sha256')) ||
+      m.grupo && Object.hasOwn(m.grupo, 'sha256')) throw Error('Las huellas se fijan en config.json.');
+  const sgbd = config.sgbd.fijos[id];
+  const grupo = m.grupo ? { ...m.grupo, sha256: config.sgbd.grupos[m.grupo.archivo] } : null;
+  if (grupo && !Object.hasOwn(config.sgbd.grupos, grupo.archivo)) throw Error('Grupo E46 sin huella.');
+  return [id, {
+   ...m,
+   variantes: m.variantes.map(v => ({ ...v, sha256: config.sgbd.variantes[v.sgbd] })),
+   ...(sgbd ? { sgbd, sha256: config.sgbd.variantes[sgbd] } : {}),
+   ...(grupo ? { grupo } : {})
+  }];
+ }))
+};
+
 const token=/^[A-Z0-9_]{1,48}$/,sha=/^[A-F0-9]{64}$/,fixed=/^[A-Za-z0-9 ;:+.,_\-]{0,192}$/;
 const types=new Set(['lectura','datos en vivo','borrar averías','servicio','adaptación','lectura de codificación','lectura de memoria']);
 const exact=(re,v)=>typeof v==='string'&&re.exec(v)?.[0]===v;

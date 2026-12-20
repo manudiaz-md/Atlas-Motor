@@ -1,4 +1,5 @@
 'use strict';
+const {obd}=require('../escritorio/config.cjs');
 const fs=require('node:fs'),path=require('node:path');
 const {randomUUID,createHash}=require('node:crypto');
 const {tools,resources,chatTools,chatResources,valid}=require('./contrato.cjs');
@@ -49,7 +50,7 @@ function createAgent({workshop,store,root=path.join(__dirname,'..'),pin,clock=Da
  const motor=crearMotor({clock,pin,readSafety:async({paso})=>{
   const copy=list().findLast(x=>x.modulo===paso.modulo);
   const verificada=!virtual.resumen().disponible&&!!copy&&workshop.verificarCopiaAgente?.({modulo:paso.modulo,sha256:copy.huella})===true;
-  return {conectado:true,contacto:true,velocidad:0,tension:13.4,cargador:true,cable:'K+DCAN',puerto:'COM1',temperatura:80,averiaCritica:false,enchufado:true,sinSuspension:true,
+  return {conectado:true,contacto:true,velocidad:0,tension:13.4,cargador:true,cable:'K+DCAN',puerto:obd.puerto,temperatura:80,averiaCritica:false,enchufado:true,sinSuspension:true,
    copia:{verificada,mismaSesion:verificada,modulo:paso.modulo},banco:{pieza:['motor','cuadro'].includes(paso.modulo),verificado:false,enBanco:true}};
  },runStep:async({modo,paso,indice})=>{
   if(modo!=='demo')throw Error('Solo simulación.');

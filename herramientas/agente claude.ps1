@@ -25,7 +25,11 @@ if($Accion -eq 'AccesoInicio'){
 }
 if(Get-Process -Name 'Claude' -ErrorAction SilentlyContinue){throw 'Cierra Claude Desktop por completo antes de continuar.'}
 if(!(Test-Path -LiteralPath $node -PathType Leaf) -or !(Test-Path -LiteralPath $instalador -PathType Leaf)){throw 'Paquete incompleto: faltan el runtime o el instalador.'}
-if((Get-FileHash -LiteralPath $node -Algorithm SHA256).Hash -ne 'f691be7921d1e32d13307f3ed4ef16958d2ea36b69586c5a51043cbd220ca825'){throw 'Integridad incorrecta de Node. No se modifico ninguna configuracion.'}
+$pinNode=Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $root 'escritorio/config.json') | ConvertFrom-Json
+if($pinNode.version -ne 1 -or $pinNode.node.sha256 -cnotmatch '\A[0-9A-F]{64}\z' -or
+  (Get-FileHash -LiteralPath $node -Algorithm SHA256).Hash -cne $pinNode.node.sha256){
+ throw 'Integridad incorrecta de Node o configuracion. No se modifico ninguna configuracion.'
+}
 if($Accion -eq 'Instalar'){
  if(!(Test-Path -LiteralPath $server -PathType Leaf)){throw 'Falta el servidor MCP de TITAN.'}
 }

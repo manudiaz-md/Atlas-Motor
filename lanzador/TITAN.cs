@@ -18,8 +18,6 @@ using System.Windows.Forms;
 
 static class Titan
 {
-    // Debe coincidir con "Abrir TITAN.cmd" e instalador\comun.ps1.
-    const string HuellaNode = "F691BE7921D1E32D13307F3ED4EF16958D2EA36B69586C5A51043CBD220CA825";
     static Process servidor;
     static string direccion;
     static string entradaAgente;
@@ -145,7 +143,9 @@ static class Titan
         string inicio = Path.Combine(carpeta, @"app\iniciar.cjs");
         if (!File.Exists(node)) return "Falta runtime\\node.exe. Reinstala TITÁN.";
         if (!File.Exists(inicio)) return "Falta app\\iniciar.cjs. Reinstala TITÁN.";
-        if (Huella(node) != HuellaNode) return "runtime\\node.exe no coincide con la huella fijada. TITÁN se detiene por seguridad.";
+        string pinNode = HuellaNodeConfigurada();
+        if (pinNode == null || Huella(node) != pinNode)
+            return "runtime\\node.exe o su configuración no coincide con la huella fijada. TITÁN se detiene por seguridad.";
 
         ProcessStartInfo p = new ProcessStartInfo(node, "\"" + inicio + "\"");
         p.WorkingDirectory = carpeta;
@@ -274,6 +274,40 @@ static class Titan
     {
         if (icono != null) { icono.Visible = false; icono.Dispose(); }
         try { if (servidor != null && !servidor.HasExited) { servidor.EnableRaisingEvents = false; servidor.Kill(); servidor.WaitForExit(3000); } } catch { }
+    }
+
+    static string HuellaNodeConfigurada()
+    {
+        string system = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        string powershell = Path.Combine(system, @"System32\WindowsPowerShell\v1.0\powershell.exe");
+        const string command =
+            "$ErrorActionPreference='Stop';" +
+            "$c=Get-Content -Raw -Encoding UTF8 -LiteralPath 'escritorio/config.json'|ConvertFrom-Json;" +
+            "if($c.version -ne 1 -or $c.node.sha256 -cnotmatch '\\A[0-9A-F]{64}\\z'){exit 2};" +
+            "[Console]::Write($c.node.sha256)";
+        ProcessStartInfo start = new ProcessStartInfo(
+            powershell, "-NoProfile -NonInteractive -Command \"" + command + "\"");
+        start.WorkingDirectory = carpeta;
+        start.UseShellExecute = false;
+        start.CreateNoWindow = true;
+        start.RedirectStandardOutput = true;
+        start.EnvironmentVariables["PSModulePath"] =
+            Path.Combine(system, @"System32\WindowsPowerShell\v1.0\Modules");
+        try
+        {
+            using (Process check = Process.Start(start))
+            {
+                if (!check.WaitForExit(5000))
+                {
+                    check.Kill();
+                    return null;
+                }
+                if (check.ExitCode != 0) return null;
+                string hash = check.StandardOutput.ReadToEnd();
+                return Regex.IsMatch(hash, @"\A[0-9A-F]{64}\z") ? hash : null;
+            }
+        }
+        catch { return null; }
     }
 
     static string Huella(string ruta)

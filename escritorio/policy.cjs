@@ -1,5 +1,6 @@
 'use strict';
-const unit='MS430DS0';
+const {obd,sgbd}=require('./config.cjs');
+const unit=sgbd.fijos.motor;
 function allowed(u,j){return arguments.length===2&&u===unit&&(j==='IDENT'||j==='FS_LESEN')}
 const {fields}=require('./bridge.cjs');
 const natural=n=>Number.isSafeInteger(n)&&n>=0;
@@ -112,7 +113,7 @@ function makeSession(run,audit,clock,synthetic,p=ms43){
   if(extra.length||busy||!allowed(u,j)||j==='FS_LESEN'&&until<=clock())throw Error('Acción bloqueada. Identifica primero la DME.');
   busy=true;until=0;
   try{
-   const meta={date:new Date(clock()).toISOString(),port:synthetic?null:'COM1',synthetic,sgbd:u,job:j};
+   const meta={date:new Date(clock()).toISOString(),port:synthetic?null:obd.puerto,synthetic,sgbd:u,job:j};
    audit({...meta,exit:null,event:'inicio'});
    if(!synthetic&&(p?.JOB_STATUS_OK==null||p?.ESQUEMA_CONJUNTOS==null)){
     audit({...meta,exit:null,error:null,verified:false});
@@ -123,7 +124,7 @@ function makeSession(run,audit,clock,synthetic,p=ms43){
    const demo=synthetic?simulate(j,result):null; const ok=synthetic?!!demo:verify(j,result,p);
    const error=Number.isInteger(result.error)?result.error:null;
    audit({...meta,exit:Number.isInteger(result.exit)?result.exit:-1,error,verified:!synthetic&&ok});
-   if(!ok)throw Error('Lectura sin verificar. '+(error?'EDIABAS '+error:({1:'Revisa la respuesta y la configuración EDIABAS.',2:'Falta FTDI en COM1.',3:'Cierra las herramientas BMW.',4:'Configuración no verificada.',5:'Tiempo agotado.'}[result.exit]||'Respuesta incompleta o estado del trabajo sin confirmar.')));
+   if(!ok)throw Error('Lectura sin verificar. '+(error?'EDIABAS '+error:({1:'Revisa la respuesta y la configuración EDIABAS.',2:'Falta FTDI en '+obd.puerto+'.',3:'Cierra las herramientas BMW.',4:'Configuración no verificada.',5:'Tiempo agotado.'}[result.exit]||'Respuesta incompleta o estado del trabajo sin confirmar.')));
    if(synthetic){
     if(j==='IDENT')until=clock()+90000;
     return demo;

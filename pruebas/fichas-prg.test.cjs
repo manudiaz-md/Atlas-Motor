@@ -38,7 +38,8 @@ test('solo huella PRG opaco y enlaza SHA-256 de los bytes del texto; acepta UTF-
 test('referencia estática MS430DS0 comprueba todas las 68 filas literales, incluido comentario vacío y orden',()=>{
  const docs=fs.readFileSync(path.join(__dirname,'..','docs','tool32-ms43-ms42.md'),'utf8');
  const fixture=path.join(__dirname,'..','docs','fichas','MS430DS0.json');
- const refHash='8C4714D638DE8E9D765A86EEC9746495883366D21126A454AB2EF28279E3A523';
+ const {sgbd}=require('../escritorio/config.cjs');
+ const refHash=sgbd.variantes[sgbd.fijos.motor];
  const ident=camposReferencia(docs,'IDENT'),fallos=camposReferencia(docs,'FS_LESEN');
  const expected=(job,note,rows)=>'name : '+job+' comment : '+note+'\n'+rows.map(r=>'result : '+r.nombre+' type : '+r.tipo+' comment : '+r.comentario).join('\n');
  const trabajos=parseJobInfo(expected('IDENT','Ident-Daten fuer DME',ident)+'\n'+expected('FS_LESEN','Auslesen des Fehlerspeichers',fallos));

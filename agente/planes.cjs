@@ -1,4 +1,6 @@
 'use strict';
+const {obd,tensiones}=require('../escritorio/config.cjs');
+const {requisitoProgramacion}=require('../escritorio/voltaje.cjs');
 // Orquestación exclusivamente simulada. No importa ni invoca herramientas, procesos o adaptadores.
 const {randomBytes,randomUUID,scryptSync,timingSafeEqual}=require('node:crypto');
 const TTL=10*60*1000,BLOQUEO_PIN=60*1000,MAX_INTENTOS=10,MAX_PASOS=8,MAX_PLANES=200;
@@ -38,9 +40,9 @@ const VARIANTES=Object.freeze({
 });
 const CONTROLES=Object.freeze([
  'Solo simulación; no se conecta ni se escribe en un vehículo.',
- 'K+DCAN en COM1, contacto puesto, velocidad cero y conexión disponible en el escenario.',
+ 'K+DCAN en '+obd.puerto+', contacto puesto, velocidad cero y conexión disponible en el escenario.',
  'Solo fixture: 0 a 110 °C y ninguna avería crítica activa; equipo enchufado y sin suspensión simulada.',
- 'Al menos 13,0 V y cargador en el escenario.',
+ 'Al menos '+requisitoProgramacion+' y cargador en el escenario.',
  'Copia del módulo comprobada en la misma sesión simulada.',
  'Primera operación en banco si hay pieza, salvo prueba de banco registrada.',
  'Volver a medir entre bloques simulados; si cae la tensión, no se inicia el siguiente.',
@@ -50,13 +52,13 @@ const MOTIVOS=Object.freeze({
  caducado:'La propuesta de 10 minutos ha caducado. Prepara otra antes de aprobar.',
  registro:'No se pudo completar el registro; no se continúa.',
  desconectado:'Modo desconectado o escenario no verificable; no se ejecuta.',
- cable:'El escenario no acredita el cable K+DCAN en COM1.',
+ cable:'El escenario no acredita el cable K+DCAN en '+obd.puerto+'.',
  temperatura:'La temperatura no consta en el intervalo sintético del ensayo.',
  critica:'No consta que el escenario esté libre de averías críticas activas.',
  equipo:'El escenario no acredita un equipo enchufado y sin suspensión.',
  contacto:'El contacto debe estar puesto.',
  movimiento:'La velocidad debe ser exactamente cero.',
- tension:'Se requieren 13,0 V o más y cargador conectado.',
+ tension:'Se requieren '+requisitoProgramacion+' o más y cargador conectado.',
  copia:'Falta una copia verificada de este módulo de la sesión en curso.',
  banco:'Con pieza de banco, la primera ejecución del tipo debe pasar por banco.',
  ejecutor:'No hay respuesta verificable del ejecutor simulado.',
@@ -83,13 +85,13 @@ function plantilla(input,i){
 }
 function preflight(s,step){
  if(!object(s)||s.conectado!==true||s.modo&&s.modo!=='demo')return 'desconectado';
- if(s.cable!=='K+DCAN'||s.puerto!=='COM1')return 'cable';
+ if(s.cable!=='K+DCAN'||s.puerto!==obd.puerto)return 'cable';
  if(s.contacto!==true)return 'contacto';
  if(s.velocidad!==0)return 'movimiento';
  if(!Number.isFinite(s.temperatura)||s.temperatura<TEMPERATURA_FIXTURE.min||s.temperatura>TEMPERATURA_FIXTURE.max)return 'temperatura';
  if(s.averiaCritica!==false)return 'critica';
  if(s.enchufado!==true||s.sinSuspension!==true)return 'equipo';
- if(typeof s.tension!=='number'||!Number.isFinite(s.tension)||s.tension<13||s.cargador!==true)return 'tension';
+ if(typeof s.tension!=='number'||!Number.isFinite(s.tension)||s.tension<tensiones.programacion||s.cargador!==true)return 'tension';
  if(s.copia?.verificada!==true||s.copia.mismaSesion!==true||s.copia.modulo!==step.modulo)return 'copia';
  if(s.copia.modo!==undefined&&s.copia.modo!=='demo')return 'copia';
  if(!object(s.banco)||typeof s.banco.pieza!=='boolean'||(s.banco.pieza&&s.banco.verificado!==true&&s.banco.enBanco!==true))return 'banco';

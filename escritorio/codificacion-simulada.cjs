@@ -1,4 +1,6 @@
 'use strict';
+const {tensiones}=require('./config.cjs');
+const {requisitoProgramacion}=require('./voltaje.cjs');
 // Banco ficticio de comprobación. La codificación LAB no es un formato BMW.
 const models=Object.freeze({
  'LAB-GM5':Object.freeze({marca:0x91,cierre:0x08,paquete:0x20,dependeCaja:false}),
@@ -66,8 +68,8 @@ function sesionSimulada({orden,referencias,donantes}){
  }
  function check(id,opts,restore=false){
   if(!proof.valido)throw Error('Falla la comparación de todos los originales ficticios.');
-  if(opts?.origen!=='simulado'||opts.confirmado!==true||opts.cargador!==true||typeof opts.voltaje!=='number'||!Number.isFinite(opts.voltaje)||opts.voltaje<13)
-   throw Error('Ensayo: exige confirmación, cargador y 13,0 V o más.');
+  if(opts?.origen!=='simulado'||opts.confirmado!==true||opts.cargador!==true||typeof opts.voltaje!=='number'||!Number.isFinite(opts.voltaje)||opts.voltaje<tensiones.programacion)
+   throw Error('Ensayo: exige confirmación, cargador y '+requisitoProgramacion+' o más.');
   const backup=backups.get(opts.copia);
   if(!backup||backup.id!==id||(!restore&&!memory.get(id).equals(backup.bytes)))throw Error('Falta una copia previa de este módulo, estado y sesión ficticia.');
   return backup;

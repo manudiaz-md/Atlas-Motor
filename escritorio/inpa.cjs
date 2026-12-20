@@ -1,14 +1,13 @@
 const fs=require('node:fs'), cp=require('node:child_process'), crypto=require('node:crypto');
-const cwd=String.raw`C:\EC-APPS\INPA\BIN`;
-const exe=cwd+'\\INPALOAD.exe';
-const hash='41add167c149db9c10162f8813d47210b0c8afcdb5cf1683bd023623d294a753';
+const {ruta:exe,sha256:hash}=require('./config.cjs').bmw.programas.inpa;
+const cwd=require('node:path').win32.dirname(exe);
 let next=0;
 function check(){
  const fail=message=>({path:exe,ready:false,message});
  if(process.platform!=='win32')return fail('Se necesita Windows.');
  try{
   if(fs.realpathSync.native(exe).toLowerCase()!==exe.toLowerCase() ||
-    crypto.createHash('sha256').update(fs.readFileSync(exe)).digest('hex')!==hash)
+    crypto.createHash('sha256').update(fs.readFileSync(exe)).digest('hex').toUpperCase()!==hash)
     return fail('La ruta o el archivo difieren del INPA verificado. Inicio bloqueado.');
   return {path:exe,ready:true,message:'INPA 5.0.6 disponible'};
  }catch(e){return fail(e.code==='ENOENT'?'No se encontró INPALOAD.exe en la ruta indicada.':'Windows no permite leer INPALOAD.exe.')}

@@ -1,4 +1,5 @@
 'use strict';
+const {obd}=require('./config.cjs');
 module.exports=function valid(text){
  const lines=text.split(/\r?\n/).map(s=>s.replace(/[;#].*$/,'').trim().toUpperCase()).filter(Boolean);
  let active=!lines.some(s=>s.startsWith('[')),seen=false;
@@ -17,5 +18,5 @@ module.exports=function valid(text){
   if(found.has(m[1]))return false;
   found.set(m[1],m[2]);
  }
- return found.get('PORT')==='COM1'&&found.get('HARDWARE')==='USB';
+ return found.get('PORT')===obd.puerto&&found.get('HARDWARE')===obd.hardware;
 };

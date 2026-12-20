@@ -2,7 +2,7 @@
 // Ensambla una copia portable desde el commit actual; nunca lee copias ni capturas del taller.
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {execFileSync}=require('node:child_process'),{createHash,randomBytes}=require('node:crypto');
-const root=path.join(__dirname,'..'),hashEsperado='f691be7921d1e32d13307f3ed4ef16958d2ea36b69586c5a51043cbd220ca825';
+const root=path.join(__dirname,'..'),hashEsperado=require('../escritorio/config.cjs').node.sha256.toLowerCase();
 const sha=p=>createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 function run(bin,args){return execFileSync(bin,args,{cwd:root,windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:60000});}
 
@@ -48,7 +48,7 @@ function paquete({conLanzador=false}={}){
   const lanzador=conLanzador?compilarNativo(inside,finalRuntime):null;
   run(tar,['-a','-cf',zip,'-C',stage,'TITAN Agente']);
   const list=run(tar,['-tf',zip]).toString('utf8');
-  for(const n of ['runtime/node.exe','runtime/LICENSE','Abrir TITAN Agente.cmd','app/iniciar.cjs','agente/servidor-mcp.cjs']){
+  for(const n of ['runtime/node.exe','runtime/LICENSE','escritorio/config.json','escritorio/config.cjs','Abrir TITAN Agente.cmd','app/iniciar.cjs','agente/servidor-mcp.cjs']){
    if(!list.includes('TITAN Agente/'+n))throw Error('Falta un componente en el ZIP.');
   }
   if(/\/(?:agente\.token|registro-local\.jsonl)$|\/(?:copias|capturas)\//mi.test(list))throw Error('El ZIP no es una instalación limpia.');

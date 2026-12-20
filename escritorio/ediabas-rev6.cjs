@@ -1,4 +1,5 @@
 'use strict';
+const config = require('./config.cjs');
 const fs=require('node:fs');
 const {promisify}=require('node:util');
 const exec=promisify(require('node:child_process').execFile);
@@ -21,13 +22,16 @@ $hash=$env:TITAN_PRG_HASH
 if($unit -cnotmatch '\A[A-Z0-9_]{1,48}\z' -or $job -cnotmatch '\A[A-Z0-9_]{1,48}\z' -or $hash -cnotmatch '\A[A-F0-9]{64}\z'){exit 9}
 if($null -eq $fixedArgs){$fixedArgs=''}
 if($fixedArgs -cnotmatch '\A[A-Za-z0-9 ;:+.,_\-]{0,192}\z'){exit 9}
-$sgbdPath=Join-Path 'C:\EDIABAS\ECU' ($unit + '.PRG')
+$sgbdPath=Join-Path $env:TITAN_ECU_ROOT ($unit+'.PRG')
+$dll=$env:TITAN_API_DLL
 if((Get-FileHash -LiteralPath $sgbdPath -Algorithm SHA256).Hash -cne $hash){exit 7}
-$dll='C:\EDIABAS\BIN\apiNET32.dll'
-if((Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash -cne '2CE5C2ECC6298C259EE81011FB6C8DD2042D870A98EA8E2B6DBB5F96DFEF5B53'){exit 7}
-$ini=Get-Content -LiteralPath 'C:\EDIABAS\BIN\EDIABAS.INI'
-if(!($ini -match '^Interface\s*=\s*STD:OBD\s*$') -or !($ini -match '^EcuPath\s*=\s*C:\\EDIABAS\\ECU\s*$') -or ($ini -match '^Simulation\s*=\s*1')){exit 4}
-if(!(Get-CimInstance Win32_PnPEntity | Where-Object {$_.Present -and $_.PNPClass -eq 'Ports' -and $_.PNPDeviceID -match '^FTDIBUS\\' -and $_.Name -match '\(COM1\)' -and $_.ConfigManagerErrorCode -eq 0})){exit 2}
+if((Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash -cne $env:TITAN_API_HASH){exit 7}
+$ini=Get-Content -LiteralPath $env:TITAN_EDIABAS_INI
+$iface='^Interface\s*=\s*'+[regex]::Escape($env:TITAN_EDIABAS_IF)+'\s*$'
+$ecu='^EcuPath\s*=\s*'+[regex]::Escape($env:TITAN_ECU_ROOT)+'\s*$'
+$port='\('+[regex]::Escape($env:TITAN_OBD_PORT)+'\)'
+if(!($ini -match $iface) -or !($ini -match $ecu) -or ($ini -match '^Simulation\s*=\s*1')){exit 4}
+if(!(Get-CimInstance Win32_PnPEntity | Where-Object {$_.Present -and $_.PNPClass -eq 'Ports' -and $_.PNPDeviceID -match '^FTDIBUS\\' -and $_.Name -match $port -and $_.ConfigManagerErrorCode -eq 0})){exit 2}
 if(Get-Process INPA,INPALOAD,Tool32,WinKFP,winkfpt,NCSEXPER,BMWScan140 -ErrorAction SilentlyContinue){exit 3}
 $a=[Reflection.Assembly]::LoadFrom($dll)
 if(!($a.GetType('Ediabas.API').GetMethod('apiJob').IsStatic)){exit 8}
@@ -99,12 +103,12 @@ async function runCatalog(moduleId,actionId,...extra){
  if(extra.length)throw Error('TITÁN no acepta argumentos de ejecución externos.');
  const conf=physicalAction(moduleId,actionId);
  try{
-  if(!obd(fs.readFileSync('C:\\EDIABAS\\BIN\\OBD.INI','latin1')))return {exit:4,error:null,complete:false};
+  if(!obd(fs.readFileSync(config.bmw.ediabas.obdIni,'latin1')))return {exit:4,error:null,complete:false};
   const {stdout}=await exec('C:\\Windows\\SysWOW64\\WindowsPowerShell\\v1.0\\powershell.exe',
    ['-NoProfile','-NonInteractive','-Command',script],{
-    cwd:'C:\\EDIABAS\\BIN',windowsHide:true,shell:false,timeout:30000,maxBuffer:1024*1024,
-    env:{SystemRoot:'C:\\Windows',WINDIR:'C:\\Windows',TEMP:process.env.TEMP,TMP:process.env.TMP,
-     PATH:'C:\\EDIABAS\\BIN;C:\\Windows\\System32;C:\\Windows',
+    cwd:config.bmw.ediabas.bin,windowsHide:true,shell:false,timeout:30000,maxBuffer:1024*1024,
+    env:{...config.entornoEdiabas,SystemRoot:'C:\\Windows',WINDIR:'C:\\Windows',TEMP:process.env.TEMP,TMP:process.env.TMP,
+     PATH:config.bmw.ediabas.bin+';C:\\Windows\\System32;C:\\Windows',
      PSModulePath:'C:\\Windows\\SysWOW64\\WindowsPowerShell\\v1.0\\Modules',
      TITAN_SGBD:conf.sgbd,TITAN_JOB:conf.job,TITAN_FIXED:conf.args,TITAN_PRG_HASH:conf.hash}});
   try{return sanitizePayload(JSON.parse(stdout),conf)}catch{return {exit:10,error:null,complete:false}}

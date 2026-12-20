@@ -1,8 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {execFileSync}=require('node:child_process'),{createHash}=require('node:crypto'),{isDeepStrictEqual:same}=require('node:util');
-const SHA_NODE='F691BE7921D1E32D13307F3ED4EF16958D2EA36B69586C5A51043CBD220CA825';
-const SHA_LICENCIA='8CC9BB466B19FC7E7CC99D03E9DF1132021FDA8B01EEA2624C58BB372DBEF576';
+const {sha256:SHA_NODE,licenciaSha256:SHA_LICENCIA}=require('../escritorio/config.cjs').node;
 const entradas=Object.freeze({
  'plugin.json':'agente chatgpt/plugin.json',
  'mcp.json':'agente chatgpt/mcp.json',
