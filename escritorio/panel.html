@@ -1,0 +1,40 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TITÁN · Rev 5</title>
+<style>body{background:#0b1524;color:#e7f2ff;font:16px/1.5 system-ui;margin:4vh auto;padding:0 5%;max-width:960px}section,details{background:#152439;border:1px solid #345170;padding:20px;border-radius:14px;margin:15px 0}h1,h2,p{margin:6px 0 12px}h2{font-size:20px}small,a,summary{color:#98d6ff}button{font:inherit;background:#95d6ff;color:#07182a;border:0;border-radius:8px;padding:9px 15px;margin:3px;cursor:pointer}button:disabled{opacity:.46;cursor:default}pre{white-space:pre-wrap;color:#abead8}summary{cursor:pointer}</style>
+<small>TITÁN　/　REV 5　·　DIAGNÓSTICO LOCAL</small><h1>330Ci · E46</h1>2001　·　M54B30　·　MS43　·　Conversión a manual
+<section><h2>Motor · K+DCAN</h2><p id="estado">Comprobando Windows…</p>
+<button id="update">Actualizar</button><button id="ident" disabled>1 · Identificar DME</button><button id="faults" disabled>2 · Leer averías</button>
+<pre role="status" id="report">Conexión al módulo pendiente · Lectura sin verificar</pre>
+<small>ABS/DSC, cuadro, EWS, airbag y climatización bloqueados hasta confirmar la variante.</small></section>
+<section><h2>BMW Scanner · Inventario</h2><span id="pa"></span> Lectura no disponible con este adaptador.</section>
+<section><button data-app="inpa">Abrir INPA 5.0.6</button>　<a href="TITÁN.html">Abrir taller y análisis local</a></section>
+<details><summary>Programación · Herramientas externas</summary><p>Solo abrir sin coche. Estas aplicaciones pueden escribir en módulos.</p><button data-app="ncs">NCS Expert</button><button data-app="winkfp">WinKFP</button><button data-app="tool32">Tool32</button></details><p id="notice" role="status"></p>
+<script>
+const el=id=>document.getElementById(id),one=el('ident'),two=el('faults'),update=el('update'),out=el('report');
+async function api(url,job){
+ const r=await fetch('/'+url,{method:'POST',headers:{'X-Session':'__SESSION__',...(job?{'X-Confirm':'K+DCAN-'+job}:{})}});
+ const v=await r.json();if(!r.ok)throw Error(v.error||'Operación bloqueada');return v;
+}
+update.onclick=async()=>{
+ one.disabled=two.disabled=update.disabled=true;
+ out.textContent='Conexión al módulo pendiente · Lectura sin verificar';
+ try{
+ const v=await api('estado');
+ el('estado').textContent=(v.k?'Adaptador detectado · FTDI COM1. Confirma que es K+DCAN.':'Falta K+DCAN en COM1.')+(v.ok?' STD:OBD · MS430DS0 verificado localmente.':' Revisa EDIABAS.');
+ el('pa').textContent=v.pa?'Adaptador detectado · 0333:0137.':'Adaptador ausente.';
+ one.disabled=!(v.ok&&v.k);
+ }catch(e){el('estado').textContent=e.message;el('pa').textContent='Sin comprobar.'}finally{update.disabled=false}
+};
+async function read(first){
+ const j=first?'IDENT':'FS_LESEN';
+ if(!confirm(j+' · ¿K+DCAN en COM1, contacto puesto, motor apagado, cargador estable por encima de 13 V y herramientas externas cerradas?'))return;
+ one.disabled=two.disabled=update.disabled=true;
+ out.textContent='Consultando DME…';
+ try{const v=await api(first?'dme/ident':'dme/fallos',j);
+ out.textContent='Conexión al módulo · DME MS43\nLectura verificada · '+j+'\n'+v.rows.map(r=>Object.entries(r).map(([k,v])=>k+' · '+v).join('\n')).join('\n');
+ two.disabled=!first;
+ }catch(e){out.textContent=e.message+' Pulsa Actualizar para reiniciar.'}finally{update.disabled=false}
+}
+one.onclick=()=>read(true);two.onclick=()=>read(false);
+for(const b of document.querySelectorAll('[data-app]'))b.onclick=async()=>{try{el('notice').textContent=(await api(b.dataset.app)).message}catch(e){el('notice').textContent=e.message}};
+update.onclick();
+</script></html>
