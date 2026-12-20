@@ -41,7 +41,8 @@ function start(options={}){
  const ensayo=makeEnsayos({clock:options.clock||Date.now});
  const workshop=options.workshop||makeWorkshop({catalog:options.catalog||modules,runCatalog:options.runCatalog||bridge.runCatalog,
   store,clock:options.clock||Date.now});
- const readState=options.readState||(()=>Promise.all([require('./escritorio/cables.cjs')(),bridge.check()]));
+ const agent=options.agentDemo?require('./escritorio/agente/pasarela.cjs').createAgent({workshop,store,...options.agentDemo}):null;
+ const readState=agent?async()=>[{pa:null,k:null},false]:(options.readState||(()=>Promise.all([require('./escritorio/cables.cjs')(),bridge.check()])));
  let busy=false;
  const server=http.createServer(async(req,res)=>{
   const host='127.0.0.1:'+server.address().port;
@@ -50,9 +51,11 @@ function start(options={}){
    res.end(Buffer.isBuffer(msg)?msg:JSON.stringify(msg));
   };
   if(req.headers.host!==host)return send(403,{});
+  if(agent?.accepts(req.url))return agent.handle(req,send,host);
+  if(req.url?.startsWith('/agente/'))return send(403,{error:'Abre TITÁN Agente en simulación.'});
   if(req.method==='GET'){
    if(req.url==='/')return send(200,Buffer.from(fs.readFileSync(path.join(__dirname,'escritorio/panel.html'),'utf8')
-    .replace('__SESSION__',key).replace('__REV6_CATALOG__',()=>inlineJson(publicCatalog()))),'text/html; charset=utf-8');
+    .replace('__SESSION__',key).replace('__AGENT_LINK__',agent?'<a class="pill" href="/agente/panel">Planes del agente</a>':'').replace('__REV6_CATALOG__',()=>inlineJson(publicCatalog()))),'text/html; charset=utf-8');
    let name;try{name=decodeURIComponent(req.url.slice(1))}catch{return send(400,{})}
    const m=/^(?:media\/)?[\p{L}\d _.-]+\.(html|js|svg|jpg|webp|mp4)$/u.exec(name);
    if(!m||name.startsWith('.')||name.includes('..'))return send(404,{});
@@ -74,6 +77,7 @@ function start(options={}){
     if(req.url==='/taller/ensayo'){
      try{return send(200,ensayo(body));}catch(e){if(Number.isInteger(e.status))return send(e.status,{error:e.message});throw e;}
     }
+    if(agent&&body?.modo==='fisico')return send(403,{error:'El lanzador de agente solo admite simulación.'});
     if(req.url==='/dme/ident'&&(body?.modo!=='fisico'||body?.modulo!=='motor'||body?.accion!=='identificar'))return send(403,{error:'Solo se admite identificación del motor.'});
     return send(200,await workshop.action(body));
    }
@@ -82,6 +86,7 @@ function start(options={}){
     const [c,ok]=await readState();
     return send(200,{pa:c.pa!=null,k:c.k===0,ok});
    }
+   if(agent&&['/inpa','/ncs','/winkfp','/tool32'].includes(req.url))return send(403,{error:'Herramientas BMW deshabilitadas con el agente simulado.'});
    if(req.url==='/inpa')return send(200,await require('./escritorio/inpa.cjs')(true));
    if(['/ncs','/winkfp','/tool32'].includes(req.url))return send(200,await require('./escritorio/utilidades.cjs')(req.url.slice(1)));
    return send(403,{error:'Ruta no permitida.'});
@@ -91,10 +96,44 @@ function start(options={}){
  });
  server.listen(0,'127.0.0.1',()=>{
   const url='http://127.0.0.1:'+server.address().port+'/';
+  if(agent){try{agent.start(server.address().port);}catch{console.error('No se pudo crear el permiso privado del agente.');server.close();if(require.main===module)process.exitCode=1;return;}}
   console.log(url);
   if(require.main===module)void require('./escritorio/browser.cjs')(url);
  });
+ if(agent){
+  server.once('close',()=>agent.close());
+  if(require.main===module){
+   process.once('exit',()=>agent.close());
+   const stop=()=>{agent.close();server.close();};
+   process.once('SIGINT',stop);process.once('SIGTERM',stop);
+  }
+ }
  return server;
 }
-if(require.main===module)start();
+function pedirPin(){
+ if(!process.stdin.isTTY||typeof process.stdin.setRawMode!=='function')return Promise.reject(Error('Abre el lanzador en una ventana de Windows.'));
+ return new Promise((ok,no)=>{
+  let pin='';
+  const done=()=>{process.stdin.off('data',read);process.stdin.setRawMode(false);process.stdin.pause();process.stdout.write('\n');};
+  function read(chunk){
+   for(const ch of chunk.toString('utf8')){
+    if(ch==='\u0003'){done();pin='';no(Error('Agente cancelado.'));return;}
+    if(ch==='\r'||ch==='\n'){
+     if(!/^\d{4,12}$/.test(pin)){pin='';process.stdout.write('\nEl PIN debe tener de 4 a 12 dígitos. Vuelve a introducirlo: ');continue;}
+     done();ok(pin);pin='';return;
+    }
+    if(ch==='\b'||ch==='\u007F')pin=pin.slice(0,-1);
+    else if(/^\d$/.test(ch)&&pin.length<12)pin+=ch;
+   }
+  }
+  process.stdout.write('Introduce un PIN nuevo para esta sesión simulada (no se muestra): ');
+  process.stdin.setRawMode(true);process.stdin.on('data',read);process.stdin.resume();
+ });
+}
+if(require.main===module){
+ const mode=process.argv.slice(2);
+ if(mode.length===1&&mode[0]==='--agente-demo')void pedirPin().then(pin=>start({agentDemo:{pin}})).catch(e=>{console.error(e.message);process.exitCode=1;});
+ else if(!mode.length)start();
+ else{console.error('Modo de inicio no permitido.');process.exitCode=1;}
+}
 module.exports=start;

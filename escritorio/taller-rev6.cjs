@@ -124,7 +124,11 @@ function makeWorkshop({catalog,runCatalog,store,clock=Date.now}){
   store.registrar({...base,resultado:'respuesta recibida'});
   return result;
  }
- return {async action(request){
+ return {verificarCopiaAgente({modulo,sha256}={}){
+  if(typeof modulo!=='string'||!Object.hasOwn(catalog,modulo)||typeof sha256!=='string')return false;
+  const r={modo:'demo',destino:'banco'},m=catalog[modulo],s=states.get('demo:'+modulo+':banco');
+  return !!s?.copia&&s.copia.sha256===sha256&&store.verificarCopia({...provenance(r,m,s),ref:s.copia});
+ },async action(request){
   if(!request||typeof request!=='object'||Array.isArray(request))refuse('Solicitud no válida.',400);
   if(Object.keys(request).some(k=>!['modo','modulo','accion','tension','cargador','confirmado','destino'].includes(k)))refuse('No se admiten parámetros libres.',400);
   const {modo,modulo,accion,tension,cargador,confirmado,destino}=request,r=request;
