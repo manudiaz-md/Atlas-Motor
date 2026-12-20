@@ -73,6 +73,6 @@ test('menú de ocho módulos, candidatos con huella y acciones solo en el SGBD c
   }
  }
  const html=fs.readFileSync(path.join(__dirname,'..','escritorio','panel.html'),'utf8');
- a.deepEqual([...html.split('</nav>')[0].matchAll(/<a href="#([^"]+)">/g)].map(m=>m[1]),[...expected,'banco','programas']);
+ a.deepEqual([...html.split('</nav>')[0].matchAll(/<a href="#([^"]+)">/g)].map(m=>m[1]),[...expected,'codificacion','banco','reprogramacion','programas']);
  a.ok(html.includes('<a href="#ews">Inmovilizador</a>'));
 });

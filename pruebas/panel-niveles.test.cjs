@@ -35,3 +35,17 @@ test('las dos páginas muestran Panel Rev 5 solo en HTTP 127.0.0.1',()=>{
   a.equal(!link.hidden,url.startsWith('http://127.0.0.1:9000/'));
  }
 });
+
+test('menú principal en orden y reprogramación exclusivamente informativa',()=>{
+ const nav=panel.match(/<nav\b[^>]*>[\s\S]*?<\/nav>/)[0];
+ a.deepEqual([...nav.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)].map(m=>m.slice(1)),[
+  ['#motor','Motor'],['#cuadro','Cuadro'],['#dsc','Frenos DSC'],['#clima','Climatización'],['#luces','Luces'],
+  ['#confort','Confort'],['#airbag','Airbag'],['#ews','Inmovilizador'],['#codificacion','Codificación'],
+  ['#banco','Banco de pruebas'],['#reprogramacion','Reprogramación'],['#programas','Programas BMW']
+ ]);
+ const coding=panel.match(/<section id="codificacion"[\s\S]*?<\/section>/)[0];
+ a.match(coding,/href="\/Codificacion\.html"/);a.doesNotMatch(coding,/<(?:button|form|script)\b/);
+ const flash=panel.match(/<section id="reprogramacion"[\s\S]*?<\/section>/)[0];
+ a.match(flash,/Pendiente de la fase D/);
+ a.doesNotMatch(flash,/<(?:a|button|form|script)\b|data-app|MS43X/i);
+});
