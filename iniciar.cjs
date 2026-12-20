@@ -1,12 +1,10 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {randomBytes}=require('node:crypto');
-const policy=require('./escritorio/policy.cjs'),bridge=require('./escritorio/bridge.cjs');
+const bridge=require('./escritorio/bridge.cjs');
 const voltaje=require('./escritorio/voltaje.cjs');
 function start(){
  const key=randomBytes(32).toString('hex');
- const log=path.join(__dirname,'registro-local.jsonl');
- const read=policy.session(bridge.run,row=>fs.appendFileSync(log,JSON.stringify(row)+'\n',{flush:true}));
  let busy=false;
  const server=http.createServer(async(req,res)=>{
   const host='127.0.0.1:'+server.address().port;
@@ -37,8 +35,7 @@ function start(){
    const job=req.url==='/dme/ident'?'IDENT':null;
    if(!job||req.headers['x-confirm']!=='K+DCAN-'+job)return send(403,{error:'Bloqueado'});
    if(!voltaje.lectura(req.headers['x-voltaje']))return send(422,{error:'Se requiere '+voltaje.requisito+'.'});
-   try{return send(200,{rows:await read(policy.unit,job)})}
-   catch(e){return send(422,{error:/^(Lectura|Acción)/.test(e.message)?e.message:'No se pudo registrar la operación.'})}
+   return send(403,{error:'Lectura física pendiente de captura y revisión.'});
   }catch{return send(503,{error:'Windows no pudo completar la operación.'})}
   finally{busy=false}
  });
