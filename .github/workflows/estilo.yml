@@ -1,0 +1,21 @@
+name: Estilo sin dependencias de red
+
+on:
+  pull_request:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  estilo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Comprobar formato sin acceso de red
+        shell: bash
+        run: |
+          node_bin="$(command -v node)"
+          uid="$(id -u)"
+          gid="$(id -g)"
+          sudo unshare --net --setgid "$gid" --setuid "$uid" -- "$node_bin" 'herramientas/comprobar estilo.cjs' --comprobar

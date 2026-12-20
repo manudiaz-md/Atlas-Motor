@@ -1,0 +1,16 @@
+{
+  "version": "3.6.2",
+  "licencia": "MIT",
+  "origen": "https://registry.npmjs.org/prettier/-/prettier-3.6.2.tgz",
+  "metadatos": "https://registry.npmjs.org/prettier/3.6.2",
+  "integridad": "sha512-I7AIg5boAr5R0FFtJ6rCfD+LFsWHp81dolrFD8S79U9tb8Az2nGrJncnMSnys+bpQJfRUzqs9hnA81OAA3hCuQ==",
+  "archivos": {
+    "standalone.mjs": "2b798ca702b6a276f900ec01e6c95c618977fd2951e3bcb68c3220fe1b8589ec",
+    "plugins/babel.mjs": "e5c8e96f6a63f9e034363344f84a6a64fd806fbb28099c9ec88884c86c332db0",
+    "plugins/estree.mjs": "39b21f2c97d7f6a68c5f21ad01bb866aae500809644764818afb5b04525c421c",
+    "plugins/html.mjs": "d077d42c8c984e8e17360f5bf7e79e430b05922d92fa35e94749308e7f7dfc86",
+    "plugins/postcss.mjs": "2b5d0e635de557904b590807de97b63149ab4a828d57c8cf5eefbd851ea702e6",
+    "LICENSE": "b0f2417199889f1c0d28ec4e0244eacf1a15de5819d61f641dd7d8f45153ac9c",
+    "THIRD-PARTY-NOTICES.md": "d780be09f96043b2958d83054a54657a1967ddd979fe3eb6512bd473c0d75dcd"
+  }
+}

@@ -1,0 +1,5 @@
+[
+  "herramientas/comprobar estilo.cjs",
+  "pruebas/estilo offline.test.cjs",
+  "herramientas/estilo archivos.json"
+]
