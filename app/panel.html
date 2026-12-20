@@ -47,6 +47,24 @@
 <label><input id="cargador" type="checkbox"> Cargador conectado</label>
 <button class="alt" id="update" type="button">Comprobar conexión</button></div>
 <ol class="fields" id="asistente-pasos" aria-label="Pasos de comprobación"></ol><div class="actions tools"><a class="pill" href="/Primeros%20pasos.html">Primeros pasos</a><button type="button" class="alt" data-informe="conexion">Informe de conexión</button></div>
+<div class="sub" id="actualizaciones" aria-labelledby="actualizaciones-titulo">
+<h3 id="actualizaciones-titulo">Actualizaciones de TITÁN</h3>
+<p>Buscar consulta las versiones publicadas. Descargar y verificar no instala nada. Cada cambio de versión requiere tu confirmación.</p>
+<dl class="fields">
+<div><dt>Versión actual</dt><dd id="actualizaciones-actual">—</dd></div>
+<div><dt>Versión anterior</dt><dd id="actualizaciones-anterior">—</dd></div>
+<div><dt>Versión disponible</dt><dd id="actualizaciones-disponible">—</dd></div>
+<div><dt>Descarga preparada</dt><dd id="actualizaciones-preparada">—</dd></div>
+</dl>
+<div class="actions">
+<button type="button" class="alt" id="actualizaciones-buscar" disabled>Buscar actualización</button>
+<button type="button" class="alt" id="actualizaciones-preparar" disabled>Descargar y verificar</button>
+<button type="button" id="actualizaciones-instalar" disabled>Instalar</button>
+<button type="button" class="alt" id="actualizaciones-restaurar" disabled>Restaurar versión anterior</button>
+</div>
+<p id="actualizaciones-cambios" hidden></p>
+<p id="actualizaciones-mensaje" role="status" aria-live="polite">Comprobando el estado local…</p>
+</div>
 <details id="simulacion"><summary>Simulación · sin vehículo</summary><p>Los resultados, la copia y el registro de ejemplo no acreditan una operación física.</p><button id="cargar-ejemplo" type="button">Cargar ejemplo completo del motor</button>
 <div class="sub tools" id="ensayo-ui"><h3>Simulación sin hardware · Pruebas y procedimientos</h3>
 <p>Este asistente trabaja solo con datos ficticios. No mueve actuadores, no calibra sensores y no describe un procedimiento real de purga.</p>
@@ -83,4 +101,4 @@
 <dialog id="confirmacion" aria-labelledby="confirm-title"><form method="dialog"><h2 id="confirm-title">Confirmar acción</h2><p id="confirm-body"></p><div class="actions"><button type="submit" class="alt" value="cancelar" autofocus>Cancelar</button><button type="submit" value="confirmar">Confirmar</button></div></form></dialog>
 <script type="application/json" id="rev6-catalog">__REV6_CATALOG__</script>
 <script type="application/json" id="rev6-session">"__SESSION__"</script>
-<script src="/app/averias-taller.js" defer></script><script src="/app/rev6-ui.js" defer></script></body></html>
+<script src="/app/averias-taller.js" defer></script><script src="/app/rev6-ui.js" defer></script><script src="/app/actualizaciones-ui.js" defer></script></body></html>

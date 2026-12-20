@@ -21,9 +21,14 @@ const {
   leerRespuestaDme,
 } = require('../escritorio/voltaje.cjs');
 const { obd } = require('../escritorio/config.cjs');
+const { crearActualizador } = require('../escritorio/actualizador.cjs');
+const { crearPlataformaWindows } = require('../escritorio/actualizador-win.cjs');
+const { cargarCredencial } = require('../escritorio/credencial-actualizador.cjs');
+const ajuste = require('../escritorio/actualizaciones-config.json');
 
 const projectRoot = path.join(__dirname, '..');
 const uiAssets = Object.freeze({
+  'app/actualizaciones-ui.js': 'text/javascript; charset=utf-8',
   'app/averias-taller.js': 'text/javascript; charset=utf-8',
   'escritorio/estilo.css': 'text/css; charset=utf-8',
   'escritorio/fuentes/inter.woff2': 'font/woff2',
@@ -327,6 +332,45 @@ function start(options = {}) {
     ? async () => [{ pa: null, k: null }, false]
     : options.readState ||
       (() => Promise.all([require('../escritorio/cables.cjs')(), bridge.check()]));
+  let cerrandoPorActualizacion = false;
+  const plataforma =
+    !agent &&
+    crearPlataformaWindows({
+      root: projectRoot,
+      async leerSeguridad() {
+        // Solo un equipo sin cable de diagnosis conocido y sin herramientas BMW puede actualizar.
+        // No se sondea el vehículo para descargar o instalar TITÁN.
+        const c = await require('../escritorio/cables.cjs')();
+        const desconectado =
+          Array.isArray(c?.ftdi) &&
+          c.ftdi.length === 0 &&
+          c.pa === null &&
+          c.k === null &&
+          c.bmwAbiertos === false;
+        return { busy, speed: desconectado ? 0 : null, stationary: desconectado };
+      },
+    });
+  const actualizador =
+    options.actualizador ||
+    crearActualizador({
+      versionActual: ajuste.version,
+      repositorio: ajuste.repositorio,
+      clavePublica:
+        typeof ajuste.clavePublica === 'string' &&
+        /^-----BEGIN PUBLIC KEY-----[\r\n]+[A-Za-z0-9+/=\r\n]+-----END PUBLIC KEY-----\s*$/.test(
+          ajuste.clavePublica,
+        )
+          ? ajuste.clavePublica
+          : null,
+      cargarCredencial: () => cargarCredencial(ajuste.repositorio),
+      platform: plataforma,
+    });
+  const rutasActualizador = Object.freeze({
+    '/actualizaciones/buscar': ['buscar', false],
+    '/actualizaciones/preparar': ['preparar', true],
+    '/actualizaciones/instalar': ['solicitarInstalacion', true],
+    '/actualizaciones/restaurar': ['solicitarVuelta', false],
+  });
   const server = http.createServer(async (req, res) => {
     const host = '127.0.0.1:' + server.address().port;
     const send = (code, msg, type = 'application/json', headers = {}) => {
@@ -346,6 +390,29 @@ function start(options = {}) {
     if (agent?.accepts(req.url)) return agent.handle(req, send, host);
     if (req.url?.startsWith('/agente/') && req.url !== '/agente/ui.js')
       return send(403, { error: 'Abre TITÁN Agente en simulación.' });
+    if (req.method === 'GET' && req.url === '/actualizaciones/estado') {
+      try {
+        const s = await actualizador.estado();
+        const version = (v) =>
+          typeof v === 'string' &&
+          /^(?:0|[1-9]\d{0,7})\.(?:0|[1-9]\d{0,7})\.(?:0|[1-9]\d{0,7})$/.test(v)
+            ? v
+            : null;
+        const codigo = ['revertido', 'actualizado'].includes(s.aviso?.codigo)
+          ? s.aviso.codigo
+          : null;
+        return send(200, {
+          instalada: version(s.instalada),
+          anterior: version(s.anterior),
+          pendiente: ['instalacion', 'restauracion'].includes(s.pendiente) ? s.pendiente : null,
+          disponible: s.disponible === true,
+          puedeInstalar: s.puedeInstalar === true,
+          aviso: codigo && version(s.aviso.version) ? { codigo, version: s.aviso.version } : null,
+        });
+      } catch {
+        return send(503, { error: 'No se pudo consultar el estado de actualizaciones.' });
+      }
+    }
     if (req.method === 'GET') {
       if (req.url === '/')
         return send(
@@ -427,6 +494,49 @@ function start(options = {}) {
       req.headers['transfer-encoding']
     )
       return send(403, { error: 'Solicitud local no autorizada.' });
+    if (Object.hasOwn(rutasActualizador, req.url)) {
+      if (agent)
+        return send(403, { error: 'Gestiona actualizaciones desde TITÁN, no desde el agente.' });
+      const [accion, conBody] = rutasActualizador[req.url],
+        len = Number(req.headers['content-length'] || 0);
+      if (
+        conBody
+          ? !Number.isSafeInteger(len) ||
+            len < 2 ||
+            len > 512 ||
+            req.headers['content-type'] !== 'application/json'
+          : len !== 0
+      )
+        return send(403, { error: 'Formato de solicitud no permitido.' });
+      const muta = accion === 'solicitarInstalacion' || accion === 'solicitarVuelta';
+      if (muta && (busy || cerrandoPorActualizacion))
+        return send(409, { error: 'Hay una operación local en curso.', codigo: 'seguridad' });
+      let body;
+      if (conBody) {
+        try {
+          body = await parseBody(req, len);
+          const campo = accion === 'preparar' ? 'version' : 'stageId';
+          if (!body || Object.keys(body).length !== 1 || typeof body[campo] !== 'string')
+            throw Error();
+        } catch {
+          return send(400, { error: 'Parámetros de actualización inválidos.' });
+        }
+      }
+      if (muta && (busy || cerrandoPorActualizacion))
+        return send(409, { error: 'Hay una operación local en curso.', codigo: 'seguridad' });
+      if (muta) cerrandoPorActualizacion = true;
+      try {
+        return send(200, await actualizador[accion](body));
+      } catch (e) {
+        if (muta) cerrandoPorActualizacion = false;
+        return send(['seguridad', 'pendiente'].includes(e?.code) ? 409 : 503, {
+          error: e?.code ? e.message : 'No se completó la actualización.',
+          codigo: e?.code || 'local',
+        });
+      }
+    }
+    if (cerrandoPorActualizacion)
+      return send(409, { error: 'Hay una actualización pendiente. Cierra TITÁN.' });
     const routine = [
       '/tension/manual',
       '/tension/medir',
