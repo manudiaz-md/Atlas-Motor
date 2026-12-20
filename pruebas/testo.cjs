@@ -1,5 +1,5 @@
 const assert=require("node:assert/strict"),{test}=require("node:test");
-const fs=require("node:fs"),path=require("node:path"),T=require("../testo.js");
+const fs=require("node:fs"),path=require("node:path"),T=require("../paginas/testo.js");
 const sample=fs.readFileSync(path.join(__dirname,"../ejemplos/TestO - Muestra simulada.csv"),"utf8");
 const min=(rows)=>"Time;Engine speed;Intake VANOS actual position;Intake VANOS setpoint\ns;rpm;deg CRK;deg CRK\n"+rows;
 test("muestra v2: 20 canales, 11 filas, RMSE por separado y máximo rastreable",()=>{

@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),a=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
-const {makeStore}=require('../escritorio/almacen-rev6.cjs'),{importar}=require('../testo.js');
+const {makeStore}=require('../escritorio/almacen-rev6.cjs'),{importar}=require('../paginas/testo.js');
 const first=Date.parse('2026-12-20T11:00:00Z');
 const vin='WBAAB123456789012';
 const motor={modo:'fisico',modulo:'motor',variante:'MS430DS0',destino:'coche'};

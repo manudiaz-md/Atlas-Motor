@@ -34,18 +34,18 @@
 
 > **0.4.2 · Evaluación del motor.** Desde el menú abre «Evaluación del motor». Registra evidencias manuales de taller y conducción; no lee el coche ni autoriza circular. El resultado puede exportarse en JSON. Ver fuentes y alcance en `docs/EVALUACION.md`.
 
-> **0.4.1 · Garaje.** La portada incorpora una animación local del 330Ci con reproducción manual. Mantén la carpeta `media` junto a `TITÁN.html`. No requiere internet. Los módulos de diagnóstico y simulación conservan el código de la 0.4.0.
+> **0.4.1 · Garaje.** La portada incorpora una animación local del 330Ci con reproducción manual. Mantén las carpetas `media` y `paginas` juntas en la raíz. No requiere internet. Los módulos de diagnóstico y simulación conservan el código de la 0.4.0.
 
 # TITÁN · 0.6.6
 
-Abre **TITÁN.html** con un navegador moderno y pulsa **Simular conversión a manual** o **Simular caso cuadro Bosch M3**. No requiere instalar nada para la demo; no abre una conexión al coche ni sale a Internet. Es una interfaz portátil, no un instalador Windows nativo. Los archivos permanecen en el equipo, en memoria mientras se usa la pestaña; conserva los originales como historial.
+Abre **paginas/titan.html** con un navegador moderno y pulsa **Simular conversión a manual** o **Simular caso cuadro Bosch M3**. No requiere instalar nada para la demo; no abre una conexión al coche ni sale a Internet. Es una interfaz portátil, no un instalador Windows nativo. Los archivos permanecen en el equipo, en memoria mientras se usa la pestaña; conserva los originales como historial.
 
 ## Nuevo en 0.4.0
 
 - Acceso directo a cada módulo desde el menú. Interfaz en español.
 - **Copias BIN/EEPROM** en la interfaz: longitud, SHA-256, igualdad byte a byte y primeros rangos distintos. No edita, no calcula el checksum BMW y no identifica por sí solo el firmware.
 - **Calculadora HEX:** entrada hexadecimal o decimal, salida en hexadecimal, decimal con/sin signo y binario (8, 16 o 32 bits). Sirve para interpretar el formato; no asigna automáticamente una definición de codificación.
-- [Instalación](Instalacion.html): qué instalar en un Windows limpio, en qué orden y de dónde obtenerlo. No incluye instaladores de terceros ni firmware.
+- [Instalación](paginas/instalacion.html): qué instalar en un Windows limpio, en qué orden y de dónde obtenerlo. No incluye instaladores de terceros ni firmware.
 
 ## Qué está operativo
 

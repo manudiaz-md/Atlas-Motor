@@ -9,7 +9,7 @@ El instalador de plugins y el ejecutor local deben admitir stdio y la política 
 Desde la carpeta del instalador, con el Node 22 de TITÁN ya empaquetado y su licencia:
 
 ```powershell
-& '.\runtime\node.exe' '.\herramientas\agente chatgpt.cjs' "$env:TEMP\TITAN Consulta ChatGPT.zip"
+& '.\runtime\node.exe' '.\herramientas\agente-chatgpt.cjs' "$env:TEMP\TITAN Consulta ChatGPT.zip"
 ```
 
 El ZIP se valida antes de copiar a destino y no sobrescribe otro existente. Solo contiene los dos manifiestos, el Node Windows x64 verificado y su licencia, y los dos archivos del servidor MCP. No lleva credenciales, PIN, mapas, logs, archivos del coche, backend TITÁN ni código de aprobación. Si el cliente permite importar el paquete para uso personal con herramientas de escritorio, revísalo antes de habilitarlo y prueba solo con TITÁN en simulación. Tener el ZIP no instala ni activa nada.

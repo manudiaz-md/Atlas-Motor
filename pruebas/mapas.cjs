@@ -1,5 +1,5 @@
 const assert=require("node:assert/strict"), {test}=require("node:test");
-const m=require("../mapas.js"), demo=require("../mapas-demo.js");
+const m=require("../paginas/mapas.js"), demo=require("../paginas/mapas-demo.js");
 const validar=x=>m.leer(JSON.stringify(x));
 function evaluar(a=demo(),b=demo(true)){return m.evaluar(validar(a),validar(b));}
 test("demo separa diferencia de señal, igualdad de mediana y falta de señal",()=>{

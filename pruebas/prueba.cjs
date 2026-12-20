@@ -1,5 +1,5 @@
 const assert=require("node:assert/strict"), fs=require("node:fs"), vm=require("node:vm"), {test}=require("node:test");
-const html=fs.readFileSync(require("node:path").join(__dirname,"..","TITÁN.html"),"utf8");
+const html=fs.readFileSync(require("node:path").join(__dirname,"..","paginas/titan.html"),"utf8");
 const code=[...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map(x=>x[1]);
 assert.ok(code.length>=2,"Faltan los bloques del simulador");
 function entorno(location={protocol:"file:",hostname:""}){

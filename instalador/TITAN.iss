@@ -47,41 +47,43 @@ Name: "agente"; Description: "Añadir también un acceso a TITÁN Agente"; Flags
 Source: "{#Launcher}"; DestDir: "{app}"; DestName: "TITAN.exe"; Flags: ignoreversion
 Source: "{#Staging}\Abrir TITAN Agente.cmd"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Staging}\Abrir TITAN.cmd"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\Banco.html"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\Codificacion.html"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\DME.html"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\Evaluacion.html"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\Hardware.html"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\Instalacion.html"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\Performance.html"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\Preparacion.html"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\TITÁN.html"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\Taller.html"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\agente ui.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\banco analisis.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\banco ui.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\buscar-checksum-ui.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\buscar-checksum.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\checksums-ms43-ui.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\checksums-ms43.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\codificacion-plan.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\codificacion-ui.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\dme oem.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\dme vista.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\escritorio\agente\contrato.cjs"; DestDir: "{app}\escritorio\agente"; Flags: ignoreversion
-Source: "{#Staging}\escritorio\agente\expediente-ia.cjs"; DestDir: "{app}\escritorio\agente"; Flags: ignoreversion
-Source: "{#Staging}\escritorio\agente\panel.html"; DestDir: "{app}\escritorio\agente"; Flags: ignoreversion
-Source: "{#Staging}\escritorio\agente\pasarela.cjs"; DestDir: "{app}\escritorio\agente"; Flags: ignoreversion
-Source: "{#Staging}\escritorio\agente\planes.cjs"; DestDir: "{app}\escritorio\agente"; Flags: ignoreversion
-Source: "{#Staging}\escritorio\agente\servidor-mcp.cjs"; DestDir: "{app}\escritorio\agente"; Flags: ignoreversion
-Source: "{#Staging}\escritorio\agente\token.cjs"; DestDir: "{app}\escritorio\agente"; Flags: ignoreversion
-Source: "{#Staging}\escritorio\agente\virtual.cjs"; DestDir: "{app}\escritorio\agente"; Flags: ignoreversion
+Source: "{#Staging}\paginas\banco.html"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\codificacion.html"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\dme.html"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\evaluacion.html"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\hardware.html"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\instalacion.html"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\performance.html"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\preparacion.html"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\titan.html"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\taller.html"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\agente\ui.js"; DestDir: "{app}\agente"; Flags: ignoreversion
+Source: "{#Staging}\paginas\banco-analisis.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\banco-ui.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\buscar-checksum-ui.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\buscar-checksum.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\checksums-ms43-ui.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\checksums-ms43.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\codificacion-plan.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\codificacion-ui.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\dme-oem.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\dme-vista.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\agente\contrato.cjs"; DestDir: "{app}\agente"; Flags: ignoreversion
+Source: "{#Staging}\agente\expediente-ia.cjs"; DestDir: "{app}\agente"; Flags: ignoreversion
+Source: "{#Staging}\agente\panel.html"; DestDir: "{app}\agente"; Flags: ignoreversion
+Source: "{#Staging}\agente\pasarela.cjs"; DestDir: "{app}\agente"; Flags: ignoreversion
+Source: "{#Staging}\agente\planes.cjs"; DestDir: "{app}\agente"; Flags: ignoreversion
+Source: "{#Staging}\agente\servidor-mcp.cjs"; DestDir: "{app}\agente"; Flags: ignoreversion
+Source: "{#Staging}\agente\token.cjs"; DestDir: "{app}\agente"; Flags: ignoreversion
+Source: "{#Staging}\agente\virtual.cjs"; DestDir: "{app}\agente"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\almacen-rev6.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\bridge.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
-Source: "{#Staging}\escritorio\browser.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
+Source: "{#Staging}\app\browser.cjs"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\cables.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\catalogo-e46.json"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\catalogo-rev6.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
+Source: "{#Staging}\escritorio\config.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
+Source: "{#Staging}\escritorio\config.json"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\codificacion-simulada.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\ediabas-rev6.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\ensayos-e46.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
@@ -91,7 +93,7 @@ Source: "{#Staging}\escritorio\inpa.cjs"; DestDir: "{app}\escritorio"; Flags: ig
 Source: "{#Staging}\escritorio\limites-mapas.json"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\ms43.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\obd.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
-Source: "{#Staging}\escritorio\panel.html"; DestDir: "{app}\escritorio"; Flags: ignoreversion
+Source: "{#Staging}\app\panel.html"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\policy.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\seguridad-e46.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\simulacion-rev6.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
@@ -100,25 +102,25 @@ Source: "{#Staging}\escritorio\taller-rev6.cjs"; DestDir: "{app}\escritorio"; Fl
 Source: "{#Staging}\escritorio\taller-vista.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\utilidades.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\voltaje.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
-Source: "{#Staging}\firmware-ms43-ui.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\firmware-ms43.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\iniciar.cjs"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\mapa-bin-ui.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\mapa-bin.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\mapas-demo.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\mapas-ui.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\mapas.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\panel-rev5.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\preparacion-ui.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\preparacion.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\prevuelo.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\rev6-ui.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\taller-ui.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\taller.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\testo-demo.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\testo-ui.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\testo.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Staging}\trazas-ncs.js"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Staging}\paginas\firmware-ms43-ui.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\firmware-ms43.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\app\iniciar.cjs"; DestDir: "{app}\app"; Flags: ignoreversion
+Source: "{#Staging}\paginas\mapa-bin-ui.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\mapa-bin.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\mapas-demo.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\mapas-ui.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\mapas.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\panel-rev5.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\preparacion-ui.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\preparacion.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\prevuelo.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\app\rev6-ui.js"; DestDir: "{app}\app"; Flags: ignoreversion
+Source: "{#Staging}\paginas\taller-ui.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\taller.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\testo-demo.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\testo-ui.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\testo.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\trazas-ncs.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\runtime\node.exe"; DestDir: "{app}\runtime"; Flags: ignoreversion
 Source: "{#Staging}\runtime\LICENSE"; DestDir: "{app}\runtime"; Flags: ignoreversion
 Source: "{#Staging}\LEEME.md"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist

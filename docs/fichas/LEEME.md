@@ -27,7 +27,7 @@ Antes del primer borrado real, con la DME de repuesto: identificar, verificar la
 Guarda las exportaciones oficiales Job-Info en una sola carpeta, con el nombre exacto de cada SGBD y extensión `.txt`, en UTF-8 o UTF-16 con BOM. El siguiente comando lee esos textos y comprueba la huella de cada PRG contra el inventario. No interpreta ni ejecuta el PRG:
 
 ```powershell
-& .\runtime\node.exe '.\herramientas\lote fichas.cjs' 'C:\EDIABAS\ECU' 'C:\Taller\Exportaciones Job Info'
+& .\runtime\node.exe '.\herramientas\lote-fichas.cjs' 'C:\EDIABAS\ECU' 'C:\Taller\Exportaciones Job Info'
 ```
 
 La salida JSON separa el estado de cada candidato de las fichas que se pudieron preparar. Una huella distinta, un PRG ausente o la falta de una exportación no generan ficha. Si se aporta MS430DS0, debe coincidir con las referencias de IDENT y FS_LESEN. El lote recopila trabajos de diagnóstico reconocidos (en EWS, solo identificación y lectura de averías); no activa acciones, no reescribe las fichas anteriores y no lee archivos de grupo para resolver variantes. Las fichas individuales se incorporan a `docs/fichas/` tras revisión. El que un trabajo figure en una ficha no demuestra compatibilidad física ni autoriza una escritura.

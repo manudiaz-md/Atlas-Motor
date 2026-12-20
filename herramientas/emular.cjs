@@ -5,8 +5,8 @@ const path = require("node:path");
 const os = require("node:os");
 const { spawnSync } = require("node:child_process");
 const { createHash } = require("node:crypto");
-const { auditarPar } = require("../prevuelo.js");
-const { verificar } = require("../checksums-ms43.js");
+const { auditarPar } = require("../paginas/prevuelo.js");
+const { verificar } = require("../paginas/checksums-ms43.js");
 
 const version = "0.2.0";
 const digests = {

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>TITÁN · Preparar codificación E46</title>
+<style>
+:root{color-scheme:dark;--base:#0b1524;--card:#152439;--line:#345170;--ink:#e7f2ff;--dim:#b8cce1;--accent:#98d6ff;--warn:#ffe1b3;--ok:#abead8}
+*{box-sizing:border-box}body{margin:0;background:var(--base);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+header,main{max-width:1120px;margin:auto;padding-inline:24px}header{padding-top:24px}main{padding-bottom:32px}
+h1,h2,h3,p{margin:0 0 .58em}h1{font-size:clamp(2rem,4vw,3rem);line-height:1.04;letter-spacing:-.04em}h2{font-size:1.35rem}h3{font-size:1.03rem}p,small,dt,legend{color:var(--dim)}a{color:var(--accent)}
+.kicker{font-size:.77rem;letter-spacing:.11em;font-weight:750;color:var(--accent)}.actions{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:.75rem 0}
+a.pill,button{display:inline-flex;align-items:center;min-height:36px;border:1px solid var(--line);border-radius:8px;padding:5px 10px;text-decoration:none;background:#102036;color:var(--ink);font:inherit}button{cursor:pointer}button.primary{background:var(--accent);color:#07182a}button:hover,a.pill:hover{border-color:var(--accent)}button:disabled{opacity:.55;cursor:not-allowed}
+[hidden]{display:none!important}:focus-visible{outline:2px solid white;outline-offset:3px}
+section{margin:0 0 16px;padding:18px;border:1px solid var(--line);border-radius:15px;background:var(--card);overflow-wrap:anywhere}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:10px}.field{min-width:0;padding:13px;border:1px solid var(--line);border-radius:10px;background:#102036}
+label{display:block;color:var(--dim);margin:.4em 0}select{font:inherit;border:1px solid var(--line);border-radius:8px;padding:5px 8px;background:var(--base);color:var(--ink)}textarea,input[type=file]{font:inherit;width:100%;border:1px solid var(--line);border-radius:7px;background:var(--base);color:var(--ink);padding:7px}
+textarea{min-height:12.5rem;resize:vertical;font:13px/1.45 ui-monospace,monospace}input[type=file]{font-size:.86rem}
+.note{color:var(--warn);border-left:3px solid #e8ad66;padding:6px 10px;background:#ffe1b30b}.note:empty{display:none}.success{color:var(--ok)}
+dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:4px 12px;margin:6px 0}dd{margin:0}ul{margin:4px 0}
+.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:.88rem}th,td{text-align:left;vertical-align:top;padding:7px 8px;border-bottom:1px solid var(--line)}th{background:#102036;color:var(--accent)}code{color:var(--ink);overflow-wrap:anywhere}
+@media(max-width:680px){header,main{padding-inline:13px}section{padding:13px}th,td{padding:6px}.table-wrap{border:1px solid var(--line);border-radius:6px}}
+.cod-cambio td{background:#523c182e}.cod-cambio td:first-child{box-shadow:inset 3px 0 #f1bd76}
+</style></head>
+<body><header><nav aria-label="Navegación de TITÁN" class="actions"><a href="/" id="panel-codificacion" class="pill" hidden>Volver al panel</a><a href="titan.html" class="pill">Análisis local</a></nav>
+<span class="kicker">TITÁN E46 · FASE 3 · SOLO CONSULTA</span><h1>Preparar codificación</h1>
+<p>Lee una orden FA/ZCS normalizada y compara dos trazas FSW_PSW exportadas. Nada se envía al vehículo ni se guarda al cerrar la página.</p></header>
+<main><section aria-labelledby="lectura-title"><h2 id="lectura-title">1. Cargar exportaciones</h2>
+<p>Trabaja con copias de texto, sin bastidor. Para que la comparación sirva, usa dos exportaciones del mismo módulo con versión e índice de codificación compatibles. No se descodifican cadenas ZCS sin preparar, ni se abren BIN o archivos protegidos.</p>
+<div class="actions"><label for="cod-modulo">Módulo declarado para ambas trazas</label><select id="cod-modulo"><option value="confort">Confort</option><option value="cuadro">Cuadro</option><option value="luces">Luces</option><option value="clima">Climatización</option></select></div><p>Esta selección es una etiqueta de revisión; no acredita el origen real de las exportaciones.</p><div class="fields">
+<div class="field"><h3>Orden FA/ZCS</h3><label for="cod-orden">Pegar exportación normalizada</label><textarea id="cod-orden" spellcheck="false" autocomplete="off"></textarea>
+<label for="cod-orden-file">O abrir archivo de texto</label><input id="cod-orden-file" type="file" accept=".txt,.json,text/plain,application/json"></div>
+<div class="field"><h3>Traza actual</h3><label for="cod-actual">Pegar FSW_PSW del módulo actual</label><textarea id="cod-actual" spellcheck="false" autocomplete="off"></textarea>
+<label for="cod-actual-file">O abrir archivo de texto</label><input id="cod-actual-file" type="file" accept=".txt,.trc,text/plain"></div>
+<div class="field"><h3>Traza de referencia</h3><label for="cod-ref">Pegar FSW_PSW de referencia</label><textarea id="cod-ref" spellcheck="false" autocomplete="off"></textarea>
+<label for="cod-ref-file">O abrir archivo de texto</label><input id="cod-ref-file" type="file" accept=".txt,.trc,text/plain"></div>
+</div>
+<div class="actions"><button type="button" class="primary" id="cod-leer">Leer y comparar</button><button type="button" id="cod-demo">Cargar ejemplo ficticio</button><button type="button" id="cod-reset">Limpiar sesión</button></div>
+<p class="note" id="cod-aviso" role="status">No validado en coche. Esta vista no lee módulos ni escribe codificación.</p>
+<noscript><p class="note">Activa JavaScript local para comparar las exportaciones.</p></noscript>
+</section>
+<section aria-labelledby="resultado-title" id="cod-resultado" hidden><h2 id="resultado-title" tabindex="-1">2. Resultados de la revisión</h2>
+<p id="cod-origen" class="note"></p>
+<div id="cod-resumen"></div><p id="cod-estado-diff" class="success"></p>
+<div class="table-wrap" id="cod-tabla" hidden tabindex="0" aria-label="Tabla de opciones y diferencias de la traza"><table><caption class="muted">Solo pares que difieren; una ausencia significa que no aparece en esa exportación.</caption>
+<thead><tr><th scope="col">Campo original (alemán)</th><th scope="col">Valor actual</th><th scope="col">Valor de referencia</th><th scope="col">Traducción orientativa</th></tr></thead><tbody id="cod-filas"></tbody></table></div>
+</section>
+<section aria-labelledby="criterio-title"><h2 id="criterio-title">3. Cambio de automático a manual · criterio ilustrativo</h2>
+<p>Si la conversión mecánica está hecha, el objetivo de revisión es comprobar que la orden y las trazas de los módulos afectados concuerdan con la configuración manual. No es una lista de cambios autorizados.</p>
+<ol><li>Confirma de qué módulo y versión sale cada exportación. Si no constan, no uses la comparación como referencia de trabajo.</li>
+<li>Contrasta cualquier diferencia con la documentación aplicable al coche y al software concreto. No copies valores de una traza ajena solo porque diga «manual».</li>
+<li>Deja por escrito qué fuentes respaldan cada propuesta y qué falta por verificar en el coche. La simulación y las diferencias de texto no prueban compatibilidad.</li></ol>
+<p class="note">Pendiente: confirmar FA/ZCS, referencias de software e índices reales. No se generará una traza de escritura, ni se codificará físicamente desde aquí.</p></section>
+</main><script src="trazas-ncs.js" defer></script><script src="codificacion-plan.js" defer></script><script src="codificacion-ui.js" defer></script></body></html>

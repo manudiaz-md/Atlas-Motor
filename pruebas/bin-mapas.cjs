@@ -1,5 +1,5 @@
 const assert=require("node:assert/strict"),{test}=require("node:test");
-const b=require("../mapa-bin.js");
+const b=require("../paginas/mapa-bin.js");
 test("lector: conversión lineal declarada, sin ejecutar expresiones XDF",()=>{
   assert.equal(b.conversion("0.375*X-23.625")(100),13.875);
   assert.throws(()=>b.conversion("X*X"),/no admitida/);

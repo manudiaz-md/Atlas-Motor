@@ -1,5 +1,5 @@
 const assert=require("node:assert/strict"), {test}=require("node:test");
-const E=require("../preparacion.js");
+const E=require("../paginas/preparacion.js");
 test("una ficha vacía no afirma que el coche esté listo",()=>{
  const r=E.evaluar(E.inicial());assert.equal(r.resultado,"Faltan comprobaciones");
  assert.equal(r.pasos.length,5);assert.equal(r.noConfirmados.length,8);

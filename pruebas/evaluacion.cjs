@@ -1,5 +1,5 @@
 const assert=require("node:assert/strict");const fs=require("node:fs");const vm=require("node:vm");const test=require("node:test");
-const html=fs.readFileSync(require("node:path").join(__dirname,"..","Evaluacion.html"),"utf8");
+const html=fs.readFileSync(require("node:path").join(__dirname,"..","paginas/evaluacion.html"),"utf8");
 const ctx=vm.createContext({});vm.runInContext(html.match(/<script id="rules">([\s\S]*?)<\/script>/)[1],ctx);
 const v=ctx.verdict;const base={alarm:"no",pressure:"0,8",gauge:true,hot:true,oilEvidence:"Hoja de taller 1",checks:Object.fromEntries(["static","mechanical","fuel","road"].map(id=>[id,{state:"ok",evidence:"Registro ficticio"}]))};
 test("registros completos: nunca da veredicto apto para circular",()=>assert.equal(v(base).label,"Sin alertas en las pruebas registradas"));

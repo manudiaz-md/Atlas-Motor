@@ -2,7 +2,7 @@
 
 ## Uso local
 
-Descomprime el paquete en una carpeta privada de tu usuario, conservando `runtime/node.exe`, `Abrir TITAN Agente.cmd`, `escritorio/agente/servidor-mcp.cjs` y `herramientas`. Abre el agente con ese lanzador. No instala Claude, Ollama ni modelos. No requiere permisos de administrador.
+Descomprime el paquete en una carpeta privada de tu usuario, conservando `runtime/node.exe`, `Abrir TITAN Agente.cmd`, `agente/servidor-mcp.cjs` y `herramientas`. Abre el agente con ese lanzador. No instala Claude, Ollama ni modelos. No requiere permisos de administrador.
 
 ## Claude Desktop (opcional)
 

@@ -1,4 +1,4 @@
-const test=require('node:test'),a=require('node:assert/strict'),open=require('../escritorio/browser.cjs');
+const test=require('node:test'),a=require('node:assert/strict'),open=require('../app/browser.cjs');
 const env={ProgramFiles:'C:\\PF','ProgramFiles(x86)':'C:\\PF86',LOCALAPPDATA:'C:\\Local',SystemRoot:'C:\\Windows'};
 const url='http://127.0.0.1:1234/';
 for(let i=0;i<5;i++)test('apertura Windows '+i,async()=>{
@@ -12,7 +12,7 @@ for(let i=0;i<5;i++)test('apertura Windows '+i,async()=>{
 
 
 test('el lanzador solo entrega la clave de un uso al navegador y no la imprime al fallar',async()=>{
- const ouvrir=require('../escritorio/browser.cjs'),assert=require('node:assert/strict');
+ const ouvrir=require('../app/browser.cjs'),assert=require('node:assert/strict');
  const clave='d'.repeat(64),url='http://127.0.0.1:32101/agente/panel?clave='+clave;
  const pushed=[],shown=[];
  await ouvrir(url,async (file,args)=>{pushed.push(args);return false;},{ProgramFiles:'C:\\Program Files',SystemRoot:'C:\\Windows'},s=>shown.push(s));

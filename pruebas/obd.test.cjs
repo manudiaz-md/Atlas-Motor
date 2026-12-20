@@ -1,3 +1,21 @@
-const test=require('node:test'),a=require('node:assert/strict'),valid=require('../escritorio/obd.cjs');
-for(const [i,s] of ['[OBD]\nPort=COM1\nHardware=USB','; nota\n\n [ obd ] \r\n Hardware = USB ; C\nRetry=ON\n Port = com1 # abc\n[OBD2]\nPort=COM2','hardware=usb\nport=com1'].entries())test('OBD válido '+i,()=>a.ok(valid(s)));
-for(const [i,s] of ['[OBD]\nPort=COM2\nHardware=USB','[OBD]\nPort=COM1\n[OBD2]\nHardware=USB','[OBD2]\nPort=COM1\nHardware=USB','Port=COM1\nPort=COM2\nHardware=USB','[OBD]\n;Port=COM1\nHardware=USB','Port=COM1\nHardware=OBD'].entries())test('OBD rechazado '+i,()=>a.ok(!valid(s)));
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const valid=require('../escritorio/obd.cjs');
+const {obd:{puerto,hardware}}=require('../escritorio/config.cjs');
+const otro=puerto==='COM2'?'COM3':'COM2';
+const textosValidos=[
+ '[OBD]\nPort='+puerto+'\nHardware='+hardware,
+ '; nota\n\n [ obd ] \r\n Hardware = '+hardware+' ; C\nRetry=ON\n Port = '+puerto.toLowerCase()+' # abc\n[OBD2]\nPort='+otro,
+ 'hardware='+hardware.toLowerCase()+'\nport='+puerto.toLowerCase()
+];
+for(const [i,s] of textosValidos.entries())test('OBD válido '+i,()=>assert.ok(valid(s)));
+const textosInvalidos=[
+ '[OBD]\nPort='+otro+'\nHardware='+hardware,
+ '[OBD]\nPort='+puerto+'\n[OBD2]\nHardware='+hardware,
+ '[OBD2]\nPort='+puerto+'\nHardware='+hardware,
+ 'Port='+puerto+'\nPort='+otro+'\nHardware='+hardware,
+ '[OBD]\n;Port='+puerto+'\nHardware='+hardware,
+ 'Port='+puerto+'\nHardware=OBD'
+];
+for(const [i,s] of textosInvalidos.entries())test('OBD rechazado '+i,()=>assert.ok(!valid(s)));

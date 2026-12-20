@@ -1,7 +1,7 @@
 const assert=require("node:assert/strict"),{test}=require("node:test");
 const fs=require("node:fs"),os=require("node:os"),path=require("node:path");
 const {doCompare,checkPair,hash,verdict}=require("../herramientas/emular.cjs");
-const {interpretarEvidencia}=require("../prevuelo.js");
+const {interpretarEvidencia}=require("../paginas/prevuelo.js");
 const mock={formato:"titan-emulacion/1",emulador:"MS43_EMULATOR",version:"0.2.0",modo:"raw",escenario:"warm-start",
  huellaOriginal:"a".repeat(64),huellaCandidato:"b".repeat(64),codigo:0,informe:"a".repeat(64)+" "+"b".repeat(64),seguridadFisica:"No evaluada",escrituraPermitida:false};
 const h=[mock.huellaOriginal,mock.huellaCandidato];

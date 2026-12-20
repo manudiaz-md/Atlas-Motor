@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { crc } = require("../checksums-ms43.js");
+const { crc } = require("../paginas/checksums-ms43.js");
 const B = require("../herramientas/buscar-checksum.cjs");
 
 function binSintetico(tam) {

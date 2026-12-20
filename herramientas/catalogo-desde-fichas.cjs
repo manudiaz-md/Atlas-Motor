@@ -2,7 +2,8 @@
 const fs=require('node:fs'),path=require('node:path');
 const {verificarReferenciaMS43}=require('./fichas-prg.cjs');
 const base=path.join(__dirname,'..');
-const fichaArchivo='docs/fichas/MS430DS0.json';
+const {sgbd:configSgbd}=require('../escritorio/config.cjs');
+const fichaArchivo='docs/fichas/'+configSgbd.fijos.motor+'.json';
 const plan=[
  ['identificar','Identificar DME','lectura','IDENT','Identificación del motor.'],
  ['leer-averias','Leer averías','lectura','FS_LESEN','Lectura de errores guardados.'],
@@ -34,7 +35,7 @@ function generar(root=base){
  const read=p=>fs.readFileSync(path.join(root,p),'utf8');
  const c=JSON.parse(read('escritorio/catalogo-e46.json'));
  const ficha=JSON.parse(read(fichaArchivo));
- const {acciones,omitidos}=generarMotor(ficha,read('docs/tool32-ms43-ms42.md'),c.modulos.motor);
+ const {acciones,omitidos}=generarMotor(ficha,read('docs/tool32-ms43-ms42.md'),{sgbd:configSgbd.fijos.motor,sha256:configSgbd.variantes[configSgbd.fijos.motor]});
  c.modulos.motor.acciones=acciones;
  return {catalogo:c,omitidos};
 }
