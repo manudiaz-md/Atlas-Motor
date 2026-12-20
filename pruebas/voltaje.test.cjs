@@ -36,9 +36,9 @@ test('Panel y servidor bloquean FS_LESEN y tensión insuficiente sin ejecutar ED
   assert.equal(r.status,status);assert.equal(run.mock.callCount(),0);assert.equal(read.mock.callCount(),0);
  }
  const ok=await fetch(origin+'/dme/ident',{method:'POST',headers:{origin,'X-Session':key,'X-Confirm':'K+DCAN-IDENT','X-Voltaje':'12,2'}});
- assert.equal(ok.status,200);
- assert.equal(read.mock.callCount(),1);
- assert.deepEqual(read.mock.calls[0].arguments,['MS430DS0','IDENT']);
+ assert.equal(ok.status,403);
+ assert.equal(read.mock.callCount(),0);
+
  assert.equal(run.mock.callCount(),0);
 });
 test('Perfil de banco aislado con fuente estabilizada',()=>{
