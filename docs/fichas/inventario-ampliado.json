@@ -1,0 +1,354 @@
+{
+  "clase": "inventario estático, no fichas Job-Info",
+  "origen": {
+    "menu": "C:\\EC-APPS\\INPA\\CFGDAT\\E46.ENG",
+    "ipo": "C:\\EC-APPS\\INPA\\SGDAT",
+    "sgbd": "C:\\EDIABAS\\ECU",
+    "metodo": "Coincidencia literal de nombres y offsets en los .IPO; SHA-256 de los ficheros locales. No se interpretaron los PRG/GRP ni se ejecutaron trabajos."
+  },
+  "fichasJobInfoConfirmadas": [
+    "MS430DS0.json"
+  ],
+  "modulos": {
+    "motor": {
+      "menu": [
+        43,
+        45
+      ],
+      "ipo": [
+        "MS420.IPO",
+        "MS430.IPO"
+      ],
+      "variantes": [
+        {
+          "sgbd": "MS430DS0",
+          "sha256": "8C4714D638DE8E9D765A86EEC9746495883366D21126A454AB2EF28279E3A523",
+          "estado": "Ficha estática MS430DS0.json; selección fija"
+        },
+        {
+          "sgbd": "MS420DS0",
+          "sha256": "9AF307A32A83667562B0244460160740A8AD42AD16F12AD1B6C56465FD0C258F",
+          "offsets": [
+            36990
+          ]
+        }
+      ],
+      "grupos": [
+        {
+          "archivo": "d_0012.grp",
+          "sha256": "1976D263FDCC459D5A9DF92E4F42068B9D9E4BA493F33D66BAD94B49B5824582",
+          "offsets": [
+            37000
+          ]
+        }
+      ]
+    },
+    "cuadro": {
+      "menu": [
+        76
+      ],
+      "ipo": [
+        "KOMBI.IPO"
+      ],
+      "variantes": [
+        {
+          "sgbd": "KOMBI46",
+          "sha256": "72C3E4743CB3B3EDA9AB24D4A9CCA79A4FF175A5B317438E49137EB0B923E5BF",
+          "offsets": [
+            129640
+          ]
+        },
+        {
+          "sgbd": "KOMBI46R",
+          "sha256": "29F8C733D1C6955FD1ABA9DA98667853127569AD76827F973F1F78A5060A573F",
+          "offsets": [
+            129649
+          ]
+        }
+      ],
+      "grupos": [
+        {
+          "archivo": "d_000d.grp",
+          "sha256": "A714334F27A3EA8EA1238948E2D7D3CC7B7B303DFBBB360B0B6C7E19E935E161",
+          "offsets": [
+            129707
+          ]
+        },
+        {
+          "archivo": "d_0080.grp",
+          "sha256": "40EC11ADC9B4F2C17CD89E5C57D19D4F46E6A495FC2618F2F0A96983151E23BE",
+          "offsets": [
+            129715
+          ]
+        }
+      ],
+      "nota": "El IPO abarca otros chasis. Las referencias a grupos no identifican una variante de cuadro de este E46."
+    },
+    "dsc": {
+      "menu": [
+        64
+      ],
+      "ipo": [
+        "DSCMK60.IPO"
+      ],
+      "variantes": [
+        {
+          "sgbd": "DSC_MK60",
+          "sha256": "31114223634211CC8A241B343916FAE9D235AC6FD42C2F319095ADA411AA97EA",
+          "offsets": [
+            42389
+          ]
+        }
+      ],
+      "grupos": [
+        {
+          "archivo": "d_abskwp.grp",
+          "sha256": "D45135C09B3503E71CE3F921FA4EA4AAA17A4E6DC4E3DAB60D89C12CDEF8084B",
+          "offsets": [
+            42423
+          ]
+        }
+      ]
+    },
+    "clima": {
+      "menu": [
+        75
+      ],
+      "ipo": [
+        "KLIMA_5B.IPO"
+      ],
+      "variantes": [
+        {
+          "sgbd": "IHKA46",
+          "sha256": "48D9BE03388CB9541AA7C09133D21364A85C78012A624686D913723B31B7271F",
+          "offsets": [
+            151814
+          ]
+        },
+        {
+          "sgbd": "IHKA46_2",
+          "sha256": "023760904EE8FCE075E6725FD5A166247990BE03111CEA80BF675653DA9D240E",
+          "offsets": [
+            151822
+          ]
+        },
+        {
+          "sgbd": "IHKA46_3",
+          "sha256": "F8568A1ABFF5218EDBB9EEA03AABBDD60414C2A77322205064E16387BE1C829C",
+          "offsets": [
+            151832
+          ]
+        }
+      ],
+      "grupos": [
+        {
+          "archivo": "d_005b.grp",
+          "sha256": "2B1208CECAF92307018322C676A5F7206F8B359AEEDC07BDAD06FCB339F5214D",
+          "offsets": [
+            151874
+          ]
+        }
+      ]
+    },
+    "luces": {
+      "menu": [
+        77
+      ],
+      "ipo": [
+        "LSZ.IPO"
+      ],
+      "variantes": [
+        {
+          "sgbd": "LSZ",
+          "sha256": "19BA5AF03303276BA29D2CCC41B1424875A5821D75C2348AFF03EEA0B2623CE5",
+          "offsets": [
+            62986,
+            64419
+          ]
+        },
+        {
+          "sgbd": "LSZ_2",
+          "sha256": "ABA996D646547547A1EB8CBC4FEFF3CC839780F89707EBB92760106C8DB18F59",
+          "offsets": [
+            62995,
+            63045
+          ]
+        }
+      ],
+      "grupos": [
+        {
+          "archivo": "d_00d0.grp",
+          "sha256": "738B2EA87CB64A1354D6E4B97633BDE94262317BDD0CB3B20B57289281D88376",
+          "offsets": [
+            63052
+          ]
+        }
+      ],
+      "nota": "El menú E46 asocia LSZ. Los PRG LCM genéricos instalados no tienen correlación con LSZ.IPO y no se ofrecen como variantes de este E46."
+    },
+    "confort": {
+      "menu": [
+        93
+      ],
+      "ipo": [
+        "ZKE5.IPO"
+      ],
+      "variantes": [
+        {
+          "sgbd": "ZKE5",
+          "sha256": "6572A20805D2DD1C07D8B367FEDFF62109CDFBE438F2C98610CD572701118E94",
+          "offsets": [
+            53935,
+            89034
+          ]
+        },
+        {
+          "sgbd": "ZKE5_S12",
+          "sha256": "DCDC4DB11DA354EDE15C7FC03FCE071C7E9E3A003FE56CC715F930FF8EAC2E7A",
+          "offsets": [
+            53941,
+            89040
+          ]
+        }
+      ],
+      "grupos": [
+        {
+          "archivo": "d_zke_gm.grp",
+          "sha256": "AA56D11BF78C408F950E20BE7644932ECC8CEE36A6A9AC19F6660A709241B168",
+          "offsets": [
+            53951
+          ]
+        }
+      ],
+      "nota": "El menú E46 asocia ZKE5. ZKE3_GM5 está instalado, pero no figura en ZKE5.IPO y no se asigna a este E46 por su nombre."
+    },
+    "airbag": {
+      "menu": [
+        72
+      ],
+      "ipo": [
+        "AIRBAG.IPO"
+      ],
+      "variantes": [
+        {
+          "sgbd": "MRS2",
+          "sha256": "DABB9C7B88B9E4949454995012CF7976AD3EC92C14C740379A22B4D53A91ABC7",
+          "offsets": [
+            59972,
+            60080
+          ]
+        },
+        {
+          "sgbd": "MRS3",
+          "sha256": "8F378CAA58A60D17D48A54FE1B6465CD8204029285DD0643EE89E27A9D7AEC43",
+          "offsets": [
+            59977,
+            60088
+          ]
+        },
+        {
+          "sgbd": "MRS4",
+          "sha256": "BA47B7AD55630F18904D14204D340AAC4EF1F7C0F64C685E716F22A3EBB5880D",
+          "offsets": [
+            59982,
+            60096
+          ]
+        },
+        {
+          "sgbd": "MRS4RD",
+          "sha256": "D86205D713D2A98EC0ECE7CEF0D5A81E904BB62CA4B74A3BBAA3B3E23D88CCD8",
+          "offsets": [
+            59987,
+            60104
+          ]
+        }
+      ],
+      "grupos": [
+        {
+          "archivo": "d_00a4.grp",
+          "sha256": "B7C61261367D0C124DACC00EA201A7039133FF426B3E771FFA57010DBEAE9225",
+          "offsets": [
+            59995
+          ]
+        }
+      ],
+      "nota": "Solo identificación y gestión ordinaria de averías tras confirmar la variante y las fichas. Ninguna otra escritura, prueba o lectura de memoria."
+    },
+    "ews": {
+      "menu": [
+        74
+      ],
+      "ipo": [
+        "EWS.IPO"
+      ],
+      "variantes": [
+        {
+          "sgbd": "EWS",
+          "sha256": "38DB416C24F5BEFE1981BDC7441756ADD75897C1A75FEEB1EC8F6DF79D32E529",
+          "offsets": [
+            19278,
+            19341
+          ]
+        },
+        {
+          "sgbd": "EWS3",
+          "sha256": "177B880F5967B74AA3393AB83C33B9716EFF096E9D4FD610DAD32D472615AB26",
+          "offsets": [
+            19346,
+            19735
+          ]
+        },
+        {
+          "sgbd": "EWS3D",
+          "sha256": "773DB332C23F696101A86AF894E214108074170910ADD141924E3CCDE804D2F9",
+          "offsets": [
+            19352,
+            19741
+          ]
+        }
+      ],
+      "grupos": [
+        {
+          "archivo": "d_0044.grp",
+          "sha256": "78FE72199EEA5B2C3CE4602B230F9D76A8EF1D5453A794EFF2C2265B6EB0384B",
+          "offsets": [
+            19359
+          ]
+        }
+      ],
+      "nota": "Solo identificación y lectura ordinaria de averías tras confirmar ficha; no se extraen credenciales, memorias ni datos de llaves."
+    }
+  },
+  "instaladosSinCorrelacionConMenuE46": [
+    {
+      "sgbd": "LCM",
+      "sha256": "A79F79BF58683C22CD762696F52D97E9C6B13B2408B23A4D3E2720965E0178E6",
+      "nota": "Archivos presentes; no figuran como candidatos en el IPO del E46 correspondiente."
+    },
+    {
+      "sgbd": "LCM_A",
+      "sha256": "1A3423BF7C7FB18ECCF71E6031E3D35ADBB36ADC972F999DF7B2BEAC58C305C9",
+      "nota": "Archivos presentes; no figuran como candidatos en el IPO del E46 correspondiente."
+    },
+    {
+      "sgbd": "LCM_II",
+      "sha256": "1D7DF06AD389FFF1B3C285D4A9744CA0ACDEA3F8853AD78248623619C6FDD59B",
+      "nota": "Archivos presentes; no figuran como candidatos en el IPO del E46 correspondiente."
+    },
+    {
+      "sgbd": "LCM_III",
+      "sha256": "62F6B0B4D055E87310FB182F9F6A89F597EEB240FD08DB1CC8EE2268A6306C4E",
+      "nota": "Archivos presentes; no figuran como candidatos en el IPO del E46 correspondiente."
+    },
+    {
+      "sgbd": "LCM_IV",
+      "sha256": "74713F7C2F864D05E443327013979BF5422ECD5CEE90C2EC853FCD7422020D0E",
+      "nota": "Archivos presentes; no figuran como candidatos en el IPO del E46 correspondiente."
+    },
+    {
+      "sgbd": "ZKE3_GM5",
+      "sha256": "CEDF156210FBE13CF7155457D1EC0017464FEAD3EF425A661EEF483711F3EF6F",
+      "nota": "Archivos presentes; no figuran como candidatos en el IPO del E46 correspondiente."
+    }
+  ]
+}

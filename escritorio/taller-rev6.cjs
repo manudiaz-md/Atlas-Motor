@@ -1,0 +1,237 @@
+'use strict';
+const {randomUUID}=require('node:crypto');
+const volt=require('./voltaje.cjs');
+const gl=require('./glosario-de.json');
+const {demoActions,demoJob}=require('./simulacion-rev6.cjs');
+const {matchPolicy,isWrite,unimplementedPhysical}=require('./seguridad-e46.cjs');
+const SEP='traducción orientativa';
+const terms=Object.entries(gl.terminos).sort((a,b)=>b[0].length-a[0].length);
+const rx=new RegExp(String.raw`(?<![\p{L}\d])(?:`+terms.map(([k])=>k.replace(/[.*+?^\$\{\}()|[\]\\]/g,'\\$&')).join('|')+String.raw`)(?![\p{L}\d])`,'giu');
+const words=new Map(terms.map(([k,v])=>[k.toLocaleLowerCase('de'),v]));
+function orientativa(original){
+ if(typeof original!=='string'||!original)return SEP+': sin texto';
+ const out=original.replace(rx,x=>words.get(x.toLocaleLowerCase('de'))??x);
+ return SEP+': '+(out===original?'sin equivalencias en el glosario; consulta el original.':out);
+}
+const writeIds=new Set(['borrar-averias','aceite','inspeccion','adaptar-mariposa','adaptar-ralenti','codificar','programar']);
+const recordingIds=new Set(['iniciar-csv','guardar-csv']);
+const scrubText=s=>s.replace(/\b[A-HJ-NPR-Z0-9](?:[ .-]?[A-HJ-NPR-Z0-9]){16}\b/gi,'[Bastidor omitido]');
+const bannedKey=k=>/(?:^|_)(?:VIN|FIN)(?:_|$)|CHASIS|CHASSIS|FAHRGESTELL|PASSWORT|PASSWORD|SECRET|IMMOBILIZER_KEY|ISN/i.test(k);
+function scrub(obj){
+ if(typeof obj==='string')return scrubText(obj);
+ if(Array.isArray(obj))return obj.map(scrub);
+ if(obj&&typeof obj==='object')return Object.fromEntries(Object.entries(obj).filter(([k])=>!bannedKey(k)).map(([k,v])=>[k,scrub(v)]));
+ return obj;
+}
+class WorkshopError extends Error{
+ constructor(message,status=409,original){super(message);this.status=status;this.original=typeof original==='string'?scrubText(original):undefined;}
+}
+const refuse=(msg,status,original)=>{throw new WorkshopError(msg,status,original)};
+const isNat=n=>Number.isSafeInteger(n)&&n>=0;
+const decimal=(v,len)=>typeof v==='string'&&v.length>=1&&v.length<=len&&/^\d+$/.test(v)&&v===v.match(/^\d+/)?.[0];
+function payload(job,input){
+ const data=scrub(input);
+ if(data?.exit!==0||data.error!==0||data.complete!==true||!Array.isArray(data.rows)||!Array.isArray(data.statuses))
+  refuse('EDIABAS no completó '+job+'.',502,String(data?.mensaje??data?.error??data?.exit??'Sin respuesta'));
+ if(data.job!==job||data.rows.some(r=>!isNat(r?.set)||!r.campos||typeof r.campos!=='object'||Array.isArray(r.campos))||
+    new Set(data.rows.map(r=>r.set)).size!==data.rows.length)
+  refuse('Respuesta de '+job+' incompleta o incoherente.',502);
+ const bad=data.statuses.find(s=>s?.valor!=='OKAY');
+ if(!data.statuses.length||bad||data.statuses.some(s=>!isNat(s?.set))||new Set(data.statuses.map(s=>s.set)).size!==data.statuses.length||
+    data.rows.some(r=>Object.hasOwn(r.campos,'JOB_STATUS')&&!data.statuses.some(x=>x.set===r.set&&x.valor===r.campos.JOB_STATUS)))
+  refuse('No se confirmó el éxito de '+job+'.',502,bad?.valor??(data.statuses.length?'Estado incoherente':'JOB_STATUS ausente'));
+ return data;
+}
+function identity(data){
+ const rows=data.rows.filter(r=>Object.hasOwn(r.campos,'ID_BMW_NR'));
+ if(rows.length!==1||!decimal(rows[0].campos.ID_BMW_NR,11)||rows[0].campos.ID_BMW_NR.length<7)
+  refuse('La respuesta no contiene una identificación BMW inequívoca.',502);
+ return Object.fromEntries(Object.entries(rows[0].campos).filter(([k])=>k.startsWith('ID_')));
+}
+function faults(data){
+ const counts=data.rows.filter(r=>Object.hasOwn(r.campos,'F_ANZ_NR')).map(r=>r.campos.F_ANZ_NR);
+ const entries=data.rows.filter(r=>Object.hasOwn(r.campos,'F_ORT_NR')).sort((a,b)=>a.set-b.set);
+ if(!counts.length||counts.some(c=>!decimal(c,3)||Number(c)!==entries.length))
+  refuse('El contador de averías no coincide con los resultados.',502);
+ return entries.map(({campos:f})=>{
+  if(!decimal(f.F_ORT_NR,5)||typeof f.F_ORT_TEXT!=='string'||!f.F_ORT_TEXT.trim())refuse('Falta el código o texto de una avería.',502);
+  return {codigo:f.F_ORT_NR,texto:f.F_ORT_TEXT,orientativa:orientativa(f.F_ORT_TEXT),frecuencia:decimal(f.F_HFK,4)?Number(f.F_HFK):null,
+   tipo:Array.from({length:8},(_,i)=>f['F_ART'+(i+1)+'_TEXT']).filter(x=>typeof x==='string'&&x).join(' · ')};
+ });
+}
+const exampleFaults=[
+ {F_ORT_NR:'17',F_ORT_TEXT:'Lambdasonde: Leitungsunterbrechung, sporadisch',F_HFK:'2',F_ART1_TEXT:'sporadisch'},
+ {F_ORT_NR:'19',F_ORT_TEXT:'Nockenwelle: Signal unplausibel, statisch',F_HFK:'1',F_ART1_TEXT:'statisch'}
+];
+const demoFields=[
+ {clave:'SIM_RPM',etiqueta:'Régimen del motor',unidad:'rpm'},
+ {clave:'SIM_REFRIGERANTE',etiqueta:'Temperatura de refrigerante',unidad:'°C'},
+ {clave:'SIM_VOLTAJE',etiqueta:'Tensión',unidad:'V'},
+ {clave:'SIM_CARGA',etiqueta:'Carga calculada',unidad:'%'},
+ {clave:'SIM_VELOCIDAD',etiqueta:'Velocidad',unidad:'km/h'}
+];
+function synthetic(mod,a,state,now){
+ const job=demoJob(a.id);
+ const row=[{set:0,campos:{VARIANTE:mod.sgbd||mod.id}},{set:1,campos:{JOB_STATUS:'OKAY'}}];
+ if(a.id==='identificar')Object.assign(row[1].campos,{ID_BMW_NR:'1234567',ID_HW_NR:'01',ID_SW_NR:'0100',ID_COD_INDEX:'02',ID_DIAG_INDEX:'03'});
+ if(a.id==='leer-averias'){
+  const f=state.borradas?[]:exampleFaults;row[1].campos.F_ANZ_NR=String(f.length);
+  for(const [i,x] of f.entries())row.push({set:i+2,campos:x});
+ }
+ if(a.id==='borrar-averias')state.borradas=true;
+ if(a.id==='datos-vivo')Object.assign(row[1].campos,Object.fromEntries(demoFields.map((f,i)=>[f.clave,String([726+Math.floor(now/1000)%23,86,13.8,16,0][i])])));
+ return {job,unit:mod.sgbd||mod.id,complete:true,exit:0,error:0,statuses:[{set:1,valor:'OKAY'}],rows:row,origin:'sintetico'};
+}
+function readings(data,fields){
+ const collected=Object.assign({},...data.rows.map(r=>r.campos));
+ if(!Array.isArray(fields)||!fields.length)refuse('Faltan campos y unidades verificados para estos datos.',409);
+ return fields.map(f=>{
+  const raw=collected[f.clave];
+  if(typeof raw!=='string'||!/^[-+]?\d+(?:[.,]\d+)?$/.test(raw)||!Number.isFinite(Number(raw.replace(',','.'))))
+   refuse('No hay valor numérico válido para '+f.etiqueta+'.',502);
+  const unit=f.unidadCampo?collected[f.unidadCampo]:f.unidad;
+  if(typeof unit!=='string'||!unit.trim()||unit.length>40)refuse('Falta la unidad real de '+f.etiqueta+'.',502);
+  return {clave:f.clave,etiqueta:f.etiqueta,unidad:/^1\s*\/\s*min$/i.test(unit.trim())?'rpm':unit.trim(),valor:Number(raw.replace(',','.'))};
+ });
+}
+function makeWorkshop({catalog,runCatalog,store,clock=Date.now}){
+ const sesion=randomUUID(), states=new Map();
+ let busy=false;
+ function context(r,m){
+  const key=[r.modo,m.id,r.destino].join(':');
+  if(!states.has(key))states.set(key,{borradas:false,samples:null,times:[],identidad:null});
+  return states.get(key);
+ }
+ function provenance(r,m,s){return {sesion,modo:r.modo,modulo:m.id,variante:s.variante,destino:r.destino};}
+ function stamp(){return new Date(clock()).toISOString();}
+ async function execute(m,a,r,s){
+  if(!a)refuse('Trabajo fuera del catálogo: pendiente de ficha.');
+  if(r.modo==='fisico'&&!matchPolicy(m.id,a))refuse('Este módulo no admite ese trabajo en TITÁN.',403);
+  const job=r.modo==='demo'?demoJob(a.id):a.trabajo;
+  const base={fecha:stamp(),modo:r.modo,modulo:m.id,variante:s.variante??m.sgbd??null,trabajo:job,destino:r.destino,archivo:null};
+  // Keep the audit precondition even on simulated writes.
+  store.registrar({...base,resultado:'inicio'});
+  let result;
+  try{
+   result=r.modo==='demo'?synthetic(m,a,s,clock()):await runCatalog(m.id,a.id);
+   if(r.modo==='fisico'&&(result?.origin==='sintetico'||result?.unit!==m.sgbd))refuse('El módulo de la respuesta no coincide con el catálogo.',502);
+   result=payload(job,result);
+   for(const set of result.rows){
+    const variant=set.campos.VARIANTE;
+    if(r.modo==='fisico'&&variant&&variant!==m.sgbd)refuse('La variante indicada no coincide con el catálogo.',502,String(variant));
+   }
+  }catch(e){store.registrar({...base,resultado:'error'});throw e;}
+  store.registrar({...base,resultado:'respuesta recibida'});
+  return result;
+ }
+ return {verificarCopiaAgente({modulo,sha256}={}){
+  if(typeof modulo!=='string'||!Object.hasOwn(catalog,modulo)||typeof sha256!=='string')return false;
+  const r={modo:'demo',destino:'banco'},m=catalog[modulo],s=states.get('demo:'+modulo+':banco');
+  return !!s?.copia&&s.copia.sha256===sha256&&store.verificarCopia({...provenance(r,m,s),ref:s.copia});
+ },async action(request){
+  if(!request||typeof request!=='object'||Array.isArray(request))refuse('Solicitud no válida.',400);
+  if(Object.keys(request).some(k=>!['modo','modulo','accion','tension','cargador','confirmado','destino'].includes(k)))refuse('No se admiten parámetros libres.',400);
+  const {modo,modulo,accion,tension,cargador,confirmado,destino}=request,r=request;
+  if(!['demo','fisico'].includes(modo)||!['coche','banco'].includes(destino)||typeof modulo!=='string'||!Object.hasOwn(catalog,modulo)||typeof accion!=='string')refuse('Módulo o modo no permitido.',400);
+  const m=catalog[modulo], list=modo==='demo'?demoActions(modulo):m.acciones;
+  if(!Object.hasOwn(list,accion)&&!recordingIds.has(accion))refuse('Trabajo fuera del catálogo: pendiente de ficha.',400);
+  if(modo==='fisico'&&destino==='banco'&&!m.banco)refuse('Este módulo no tiene una pieza de banco registrada.');
+  const a=list[accion],s=context(r,m),writing=writeIds.has(accion)||isWrite(a);
+  if(a&&modo==='fisico'&&!matchPolicy(m.id,a))refuse('Este módulo no admite ese trabajo en TITÁN.',403);
+  const tipo=a?.tipo;
+  if(recordingIds.has(accion)&&!Object.hasOwn(list,'datos-vivo'))refuse('Datos en vivo: pendiente de ficha.',400);
+  if(tipo==='codificación'||tipo==='programación'||accion==='codificar'||accion==='programar'){
+   if(!volt.programacion(tension,cargador))refuse('Se requieren 13,0 V o más y cargador.',422);
+   refuse('Codificación y programación se desarrollan en fases posteriores.');
+  }
+  if(modo==='fisico'&&writing&&!volt.programacion(tension,cargador))refuse('Para escribir se requieren 13,0 V o más y cargador conectado.',422);
+  if(modo==='fisico'&&!writing&&!volt.lectura(tension))refuse('Se requiere una tensión de batería de 12,2 V o más.',422);
+  if(modo==='fisico'&&unimplementedPhysical(a))refuse('Procedimiento físico pendiente de la ficha y sus condiciones completas.',409);
+  if(modo==='fisico'&&confirmado!==true)refuse('Confirma el diagnóstico físico antes de proceder.',422);
+  if(writing&&confirmado!==true)refuse('Confirma en español la acción y sus consecuencias.',422);
+  if(busy)refuse('Hay otro trabajo en curso.');
+  busy=true;
+  const answer={modo,modulo,accion};
+  try{
+   if(accion==='identificar'){
+    const d=await execute(m,a,r,s),id=identity(d);
+    const variant=modo==='demo'?(m.sgbd||m.id):(d.resolvedVariant||(d.variantSource==='sgbd-fijo'&&(d.reportedVariant==null||d.reportedVariant===m.sgbd)?m.sgbd:null));
+    if(modo==='fisico'&&(!variant||variant!==m.sgbd))refuse('No se pudo confirmar la variante MS43 en esta respuesta.',502);
+    const binding=modo==='fisico'&&typeof d.deviceId==='string'&&d.deviceId?d.deviceId:null;
+    if(s.variante!==variant||s.binding!==binding){s.copia=null;s.samples=null;s.times=[];}
+    s.identidad=id;s.variante=variant;s.binding=binding;
+    const result={...answer,variante:variant,identidad:Object.entries(id).map(([clave,valor])=>({clave,etiqueta:gl.campos[clave]||clave,valor})),origenVariante:modo==='demo'?'simulación':'SGBD fijado; resolución por grupo pendiente'};
+    if(Object.hasOwn(list,'leer-averias')&&(!s.copia||!store.verificarCopia({...provenance(r,m,s),ref:s.copia}))){
+     s.copia=null;
+     const f=await execute(m,list['leer-averias'],r,s),parsed=faults(f);
+     const datos={identificacion:d.rows,averias:f.rows,codificacion:'sin copia de codificación',memoria:'sin lectura de memoria verificada'};
+     for(const [role,id] of [['codificacion','leer-codificacion'],['memoria','leer-memoria']]){
+      if(modo==='fisico'&&Object.hasOwn(list,id))datos[role]=(await execute(m,list[id],r,s)).rows;
+     }
+     s.copia=store.guardarCopia({...provenance(r,m,s),datos});
+     store.registrar({fecha:stamp(),modo,modulo,variante:s.variante,trabajo:'copia automática',resultado:'guardada',archivo:s.copia.archivo});
+     result.averias=parsed;
+    }
+    return {...result,copia:s.copia};
+   }
+   if(accion==='leer-averias')return {...answer,variante:s.variante??m.sgbd,averias:faults(await execute(m,a,r,s)),copia:s.copia};
+   if(accion==='iniciar-csv'){
+    if(s.samples)refuse('Ya hay una grabación abierta.');
+    s.samples=[];
+    return {...answer,grabando:true};
+   }
+   if(accion==='guardar-csv'){
+    if(!s.samples?.length)refuse('La grabación no tiene muestras.');
+    const saved=store.guardarCSV({modo,modulo:m.id,muestras:s.samples});
+    s.samples=null;
+    store.registrar({fecha:stamp(),modo,modulo,variante:s.variante,trabajo:'guardar CSV',resultado:'guardado',archivo:saved.archivo});
+    return {...answer,grabando:false,archivo:saved.archivo,sha256:saved.sha256};
+   }
+   if(accion==='datos-vivo'||(modo==='fisico'&&a?.tipo==='datos en vivo')){
+    if(s.samples?.length>=3600)refuse('Límite de 3600 muestras. Guarda el CSV antes de continuar.');
+    const series=modo==='fisico'&&accion==='datos-vivo'?[a,...Object.values(list).filter(x=>x.id.startsWith('senal-')&&x.tipo==='datos en vivo')]:[a];
+    const sample=[];
+    for(const job of series)sample.push(...readings(await execute(m,job,r,s),modo==='demo'?demoFields:job.campos));
+    const time=clock();
+    s.times=[...s.times,time].slice(-12);
+    const dt=time-s.times[0],hz=dt>0?Number(((s.times.length-1)*1000/dt).toFixed(2)):null;
+    if(s.samples)s.samples.push({fecha:new Date(time).toISOString(),lectura:sample});
+    return {...answer,variante:s.variante??m.sgbd,lectura:sample,hz,grabando:s.samples!==null,copia:s.copia};
+   }
+   if(!writing)refuse('El panel no ejecuta este trabajo directamente.',400);
+   if(!s.identidad)refuse('Identifica primero el módulo para guardar su copia antes de escribir.');
+   const p=provenance(r,m,s);
+   if(!s.copia||!store.verificarCopia({...p,ref:s.copia}))refuse('Falta una copia íntegra de este módulo, variante y sesión.');
+   if(modo==='fisico'){
+    const actual=await execute(m,list.identificar,r,s);
+    const actualVariant=actual.resolvedVariant||(actual.variantSource==='sgbd-fijo'&&(actual.reportedVariant==null||actual.reportedVariant===m.sgbd)?m.sgbd:null);
+    const nowIdentity=identity(actual);
+    if(actualVariant!==s.variante||(s.binding&&actual.deviceId!==s.binding)||Object.keys(s.identidad).some(k=>nowIdentity[k]!==s.identidad[k]))refuse('La identificación del módulo no coincide con la copia de esta sesión.');
+    if(m.banco&&destino==='coche'&&!store.bancoVerificado?.({...p,accion}))
+     refuse('La primera escritura de este tipo debe verificarse en el banco.');
+   }
+   let antes,despues,saved,despuesArchivo;
+   if(accion==='borrar-averias'){
+    const before=await execute(m,list['leer-averias'],r,s);
+    antes=faults(before);
+    saved=store.guardarAverias({...p,datos:before.rows});
+    if(!saved||!store.verificarAverias(saved,p))refuse('No se guardó un archivo de averías íntegro. No se ha borrado nada.');
+   }
+   const written=await execute(m,a,r,s);
+   if(accion==='borrar-averias'){
+    try{
+     const after=await execute(m,list['leer-averias'],r,s);despues=faults(after);
+     if(modo==='fisico'){
+      const artifact=store.guardarAverias({...p,datos:after.rows});
+      if(!store.verificarAverias(artifact,p))refuse('La captura posterior no está íntegra.');
+      despuesArchivo=artifact.archivo;
+     }
+    }catch(e){refuse('El borrado se ejecutó, pero no se pudo comprobar y guardar el después. Se conserva el antes en '+saved.archivo+'.',502,e.original);}
+   }
+   if(modo==='fisico'&&destino==='banco'&&(accion==='borrar-averias'?antes?.length>0&&despues?.length===0:written.verificadoEfecto===true))store.registrarBanco?.({...p,accion,prueba:{exito:true,archivo:saved?.archivo??s.copia.archivo,despuesArchivo}});
+   store.registrar({fecha:stamp(),modo,modulo,variante:s.variante,trabajo:modo==='demo'?demoJob(a.id):a.trabajo,resultado:modo==='demo'?'simulado':(accion==='borrar-averias'?'releído':'sin comprobar efecto'),archivo:saved?.archivo??null});
+   return {...answer,variante:s.variante,antes,despues,archivo:saved?.archivo,despuesArchivo,copia:s.copia,mensaje:modo==='demo'?'Cambio simulado; no se ha escrito ningún módulo.':(accion==='borrar-averias'&&!antes?.length?'No había averías antes. Este resultado no acredita una prueba de borrado en banco.':'Trabajo completado. Revisa la comprobación posterior.')};
+  }finally{busy=false;}
+ }};
+}
+module.exports={makeWorkshop,WorkshopError,orientativa,scrub,payload};

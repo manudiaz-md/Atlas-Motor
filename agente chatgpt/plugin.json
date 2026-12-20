@@ -1,0 +1,11 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "titan-consulta-local",
+  "version": "0.1.0",
+  "description": "Consulta local de TITÁN en Windows. No aprueba ni ejecuta operaciones.",
+  "extensions": {
+    "com.openai": {
+      "requires_local_executor": true
+    }
+  }
+}

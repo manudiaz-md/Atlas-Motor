@@ -1,0 +1,182 @@
+'use strict';
+const test=require('node:test'),a=require('node:assert/strict');
+const {makeWorkshop,orientativa,payload,scrub}=require('../escritorio/taller-rev6.cjs');
+const {modules,publicCatalog}=require('../escritorio/catalogo-rev6.cjs');
+const base={modo:'demo',modulo:'motor',destino:'coche',tension:12.2,confirmado:true};
+const request=(accion,extra={})=>({...base,accion,...extra});
+function fixture(opt={}){
+ let time=Date.parse('2026-12-20T12:00:00Z'),copy=null,rec=[];
+ const store={reg:[],copias:0,archivos:0,
+  registrar(x){this.reg.push(x);},
+  guardarCopia(v){this.copias++;copy={...v,archivo:'copias/demo.json',sha256:'copia',cambios:'Primera copia'};return {archivo:copy.archivo,sha256:copy.sha256,cambios:copy.cambios};},
+  verificarCopia(v){return ['sesion','modo','modulo','variante','destino'].every(k=>v[k]===copy?.[k])&&v.ref.sha256===copy.sha256;},
+  guardarAverias(v){if(opt.failSave)throw Error('Disco no disponible');this.archivos++;return {archivo:'capturas/averías.json',sha256:'archivo'};},
+  verificarAverias(){return opt.verifyArchive!==false;},
+  guardarCSV(o){rec=o.muestras;return {archivo:'capturas/2026-12-20 1200 Motor datos en vivo.csv',sha256:'csv'};},
+  bancoVerificado(){return false;}
+ };
+ const runner=opt.run||(()=>a.fail('No iniciar trabajos reales'));
+ return {store,w:makeWorkshop({catalog:opt.catalog||modules,runCatalog:runner,store,clock:()=>time}),advance:()=>time+=1000,samples:()=>rec};
+}
+test('catálogo público no expone argumentos y no acepta nombres EDIABAS como acción',async()=>{
+ const v=publicCatalog();
+ a.deepEqual(v.map(m=>m.id),['motor','cuadro','dsc','clima','luces','confort','airbag','ews']);
+ a.ok(v.every(m=>m.acciones.every(j=>!Object.hasOwn(j,'args')&&!Object.hasOwn(j,'disponible'))));
+ a.deepEqual(v.flatMap(m=>m.acciones.map(j=>m.id+':'+j.id)),['motor:identificar','motor:leer-averias','motor:borrar-averias','motor:datos-vivo','motor:adaptar-ralenti']);
+ a.ok(v.every(m=>m.pendientes.length>0&&m.pendientes.every(x=>typeof x.nombre==='string'&&typeof x.falta==='string'&&!Object.hasOwn(x,'trabajo'))));
+ a.ok(Object.values(modules.motor.acciones).every(x=>x.ficha.origen==='Job-Info'&&x.ficha.referencia==='docs/fichas/MS430DS0.json · '+x.trabajo));
+ const {w}=fixture();
+ await a.rejects(w.action(request('FS_LOESCHEN')),/fuera del catálogo/);
+ await a.rejects(w.action(request('identificar',{modulo:'../MS430DS0'})),/no permitido/);
+ await a.rejects(w.action(request('identificar',{trabajo:'FS_LOESCHEN'})),/no se admiten parámetros libres/i);
+});
+test('simulación: identificación guarda copia una vez, conserva alemán y marca traducción',async()=>{
+ const {w,store}=fixture();
+ const r=await w.action(request('identificar'));
+ a.equal(r.modo,'demo');a.ok(r.copia);a.equal(store.copias,1);a.equal(r.averias.length,2);
+ a.equal(r.averias[0].texto,'Lambdasonde: Leitungsunterbrechung, sporadisch');
+ a.match(r.averias[0].orientativa,/traducción orientativa: sonda lambda/);
+ await w.action(request('identificar'));a.equal(store.copias,1);
+});
+test('borrado simulado respeta copia, confirmación, archivo e informa antes/después',async()=>{
+ const {w,store}=fixture();await a.rejects(w.action(request('borrar-averias')),/Identifica primero/);
+ await w.action(request('identificar'));
+ await a.rejects(w.action(request('borrar-averias',{confirmado:false})),/Confirma/);
+ const r=await w.action(request('borrar-averias'));
+ a.equal(r.antes.length,2);a.deepEqual(r.despues,[]);a.equal(store.archivos,1);a.ok(r.archivo);
+});
+test('si falla el guardado o la lectura posterior del archivo, no se invoca el borrado',async()=>{
+ for(const option of [{failSave:true},{verifyArchive:false}]){
+  const {w,store}=fixture(option);await w.action(request('identificar'));
+  await a.rejects(w.action(request('borrar-averias')),/Disco|No se guardó/);
+  a.ok(!store.reg.some(x=>x.trabajo==='SIM borrar-averias'));
+  a.equal((await w.action(request('leer-averias'))).averias.length,2);
+ }
+});
+test('no se puede usar una copia de otro módulo, destino, modo o sesión',async()=>{
+ const {w,store}=fixture();await w.action(request('identificar'));
+ await w.action(request('identificar',{modulo:'cuadro',destino:'banco'}));
+ await a.rejects(w.action(request('borrar-averias')),/copia íntegra/);
+ await a.rejects(w.action(request('borrar-averias',{destino:'banco'})),/Identifica primero/);
+ await a.rejects(w.action(request('borrar-averias',{modo:'fisico',tension:13,cargador:true})),/copia/);
+ const other=makeWorkshop({catalog:modules,runCatalog:a.fail,store});await a.rejects(other.action(request('borrar-averias')),/Identifica primero/);
+});
+test('CSV recibe muestras con unidades y frecuencia real, nunca ejecuta otro trabajo',async()=>{
+ const {w,advance,samples}=fixture();
+ await w.action(request('identificar'));
+ await w.action(request('iniciar-csv'));
+ const one=await w.action(request('datos-vivo'));a.equal(one.hz,null);
+ advance();
+ const two=await w.action(request('datos-vivo'));a.equal(two.hz,1);
+ const r=await w.action(request('guardar-csv'));a.doesNotMatch(r.archivo,/_/);
+ a.deepEqual(samples()[0].lectura[0],{clave:'SIM_RPM',etiqueta:'Régimen del motor',unidad:'rpm',valor:one.lectura[0].valor});
+});
+const realResponse=(job,estado='OKAY',cols={})=>({unit:'MS430DS0',reportedVariant:'MS430DS0',variantSource:'sgbd-fijo',job,complete:true,exit:0,error:0,statuses:[{set:2,valor:estado}],rows:[
+ {set:0,campos:{VARIANTE:'MS430DS0'}},{set:2,campos:{JOB_STATUS:estado,...cols}}
+]});
+test('JOB_STATUS distinto de OKAY conserva el texto alemán y frena la copia',async()=>{
+ const log=[];const {w,store}=fixture({run:(m,j)=>{log.push(j);return realResponse('IDENT','Fehler: Leitungsunterbrechung')}});
+ await a.rejects(w.action(request('identificar',{modo:'fisico'})),e=>e.original==='Fehler: Leitungsunterbrechung'&&/interrupción/.test(orientativa(e.original)));
+ a.equal(store.copias,0);a.deepEqual(log,['identificar']);
+ a.throws(()=>payload('IDENT',realResponse('IDENT','okay')),/No se confirmó/);
+});
+test('lectura física rechaza menos de 12,2 V sin ejecutar el puente; programación mantiene 13,0 V con cargador',async()=>{
+ const {w}=fixture();await a.rejects(w.action(request('identificar',{modo:'fisico',tension:12.1})),/12,2 V/);
+ const catalog={motor:{...modules.motor,acciones:{...modules.motor.acciones,programar:{id:'programar',tipo:'programación'}}}};
+ const advanced=fixture({catalog});
+ await a.rejects(advanced.w.action(request('programar',{modo:'fisico',tension:12.9,cargador:true})),/13,0 V/);
+ await a.rejects(advanced.w.action(request('programar',{modo:'fisico',tension:13.1,cargador:false})),/cargador/);
+ await a.rejects(advanced.w.action(request('programar',{modo:'fisico',tension:13,cargador:true})),/posteriores/);
+});
+test('la rama física con puente simulado recoge IDENT y averías y no acredita un descubrimiento de grupo',async()=>{
+ const ids=[];const {w}=fixture({run:(m,j)=>{ids.push(j);return j==='identificar'?
+  realResponse('IDENT','OKAY',{ID_BMW_NR:'1234567'}):realResponse('FS_LESEN','OKAY',{F_ANZ_NR:'0'});}});
+ const r=await w.action(request('identificar',{modo:'fisico'}));
+ a.deepEqual(ids,['identificar','leer-averias']);a.match(r.origenVariante,/grupo pendiente/);a.equal(r.variante,'MS430DS0');
+});
+test('la copia y las respuestas no conservan bastidor etiquetado ni valores con forma de VIN',()=>{
+ const d=scrub({VIN:'privado',F_ORT_TEXT:'WBAAA11000AA12345: Nockenwelle',row:{FAHRGESTELLNR:'reservado'},F_ORT_NR:'17'});
+ a.doesNotMatch(JSON.stringify(d),/privado|reservado|WBAAA11000AA12345/);
+ a.match(d.F_ORT_TEXT,/Nockenwelle/);
+});
+test('servidor Rev 6: panel, módulos, banco, idioma, sesión y límites de ruta sin programa BMW',async t=>{
+ const seen=[];const s=require('../iniciar.cjs')({store:{},readState:async()=>a.fail('no consultar equipo'),workshop:{async action(x){seen.push(x);return {modo:x.modo};}}});
+ t.after(()=>s.close());if(!s.listening)await require('node:events').once(s,'listening');
+ const url='http://127.0.0.1:'+s.address().port,page=await (await fetch(url)).text();
+ const key=page.match(/id="rev6-session">"([a-f0-9]{64})"/)[1];
+ a.match(page,/Banco de pruebas/);a.match(page,/Programas originales en alemán/);a.doesNotMatch(page,/__REV6_CATALOG__/);
+ a.equal((await fetch(url+'/rev6-ui.js')).status,200);
+ const post=(path,body,skey=key)=>fetch(url+path,{method:'POST',headers:{origin:url,'X-Session':skey,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ a.equal((await post('/taller/accion',request('identificar'),'bad')).status,403);
+ a.equal((await post('/dme/ident',request('identificar'))).status,403);
+ a.equal((await post('/taller/accion',request('identificar'))).status,200);
+ a.equal((await post('/dme/ident',request('identificar',{modo:'fisico'}))).status,200);
+ a.equal((await fetch(url+'/capturas/fixtures.csv')).status,404);
+ a.equal(seen.length,2);
+});
+
+test('puente genérico conserva conjunto 0 y textos alemanes; el catálogo bloquea escrituras sin ficha',async()=>{
+ const b=require('../escritorio/ediabas-rev6.cjs'),{physicalAction}=require('../escritorio/catalogo-rev6.cjs');
+ const pending=physicalAction('motor','identificar');a.equal(pending.job,'IDENT');a.equal(pending.args,'');
+ await a.rejects(b.runCatalog('motor','adaptar-mariposa'),/pendiente de ficha/);
+ await a.rejects(b.runCatalog('motor','identificar','otro argumento'),/argumentos/);
+ const sample={unit:pending.sgbd,job:'IDENT',lastSet:2,rows:[{set:0,campos:{VARIANTE:pending.sgbd}},{set:1,campos:{}},{set:2,campos:{JOB_STATUS:'OKAY',VIN:'secreto',F_ORT_TEXT:'Lambdasonde sporadisch'}}],statuses:[{set:2,valor:'OKAY'}],complete:true,error:0};
+ const d=b.sanitizePayload(sample,pending);a.deepEqual(d.rows.map(r=>r.set),[0,1,2]);a.equal(d.rows[2].campos.F_ORT_TEXT,'Lambdasonde sporadisch');
+ a.ok(!Object.hasOwn(d.rows[2].campos,'VIN'));a.equal(d.resolvedVariant,null);
+});
+
+test('FS_LESEN físico usa directamente la ficha sin pedir IDENT, ventana o copia previa',async()=>{
+ const calls=[];const {w,store}=fixture({run:(m,j)=>{calls.push([m,j]);return realResponse('FS_LESEN','OKAY',{F_ANZ_NR:'0'});}});
+ const result=await w.action(request('leer-averias',{modo:'fisico'}));
+ a.deepEqual(calls,[['motor','leer-averias']]);a.deepEqual(result.averias,[]);a.equal(store.copias,0);
+ for(const j of ['adaptar-mariposa','leer-memoria'])await a.rejects(w.action(request(j,{modo:'fisico'})),/pendiente de ficha/);
+ a.equal(calls.length,1);
+});
+
+test('catálogo generado usa solo fichas con huella, y excluye argumentos sin valores conocidos',()=>{
+ const path=require('node:path'),f=require('node:fs'),gen=require('../herramientas/catalogo-desde-fichas.cjs');
+ const root=path.join(__dirname,'..'),doc=f.readFileSync(path.join(root,'docs/tool32-ms43-ms42.md'),'utf8');
+ const ficha=require('../docs/fichas/MS430DS0.json'), compiled=gen.generar(root);
+ a.deepEqual(compiled.omitidos,[]);a.deepEqual(compiled.catalogo.modulos.motor.acciones,modules.motor.acciones);
+ const drift=structuredClone(ficha);drift.trabajos.find(x=>x.nombre==='FS_LOESCHEN').argumentos.push({nombre:'SIN_DOCUMENTAR',tipo:'int',comentario:''});
+ const blocked=gen.generarMotor(drift,doc,modules.motor);
+ a.equal(blocked.acciones['borrar-averias'],undefined);
+ a.ok(blocked.omitidos.some(x=>x.nombre==='Borrar averías'));
+ a.throws(()=>gen.generarMotor({...ficha,sha256:'A'.repeat(64)},doc,modules.motor),/SHA-256/);
+});
+test('borrado habilitado por ficha: no ocurre en coche antes del banco; en banco archiva antes y después',async()=>{
+ const log=[];let deleted=false;
+ const run=(m,j)=>{
+  log.push(j);
+  if(j==='identificar')return realResponse('IDENT','OKAY',{ID_BMW_NR:'1234567'});
+  if(j==='borrar-averias'){deleted=true;return realResponse('FS_LOESCHEN');}
+  const out=realResponse('FS_LESEN','OKAY',{F_ANZ_NR:deleted?'0':'1'});
+  if(!deleted)out.rows.push({set:3,campos:{F_ORT_NR:'17',F_ORT_TEXT:'Lambdasonde sporadisch'}});
+  return out;
+ };
+ const first=fixture({run});
+ await first.w.action(request('identificar',{modo:'fisico'}));
+ await a.rejects(first.w.action(request('borrar-averias',{modo:'fisico',tension:13,cargador:true})),/primera escritura.*banco/);
+ a.ok(!log.includes('borrar-averias'));
+ const f=fixture({run});let proof;
+ f.store.registrarBanco=x=>{proof=x;};
+ await f.w.action(request('identificar',{modo:'fisico',destino:'banco'}));
+ await a.rejects(f.w.action(request('borrar-averias',{modo:'fisico',destino:'banco',tension:12.9,cargador:true})),/13,0 V/);
+ await a.rejects(f.w.action(request('borrar-averias',{modo:'fisico',destino:'banco',tension:13,cargador:false})),/cargador/);
+ const result=await f.w.action(request('borrar-averias',{modo:'fisico',destino:'banco',tension:13,cargador:true}));
+ a.deepEqual(log.slice(-4),['identificar','leer-averias','borrar-averias','leer-averias']);
+ a.equal(result.antes.length,1);a.deepEqual(result.despues,[]);a.ok(result.despuesArchivo);
+ a.equal(f.store.archivos,2);a.equal(proof.prueba.exito,true);
+ proof=null;
+ await f.w.action(request('borrar-averias',{modo:'fisico',destino:'banco',tension:13,cargador:true}));
+ a.equal(proof,null);
+});
+test('datos reales en vivo conservan unidades provenientes de cada resultado del PRG',async()=>{
+ const called=[];
+ const {w}=fixture({run:(m,j)=>{
+  called.push(j);const x=modules.motor.acciones[j],c=x.campos[0];
+  return realResponse(x.trabajo,'OKAY',{[c.clave]:'12.3',[c.unidadCampo]:j==='datos-vivo'?'1/min':'unidad EDIABAS'});
+ }});
+ const result=await w.action(request('datos-vivo',{modo:'fisico'}));
+ a.equal(called.length,5);a.equal(result.lectura.length,5);a.equal(result.lectura[0].unidad,'rpm');a.equal(result.lectura[4].unidad,'unidad EDIABAS');
+});

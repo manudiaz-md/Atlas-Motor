@@ -1,0 +1,518 @@
+{
+  "sgbd": "MS430DS0",
+  "archivo": "MS430DS0.prg",
+  "sha256": "8C4714D638DE8E9D765A86EEC9746495883366D21126A454AB2EF28279E3A523",
+  "fuente": "Tool32 Job-Info",
+  "fuenteSha256": "A3CB9AF1D85B0C3D31E1F947928D91B494E873BCAB907023A995DEE779660151",
+  "cobertura": "parcial",
+  "trabajos": [
+    {
+      "nombre": "IDENT",
+      "comentario": "Ident-Daten fuer DME",
+      "argumentos": [],
+      "resultados": [
+        {
+          "nombre": "JOB_STATUS",
+          "tipo": "string",
+          "comentario": "Status der Kommunikation (z.B. ACK)"
+        },
+        {
+          "nombre": "ID_BMW_NR",
+          "tipo": "string",
+          "comentario": "BMW-Teilenummer"
+        },
+        {
+          "nombre": "ID_HW_NR",
+          "tipo": "int",
+          "comentario": "BMW-Hardwarenummer"
+        },
+        {
+          "nombre": "ID_COD_INDEX",
+          "tipo": "string",
+          "comentario": "Codier-Index"
+        },
+        {
+          "nombre": "ID_DIAG_INDEX",
+          "tipo": "string",
+          "comentario": "Diagnose-Index"
+        },
+        {
+          "nombre": "ID_BUS_INDEX",
+          "tipo": "string",
+          "comentario": "Bus-Index"
+        },
+        {
+          "nombre": "ID_DATUM_KW",
+          "tipo": "string",
+          "comentario": "Herstelldatum KW"
+        },
+        {
+          "nombre": "ID_DATUM_JAHR",
+          "tipo": "string",
+          "comentario": "Herstelldatum Jahr"
+        },
+        {
+          "nombre": "ID_LIEF_NR",
+          "tipo": "string",
+          "comentario": "Lieferanten-Nummer"
+        },
+        {
+          "nombre": "ID_SW_NR",
+          "tipo": "string",
+          "comentario": "Softwarenummer"
+        },
+        {
+          "nombre": "ID_AI_NR",
+          "tipo": "string",
+          "comentario": "Aenderungsindex"
+        },
+        {
+          "nombre": "ID_PROD_NR",
+          "tipo": "string",
+          "comentario": "Produktionsnummer"
+        },
+        {
+          "nombre": "ID_AIF_VORHANDEN",
+          "tipo": "int",
+          "comentario": "Ist ein AIF vorhanden (0 (nein)/ 1 (ja))"
+        },
+        {
+          "nombre": "ID_MOTOR",
+          "tipo": "string",
+          "comentario": "Parameter fuer MoTest Motorkennung"
+        },
+        {
+          "nombre": "ID_LAMBDA_STEREO",
+          "tipo": "int",
+          "comentario": "Parameter fuer MoTest 0=Mono, 1=STEREO"
+        },
+        {
+          "nombre": "ID_EML",
+          "tipo": "int",
+          "comentario": "Parameter fuer MoTest 0=Kein EML verb, 1=EML M70, 2=EML M73"
+        },
+        {
+          "nombre": "ID_LU_MESSUNG",
+          "tipo": "int",
+          "comentario": "Parameter fuer MoTest 1=Laufunruhemessung sonst 0"
+        },
+        {
+          "nombre": "ID_OBD2",
+          "tipo": "int",
+          "comentario": "Parameter fuer MoTest 0=ECE, 1=OBD2-Fahrzeug"
+        },
+        {
+          "nombre": "ID_SG_HERSTELLER",
+          "tipo": "int",
+          "comentario": "Parameter fuer MoTest 0=Bosch, 1=Siemens-Fahrzeug"
+        },
+        {
+          "nombre": "ID_EWS_SS",
+          "tipo": "int",
+          "comentario": "Identifikation EWS-Schnittstelle"
+        }
+      ]
+    },
+    {
+      "nombre": "FS_LESEN",
+      "comentario": "Auslesen des Fehlerspeichers",
+      "argumentos": [],
+      "resultados": [
+        {
+          "nombre": "JOB_STATUS",
+          "tipo": "string",
+          "comentario": ""
+        },
+        {
+          "nombre": "F_ANZ_NR",
+          "tipo": "int",
+          "comentario": "Anzahl der gespeicherten Fehler"
+        },
+        {
+          "nombre": "F_ORT_NR",
+          "tipo": "int",
+          "comentario": "Fehlercode des SG als Index"
+        },
+        {
+          "nombre": "F_ORT_TEXT",
+          "tipo": "string",
+          "comentario": "Fehlercode des SG als Text"
+        },
+        {
+          "nombre": "F_HFK",
+          "tipo": "int",
+          "comentario": "Haeufigkeit des einzelnen Fehlers"
+        },
+        {
+          "nombre": "F_LZ",
+          "tipo": "int",
+          "comentario": "Fehlerlogistikzaehler"
+        },
+        {
+          "nombre": "F_ART_ANZ",
+          "tipo": "int",
+          "comentario": "Anzahl der Fehlerarten des SG"
+        },
+        {
+          "nombre": "F_UW_ANZ",
+          "tipo": "int",
+          "comentario": "Anzahl der Umweltbedingungen des einzelnen Fehlers"
+        },
+        {
+          "nombre": "F_ART1_NR",
+          "tipo": "int",
+          "comentario": "Fehlerart 1 Index"
+        },
+        {
+          "nombre": "F_ART1_TEXT",
+          "tipo": "string",
+          "comentario": "Fehlerart 1 Text"
+        },
+        {
+          "nombre": "F_ART2_NR",
+          "tipo": "int",
+          "comentario": "Fehlerart 2 Index"
+        },
+        {
+          "nombre": "F_ART2_TEXT",
+          "tipo": "string",
+          "comentario": "Fehlerart 2 Text"
+        },
+        {
+          "nombre": "F_ART3_NR",
+          "tipo": "int",
+          "comentario": "Fehlerart 3 Index"
+        },
+        {
+          "nombre": "F_ART3_TEXT",
+          "tipo": "string",
+          "comentario": "Fehlerart 3 Text"
+        },
+        {
+          "nombre": "F_ART4_NR",
+          "tipo": "int",
+          "comentario": "Fehlerart 4 Index"
+        },
+        {
+          "nombre": "F_ART4_TEXT",
+          "tipo": "string",
+          "comentario": "Fehlerart 4 Text"
+        },
+        {
+          "nombre": "F_ART5_NR",
+          "tipo": "int",
+          "comentario": "Fehlerart 5 Index"
+        },
+        {
+          "nombre": "F_ART5_TEXT",
+          "tipo": "string",
+          "comentario": "Fehlerart 5 Text"
+        },
+        {
+          "nombre": "F_ART6_NR",
+          "tipo": "int",
+          "comentario": "Fehlerart 6 Index"
+        },
+        {
+          "nombre": "F_ART6_TEXT",
+          "tipo": "string",
+          "comentario": "Fehlerart 6 Text"
+        },
+        {
+          "nombre": "F_ART7_NR",
+          "tipo": "int",
+          "comentario": "Fehlerart 7 Index"
+        },
+        {
+          "nombre": "F_ART7_TEXT",
+          "tipo": "string",
+          "comentario": "Fehlerart 7 Text"
+        },
+        {
+          "nombre": "F_ART8_NR",
+          "tipo": "int",
+          "comentario": "Fehlerart 8 Index"
+        },
+        {
+          "nombre": "F_ART8_TEXT",
+          "tipo": "string",
+          "comentario": "Fehlerart 8 Text"
+        },
+        {
+          "nombre": "F_VORHANDEN",
+          "tipo": "int",
+          "comentario": "Statusbit Fehler vorhanden"
+        },
+        {
+          "nombre": "F_ART_BYTE",
+          "tipo": "int",
+          "comentario": "Fehlerartbyte als Rohwert ausgeben"
+        },
+        {
+          "nombre": "F_UW1_NR",
+          "tipo": "int",
+          "comentario": "Umweltbedingung 1 Index"
+        },
+        {
+          "nombre": "F_UW1_TEXT",
+          "tipo": "string",
+          "comentario": "Umweltbedingung 1 Einheit"
+        },
+        {
+          "nombre": "F_UW1_EINH",
+          "tipo": "string",
+          "comentario": "Umweltbedingung 1 Text"
+        },
+        {
+          "nombre": "F_UW1_WERT",
+          "tipo": "real",
+          "comentario": "Umweltbedingung 1 Wert"
+        },
+        {
+          "nombre": "F_UW2_NR",
+          "tipo": "int",
+          "comentario": "Umweltbedingung 2 Index"
+        },
+        {
+          "nombre": "F_UW2_TEXT",
+          "tipo": "string",
+          "comentario": "Umweltbedingung 2 Text"
+        },
+        {
+          "nombre": "F_UW2_EINH",
+          "tipo": "string",
+          "comentario": "Umweltbedingung 2 Einheit"
+        },
+        {
+          "nombre": "F_UW2_WERT",
+          "tipo": "real",
+          "comentario": "Umweltbedingung 2 Wert"
+        },
+        {
+          "nombre": "F_UW3_NR",
+          "tipo": "int",
+          "comentario": "Umweltbedingung 3 Index"
+        },
+        {
+          "nombre": "F_UW3_TEXT",
+          "tipo": "string",
+          "comentario": "Umweltbedingung 3 Text"
+        },
+        {
+          "nombre": "F_UW3_EINH",
+          "tipo": "string",
+          "comentario": "Umweltbedingung 3 Einheit"
+        },
+        {
+          "nombre": "F_UW3_WERT",
+          "tipo": "real",
+          "comentario": "Umweltbedingung 3 Wert"
+        },
+        {
+          "nombre": "F_UW4_NR",
+          "tipo": "int",
+          "comentario": "Umweltbedingung 4 Index"
+        },
+        {
+          "nombre": "F_UW4_TEXT",
+          "tipo": "string",
+          "comentario": "Umweltbedingung 4 Text"
+        },
+        {
+          "nombre": "F_UW4_EINH",
+          "tipo": "string",
+          "comentario": "Umweltbedingung 4 EINH"
+        },
+        {
+          "nombre": "F_UW4_WERT",
+          "tipo": "real",
+          "comentario": "Umweltbedingung 4 Wert"
+        },
+        {
+          "nombre": "F_UW5_NR",
+          "tipo": "int",
+          "comentario": "Umweltbedingung 5 Index"
+        },
+        {
+          "nombre": "F_UW5_TEXT",
+          "tipo": "string",
+          "comentario": "Umweltbedingung 5 Text"
+        },
+        {
+          "nombre": "F_UW5_EINH",
+          "tipo": "string",
+          "comentario": "Umweltbedingung 5 EINH"
+        },
+        {
+          "nombre": "F_UW5_WERT",
+          "tipo": "real",
+          "comentario": "Umweltbedingung 5 Wert"
+        },
+        {
+          "nombre": "F_HEX_CODE",
+          "tipo": "data",
+          "comentario": "5 Fehlerbyte"
+        },
+        {
+          "nombre": "F_UW_SATZ",
+          "tipo": "int",
+          "comentario": "Anzahl der Umweltsaetze , Steuerung der Anzeige in der Applikation"
+        }
+      ]
+    },
+    {
+      "nombre": "FS_LOESCHEN",
+      "comentario": "Loeschen des Fehlerspeichers",
+      "argumentos": [],
+      "resultados": [
+        {
+          "nombre": "JOB_STATUS",
+          "tipo": "string",
+          "comentario": ""
+        }
+      ]
+    },
+    {
+      "nombre": "ADAPT_LEERLAUF_LOESCHEN",
+      "comentario": "Adaption Leerlauffuellsteller loeschen",
+      "argumentos": [],
+      "resultados": [
+        {
+          "nombre": "JOB_STATUS",
+          "tipo": "string",
+          "comentario": ""
+        }
+      ]
+    },
+    {
+      "nombre": "STATUS_MOTORDREHZAHL",
+      "comentario": "Motordrehzahl auslesen",
+      "argumentos": [],
+      "resultados": [
+        {
+          "nombre": "JOB_STATUS",
+          "tipo": "string",
+          "comentario": ""
+        },
+        {
+          "nombre": "STAT_MOTORDREHZAHL_WERT",
+          "tipo": "real",
+          "comentario": "Ergebnis Motordrehzahl"
+        },
+        {
+          "nombre": "STATUS_MOTORDREHZAHL_WERT",
+          "tipo": "real",
+          "comentario": "Ergebnis Motordrehzahl"
+        },
+        {
+          "nombre": "STAT_MOTORDREHZAHL_EINH",
+          "tipo": "string",
+          "comentario": "Einheit Motordrehzahl"
+        }
+      ]
+    },
+    {
+      "nombre": "STATUS_GESCHWINDIGKEIT",
+      "comentario": "Geschwindigkeit auslesen",
+      "argumentos": [],
+      "resultados": [
+        {
+          "nombre": "JOB_STATUS",
+          "tipo": "string",
+          "comentario": ""
+        },
+        {
+          "nombre": "STAT_GESCHWINDIGKEIT_WERT",
+          "tipo": "real",
+          "comentario": "Ergebnis Geschwindigkeit"
+        },
+        {
+          "nombre": "STAT_GESCHWINDIGKEIT_EINH",
+          "tipo": "string",
+          "comentario": "Einheit Geschwindigkeit"
+        }
+      ]
+    },
+    {
+      "nombre": "STATUS_DKP_WINKEL",
+      "comentario": "Drosselklappenwinkel auslesen",
+      "argumentos": [],
+      "resultados": [
+        {
+          "nombre": "JOB_STATUS",
+          "tipo": "string",
+          "comentario": ""
+        },
+        {
+          "nombre": "STAT_DKP_WINKEL_WERT",
+          "tipo": "real",
+          "comentario": "Ergebnis Drosselklappenwinkel"
+        },
+        {
+          "nombre": "STAT_DKP_WINKEL_ROHWERT1",
+          "tipo": "int",
+          "comentario": "Roh-Drosselklappenwinkel"
+        },
+        {
+          "nombre": "STAT_DKP_WINKEL_ROHWERT2",
+          "tipo": "int",
+          "comentario": "Roh-Drosselklappenwinkel"
+        },
+        {
+          "nombre": "STAT_DKP_WINKEL_EINH",
+          "tipo": "string",
+          "comentario": "Einheit DK-Winkel"
+        }
+      ]
+    },
+    {
+      "nombre": "STATUS_LMM_MASSE",
+      "comentario": "Auslesen Luftmasse kg/h",
+      "argumentos": [],
+      "resultados": [
+        {
+          "nombre": "JOB_STATUS",
+          "tipo": "string",
+          "comentario": ""
+        },
+        {
+          "nombre": "STAT_LMM_MASSE_WERT",
+          "tipo": "real",
+          "comentario": "Ergebnis Masse Luft"
+        },
+        {
+          "nombre": "STAT_LMM_MASSE_EINH",
+          "tipo": "string",
+          "comentario": "Einheit Masse Luft"
+        }
+      ]
+    },
+    {
+      "nombre": "STATUS_MOTORTEMPERATUR",
+      "comentario": "Motortemperatur auslesen",
+      "argumentos": [],
+      "resultados": [
+        {
+          "nombre": "JOB_STATUS",
+          "tipo": "string",
+          "comentario": ""
+        },
+        {
+          "nombre": "STAT_MOTORTEMPERATUR_WERT",
+          "tipo": "real",
+          "comentario": "Ergebnis Motortemperatur"
+        },
+        {
+          "nombre": "STATUS_MOTORTEMPERATUR_WERT",
+          "tipo": "real",
+          "comentario": "Ergebnis Motortemperatur"
+        },
+        {
+          "nombre": "STAT_MOTORTEMPERATUR_EINH",
+          "tipo": "string",
+          "comentario": "Einheit Motortemperatur"
+        }
+      ]
+    }
+  ]
+}

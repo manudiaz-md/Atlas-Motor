@@ -1,8 +1,8 @@
 const assert=require("node:assert/strict"), fs=require("node:fs"), vm=require("node:vm"), {test}=require("node:test");
 const html=fs.readFileSync(require("node:path").join(__dirname,"..","TITÁN.html"),"utf8");
 const code=[...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map(x=>x[1]);
-assert.equal(code.length,2);
-function entorno(){
+assert.ok(code.length>=2,"Faltan los bloques del simulador");
+function entorno(location={protocol:"file:",hostname:""}){
   const nodes=Object.create(null),draw=[];
   const ctx2D=new Proxy({}, {get:(o,k)=>k in o?o[k]:(...a)=>draw.push([k,...a])});
   function elem(){
@@ -12,8 +12,9 @@ function entorno(){
       append(...v){this.children.push(...v);},getContext(){return ctx2D;}};
   }
   for(const m of html.matchAll(/\bid="([^"]+)"/g)) nodes[m[1]]=elem();
+  nodes["panel-rev5"].hidden=/<a\b[^>]*\bid="panel-rev5"[^>]*\bhidden\b/i.test(html);
   const doc={getElementById(k){return nodes[k]??null;},createElement:elem,createTextNode(textContent){return {textContent};}};
-  const ctx=vm.createContext({document:doc,crypto:require("node:crypto").webcrypto});
+  const ctx=vm.createContext({document:doc,location,crypto:require("node:crypto").webcrypto});
   for(const s of code)vm.runInContext(s,ctx);
   const api=vm.runInContext("({parseSession, compareSessions, checks, demo,demoManual,parseTraza,compararTrazas,demoregistro:demoRegistro,rendimiento,leerVolcado,revisarVolcados,convertirHex})",ctx);
   const rendered=k=>nodes[k].children.map(x=>x.children.map(y=>y.textContent).join("")).join(" / ");
@@ -74,7 +75,7 @@ test("una lectura lenta no pisa la demo al cambiar de caso",async()=>{
 });
 test("sin URL externas, red ni interfaces de vehículo en el HTML",()=>{
   assert.match(html,/connect-src 'none'/);
-  assert.doesNotMatch(html,/<script[^>]*src=|https?:|navigator\.(?:serial|usb|bluetooth)|\bfetch\(/i);
+  assert.doesNotMatch(html,/<script[^>]*src=|https?:\/\/|navigator\.(?:serial|usb|bluetooth)|\bfetch\(/i);
 });
 test("demo trazas enseña solo cambios y declara su carácter ficticio",()=>{
   const {nodes,rendered}=entorno();
@@ -183,4 +184,10 @@ test("HEX desde la interfaz: al pulsar Convertir muestra el resultado",()=>{
   const {nodes,rendered}=entorno();
   nodes.formatoHex.value="hex";nodes.bitsHex.value="8";nodes.valorHex.value="22H";
   nodes.convHex.handlers.click();assert.match(rendered("salidaHex"),/Decimal sin signo · 34/);
+});
+
+test("el acceso al panel solo se muestra dentro de TITÁN local",()=>{
+  assert.equal(entorno().nodes["panel-rev5"].hidden, true);
+  assert.equal(entorno({protocol:"http:",hostname:"127.0.0.1"}).nodes["panel-rev5"].hidden, false);
+  assert.equal(entorno({protocol:"http:",hostname:"localhost"}).nodes["panel-rev5"].hidden, true);
 });

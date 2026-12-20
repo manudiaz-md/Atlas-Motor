@@ -1,0 +1,66 @@
+'use strict';
+const test=require('node:test'),a=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+const {once}=require('node:events');
+const iniciar=require('../iniciar.cjs');
+const cred={token:'a'.repeat(64),consulta:'b'.repeat(64)},browser='c'.repeat(64),launch='d'.repeat(64);
+async function fixture(t){
+ const b=fs.realpathSync(os.tmpdir()),root=fs.mkdtempSync(path.join(b,'titan-abc-'));let clock=Date.parse('2026-12-20T14:00:00Z');
+ const server=iniciar({root,clock:()=>clock,runCatalog:()=>a.fail('No tocar hardware.'),agentDemo:{pin:'635819',credentials:cred,browserKey:browser,launchKey:launch,noTokenFile:true}});
+ t.after(async()=>{await new Promise(r=>server.close(r));if(path.dirname(root)===b&&path.basename(root).startsWith('titan-abc-'))fs.rmSync(root,{recursive:true,force:true});});
+ if(!server.listening)await once(server,'listening');
+ const url='http://127.0.0.1:'+server.address().port;
+ a.equal((await fetch(url+'/agente/panel?clave='+launch)).status,200);
+ const call=async(path,body,headers={})=>{
+  const r=await fetch(url+path,{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(body)});
+  return {status:r.status,...await r.json()};
+ };
+ const std=(name,args={},token=cred.token,route='/agente/mcp')=>call(route,{method:'tools/call',params:{name,arguments:args}},{Authorization:'Bearer '+token});
+ const panel=(name,args)=>call('/agente/panel-'+name,args,{Origin:url,'X-Session':browser});
+ return {root,std,panel,call,url,adelantar:t=>{clock=t;}};
+}
+test('A/B: coche virtual solo por el panel, procedencia agregada, y petición con respuesta humana separada',async t=>{
+ const {root,std,panel,call,url}=await fixture(t);
+ const caseResult=await panel('virtual',{accion:'caso',id:'toma-aire'});
+ a.equal(caseResult.status,200,JSON.stringify(caseResult));a.equal(caseResult.virtual.activo,true);
+ const f=await std('leer-averias',{modulo:'motor'});
+ a.equal(f.status,200,JSON.stringify(f));a.equal(f.result.soloResumen,true);
+ a.equal(f.result.verificada,false);
+ const salud=await std('salud-motor');
+ a.equal(salud.status,200);a.ok(Array.isArray(salud.result.indicadores));
+ a.equal((await std('salud-motor',{},cred.consulta,'/agente/consulta')).status,403);
+ a.equal((await std('anotar-expediente',{modulo:'motor',nota:'Hipótesis de toma de aire; bastidor: WBAAB123456789012'})).status,200);
+ const req=await std('proponer-prueba',{modulo:'motor',tipo:'valor-vivo',pregunta:'¿Consta la corrección de mezcla en ralentí?'});
+ a.equal(req.status,200);a.equal(req.result.hayRespuesta,false);const id=req.result.id;
+ a.equal((await std('registrar-resultado',{id,evaluacion:'confirmado'})).status,409);
+ a.equal((await call('/agente/panel-responder',{id,respuesta:'respuesta ajena'},{Origin:url,'X-Session':cred.token})).status,403);
+ const h=await panel('responder',{id,respuesta:'La captura de prueba aporta correcciones altas.'});
+ a.equal(h.peticion.estado,'respondida');
+ const r=await std('registrar-resultado',{id,evaluacion:'inconcluso'});
+ a.equal(r.result.estado,'registrada');a.equal(r.result.hayRespuesta,true);a.ok(!Object.hasOwn(r.result,'respuesta'));
+ const snapshot=await panel('list',{});
+ a.equal(snapshot.pruebas[0].respuesta,'La captura de prueba aporta correcciones altas.');
+ a.equal(snapshot.notas[0].autor,'IA');
+ const journal=fs.readFileSync(path.join(root,'expediente agente.jsonl'),'utf8');
+ a.doesNotMatch(journal,/WBAAB123456789012|635819/);
+});
+test('C: una reproducción no autoriza escribir y la vuelta a la versión demo requiere PIN y copia de la sesión',async t=>{
+ const {std,panel,adelantar}=await fixture(t);
+ a.equal((await std('identificar-modulo',{modulo:'motor'})).status,200);
+ await panel('virtual',{accion:'caso',id:'vanos'});
+ const fake=(await std('preparar-adaptacion',{modulo:'motor'})).result;
+ a.equal((await panel('aprobar',{id:fake.id,pin:'635819',alcance:'todo'})).plan.estado,'bloqueado');
+ await panel('virtual',{accion:'quitar'});
+ const p=(await std('preparar-plan',{pasos:[{tipo:'adaptacion',modulo:'motor'},{tipo:'adaptacion',modulo:'motor'}]})).result;
+ const done=await panel('aprobar',{id:p.id,pin:'635819',alcance:'todo'});
+ a.equal(done.plan.estado,'terminado',JSON.stringify(done));
+ const v=(await std('versiones')).result.versionesSimuladas.find(x=>x.modulo==='motor'&&x.estado===0);
+ a.ok(v);a.equal((await std('preparar-vuelta-atras',{modulo:'cuadro',version:v.id})).status,409);
+ const proposal=(await std('preparar-vuelta-atras',{modulo:'motor',version:v.id})).result;
+ a.equal(proposal.estado,'propuesto');
+ const error=await panel('aprobar',{id:proposal.id,pin:'444444',alcance:'todo'});a.equal(error.status,403);
+ adelantar(error.pin.retryAt);
+ a.equal((await panel('aprobar',{id:proposal.id,pin:'635819',alcance:'todo'})).plan.estado,'terminado');
+ const restored=(await std('versiones')).result.versionesSimuladas.at(-1);
+ a.equal(restored.estado,0);a.equal(restored.modulo,'motor');a.equal(restored.origen,'simulado');
+});

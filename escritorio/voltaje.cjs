@@ -1,0 +1,19 @@
+'use strict';
+const MIN_LECTURA_V = 12.2;
+const MIN_BANCO_V = MIN_LECTURA_V;
+const MIN_PROGRAMACION_V = 13.0;
+function suficiente(valor, minimo) {
+  if (typeof valor !== 'number' && typeof valor !== 'string') return false;
+  const texto = String(valor ?? '').trim();
+  if (!/^\d+(?:[.,]\d+)?$/.test(texto)) return false;
+  const v = Number(texto.replace(',', '.'));
+  return Number.isFinite(v) && v >= minimo;
+}
+const lectura = valor => suficiente(valor, MIN_LECTURA_V);
+// Solo para ensayos de lógica. No autoriza trabajos ni recibe datos de la interfaz.
+function banco(valor, bancoVerificado, fuenteEstabilizada) {
+  return bancoVerificado === true && fuenteEstabilizada === true && suficiente(valor, MIN_BANCO_V);
+}
+const programacion = (valor, cargador) => cargador === true && suficiente(valor, MIN_PROGRAMACION_V);
+const requisito = 'tensión de batería de ' + MIN_LECTURA_V.toFixed(1).replace('.', ',') + ' V o más';
+module.exports = { MIN_BANCO_V, banco, MIN_LECTURA_V, MIN_PROGRAMACION_V, lectura, programacion, requisito };

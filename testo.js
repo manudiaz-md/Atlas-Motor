@@ -3,6 +3,22 @@ const Testo = (() => {
 const cap = 1048576, maxFilas = 10000;
 const schema = Object.freeze({
  "time":["t","s"],
+ "tiempo":["t","s"],
+ "régimen del motor":["rpm","rpm"],
+ "revoluciones del motor":["rpm","rpm"],
+ "carga del motor":["cargaGenerica","mg/stk"],
+ "avance de encendido":["avance","deg CRK"],
+ "integrador lambda banco 1":["integradorB1","%"],
+ "integrador lambda banco 2":["integradorB2","%"],
+ "vanos admisión real":["admisionReal","deg CRK"],
+ "vanos admisión consigna":["admisionConsigna","deg CRK"],
+ "vanos escape real":["escapeReal","deg CRK"],
+ "vanos escape consigna":["escapeConsigna","deg CRK"],
+ "temperatura del refrigerante":["refrigerante","°C"],
+ "temperatura de admisión":["aire","°C"],
+ "posición de la mariposa":["mariposa","%"],
+ "tensión de batería":["bateria","V"],
+ "tensión de la batería":["bateria","V"],
  "engine speed":["rpm","rpm"],
  "engine load":["cargaGenerica","mg/stk"],
  "ignition angle":["avance","deg CRK"],
@@ -74,7 +90,7 @@ function importar(raw){
    if(!Object.hasOwn(aliases,norm(unidades[i]))||aliases[norm(unidades[i])]!==esperada)throw Error("Unidad no compatible en "+header[i]+": se espera "+esperada+".");
    indices.set(clave,i);
  }
- for(const k of ["t","rpm"])if(!indices.has(k))throw Error("Faltan Time o Engine speed; no se puede sincronizar el registro.");
+ for(const k of ["t","rpm"])if(!indices.has(k))throw Error("Faltan Tiempo o Régimen del motor (Time o Engine speed); no se puede sincronizar el registro.");
  let anterior=-1;
  const muestras=data.map((f,i)=>{
    const m=Object.fromEntries([...indices].map(([k,j])=>[k,num(f[j],header[j],i+1)]));

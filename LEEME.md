@@ -1,3 +1,5 @@
+> **Rev 6 · Taller de diagnóstico por módulos.** Abre `Abrir TITAN.cmd` desde la copia de Rev 6 en Windows. Funciona localmente, sin internet. Consulta el [taller, el catálogo y las protecciones](docs/taller-rev6.md). El [banco de pruebas](docs/banco-de-pruebas.md) queda preparado en solo lectura: aún no se graban ensayos ni se habilita codificación o reprogramación. Ningún ejemplo simulado valida una lectura, una copia de banco o una escritura en el vehículo.
+
 > **0.6.6 · Buscar checksum sin terminal.** Performance → Buscar perfil de checksum reconstruye el perfil de otra versión MS43 (antes solo por terminal, `node herramientas/buscar-checksum.cjs`) con la misma lógica y las mismas garantías: un solo BIN nunca pasa de «sin contrastar», y un candidato ambiguo no se elige solo. El CLI se mantiene para scripting, ahora reutilizando esa misma lógica (`buscar-checksum.js`) en vez de duplicarla. El analizador de BIN/EEPROM por terminal (`motor.py`) queda como herramienta interna de pruebas: la misma comparación (SHA-256, longitud, rangos de diferencias) ya estaba integrada en TITÁN → Copias BIN y EEPROM desde la 0.4.0.
 
 > **0.6.5 · Compatibilidad con el paquete oficial.** Usa la carpeta de escenarios estándar junto al ejecutable, sin confundirla con las pruebas adicionales.
@@ -78,3 +80,6 @@ Un único paso sigue exigiendo terminal aparte: la emulación comparativa de `Pr
 Los ejemplos están en `ejemplos/`. Usar alias corto, no VIN ni matrícula. `leido:false` implica `fallos:[]`; no equivale a cero averías. Los estados de las comprobaciones son `sí`, `no` o `no consta`. Seleccionar un archivo anterior y otro posterior; no mezclar una simulación con una captura real. El límite es 1 MB por JSON. Las muestras son pares `[segundos, valor]` de tiempo creciente con su unidad, sin interpolación diagnóstica.
 
 En la nube: `node --test pruebas/prueba.cjs` (23 pruebas, DOM y lienzo simulados); `PYTHONPATH=herramientas python3 -m unittest discover -s pruebas` (10 pruebas de archivos). No se ha verificado en Windows, con vehículos o con un navegador gráfico real. Revisiones y links: [auditoría inicial](docs/AUDITORIA.md).
+
+- [Ampliación de Rev 6 a ocho módulos E46](docs/ampliacion-e46-rev6.md): inventario, fichas pendientes y ensayos sin hardware.
+- [Preparación de codificación E46](docs/codificacion/fase-3-e46.md): lectura de trazas, evidencia DATEN y comparación sin escritura.

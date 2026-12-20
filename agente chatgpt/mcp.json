@@ -1,0 +1,14 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "titan-consulta": {
+      "type": "stdio",
+      "command": "${PLUGIN_ROOT}/runtime/node.exe",
+      "args": [
+        "${PLUGIN_ROOT}/escritorio/agente/servidor-mcp.cjs",
+        "--chatgpt"
+      ],
+      "cwd": "${PLUGIN_ROOT}"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+registro-local.jsonl
+/runtime/node.exe
+
+# Salidas privadas de TITAN Rev 6
+/capturas/
+/copias/
+/pruebas de banco/*
+!/pruebas de banco/.gitkeep
+
+/expediente agente.jsonl
+
+/TITAN.exe
+/lanzador/TITAN.exe
