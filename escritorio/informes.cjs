@@ -101,9 +101,10 @@ function crearDocumento(tipo, tituloNota, ahora) {
 function seccion(doc, titulo, lineas) {
   doc.secciones.push({ titulo, lineas: lineas.length ? lineas : [SIN_DATOS] });
 }
-function detalles(x, modulo) {
+function detalles(x, modulo, ahora) {
   const d = objeto(x);
   const especial = ['luces', 'confort'].includes(modulo);
+  const fecha = semanaBorrado({ semana: d.ID_DATUM_KW, ano: d.ID_DATUM_JAHR }, ahora);
   return [
     [especial ? 'SGBD resuelto' : 'Variante', d.variante ?? d.VARIANTE],
     ...(especial
@@ -122,6 +123,7 @@ function detalles(x, modulo) {
     ['Número de pieza', d.numeroPieza ?? d.numeroBMW ?? d.ID_BMW_NR],
     ['Hardware', d.hardware ?? d.numeroHW ?? d.ID_HW_NR],
     ['Software', d.software ?? d.numeroSW ?? d.ID_SW_NR],
+    ...(fecha ? [['Fabricación', 'semana ' + fecha.semana + ' de ' + fecha.ano]] : []),
   ].flatMap(([k, v]) => (limpiar(v) ? [k + ': ' + limpiar(v)] : []));
 }
 const VEHICULO_HTML =

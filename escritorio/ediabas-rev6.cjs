@@ -1,10 +1,13 @@
 'use strict';
 const config = require('./config.cjs');
 const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const { promisify } = require('node:util');
 const exec = promisify(require('node:child_process').execFile);
 const { physicalAction } = require('./catalogo-rev6.cjs');
 const obd = require('./obd.cjs');
+const { grupo, valoresAllBlocks, huellaGrupo, huellaVariante } = require('./lsz-lectura.cjs');
 const protectedLabels =
   /VIN|FAHRGESTELL|CHASS?IS|(?:^|_)FIN(?:_|$)|(?:^|_)FG(?:NR|_NR|STNR)(?:_|$)|(?:^|_)(?:ISN|ZCS)(?:_|$)|IMMOBIL|EEPROM|PASSWORT|PASSWORD|SECRET|SICHERHEITSCODE/i;
 const vinFlat = /\b[A-HJ-NPR-Z0-9]{17}\b/gi;
@@ -76,6 +79,35 @@ try{
  @{unit=$unit;job=$job;complete=$complete;lastSet=$n;statuses=$statuses;rows=$rows;error=[Ediabas.API]::apiErrorCode();camposPrivadosOmitidos=$omitted} | ConvertTo-Json -Compress -Depth 6
 }finally{[Ediabas.API]::apiEnd()}
 `;
+const scriptLsz = script
+  .replace(
+    "$unit -cnotmatch '\\A[A-Z0-9_]{1,48}\\z'",
+    "$unit -cne 'd_00d0' -or $job -cne 'FS_LESEN'",
+  )
+  .replace(
+    "$sgbdPath=Join-Path $env:TITAN_ECU_ROOT ($unit+'.PRG')",
+    "$sgbdPath=Join-Path $env:TITAN_LSZ_ECU ($unit+'.GRP')",
+  )
+  .replace(
+    '$dll=$env:TITAN_API_DLL',
+    `$dll=$env:TITAN_API_DLL
+if($fixedArgs -cnotin @('','XYZ','ja','nein','1','0')){exit 9}
+if((Get-FileHash -LiteralPath (Join-Path $env:TITAN_LSZ_ECU 'LSZ.PRG') -Algorithm SHA256).Hash -cne $env:TITAN_LSZ_HASH){exit 7}
+if((Get-FileHash -LiteralPath (Join-Path $env:TITAN_LSZ_ECU 'LSZ_2.PRG') -Algorithm SHA256).Hash -cne $env:TITAN_LSZ2_HASH){exit 7}`,
+  )
+  .replace(
+    " [Ediabas.API]::apiJob($unit,$job,$fixedArgs,'')",
+    ` [Ediabas.API]::apiSetConfig('EcuPath',$env:TITAN_LSZ_ECU)|Out-Null
+ [string]$resolvedEcu=''
+ if(![Ediabas.API]::apiGetConfig('EcuPath',[ref]$resolvedEcu) -or $resolvedEcu -cne $env:TITAN_LSZ_ECU){exit 7}
+ [Ediabas.API]::apiJob($unit,$job,$fixedArgs,'')`,
+  )
+  .replace(
+    'if([Ediabas.API]::apiState() -ne 1){Write-Output ([Ediabas.API]::apiErrorCode());exit 6}',
+    'if([Ediabas.API]::apiState() -ne 1){Write-Output ([Ediabas.API]::apiErrorCode());exit 11}',
+  );
+if (!scriptLsz.includes("$unit -cne 'd_00d0'") || !scriptLsz.includes("($unit+'.GRP')"))
+  throw Error('Guarda de grupo LSZ ausente.');
 function sanitizePayload(data, expected) {
   if (
     data?.unit !== expected.sgbd ||
@@ -144,18 +176,36 @@ function sanitizePayload(data, expected) {
 }
 async function runCatalog(moduleId, actionId, ...extra) {
   if (extra.length) throw Error('TITÁN no acepta argumentos de ejecución externos.');
-  const conf = physicalAction(moduleId, actionId);
+  return ejecutar(physicalAction(moduleId, actionId));
+}
+function runLsz(valor) {
+  if (!valoresAllBlocks.includes(valor)) throw Error('ALL_BLOCKS fuera de lista.');
+  return ejecutar({ sgbd: grupo, hash: huellaGrupo, job: 'FS_LESEN', args: valor }, true);
+}
+async function ejecutar(conf, lsz = false) {
+  let carpetaLsz = null;
+  const ficherosLsz = ['d_00d0.GRP', 'LSZ.PRG', 'LSZ_2.PRG'];
   try {
     if (!obd(fs.readFileSync(config.bmw.ediabas.obdIni, 'latin1')))
       return { exit: 4, error: null, complete: false };
+    if (lsz) {
+      carpetaLsz = fs.mkdtempSync(path.join(os.tmpdir(), 'titan-lsz-'));
+      for (const fichero of ficherosLsz) {
+        fs.copyFileSync(
+          path.join(config.bmw.ediabas.ecu, fichero),
+          path.join(carpetaLsz, fichero),
+          fs.constants.COPYFILE_EXCL,
+        );
+      }
+    }
     const { stdout } = await exec(
       'C:\\Windows\\SysWOW64\\WindowsPowerShell\\v1.0\\powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-Command', script],
+      ['-NoProfile', '-NonInteractive', '-Command', lsz ? scriptLsz : script],
       {
         cwd: config.bmw.ediabas.bin,
         windowsHide: true,
         shell: false,
-        timeout: 30000,
+        timeout: lsz ? 8000 : 30000,
         maxBuffer: 1024 * 1024,
         env: {
           ...config.entornoEdiabas,
@@ -169,6 +219,13 @@ async function runCatalog(moduleId, actionId, ...extra) {
           TITAN_JOB: conf.job,
           TITAN_FIXED: conf.args,
           TITAN_PRG_HASH: conf.hash,
+          ...(lsz
+            ? {
+                TITAN_LSZ_ECU: carpetaLsz,
+                TITAN_LSZ_HASH: huellaVariante('LSZ'),
+                TITAN_LSZ2_HASH: huellaVariante('LSZ_2'),
+              }
+            : {}),
         },
       },
     );
@@ -180,9 +237,23 @@ async function runCatalog(moduleId, actionId, ...extra) {
   } catch (e) {
     return {
       exit: e.killed ? 5 : Number.isInteger(e.code) ? e.code : -1,
-      error: e.code === 6 && /^\d+$/.test(e.stdout?.trim()) ? Number(e.stdout) : null,
+      error:
+        (e.code === 6 || (lsz && e.code === 11)) && /^\d+$/.test(e.stdout?.trim())
+          ? Number(e.stdout)
+          : null,
       complete: false,
     };
+  } finally {
+    if (carpetaLsz) {
+      for (const fichero of ficherosLsz) {
+        try {
+          fs.unlinkSync(path.join(carpetaLsz, fichero));
+        } catch {}
+      }
+      try {
+        fs.rmdirSync(carpetaLsz);
+      } catch {}
+    }
   }
 }
-module.exports = { runCatalog, script, withoutVin, sanitizePayload };
+module.exports = { runCatalog, runLsz, scriptLsz, script, withoutVin, sanitizePayload };

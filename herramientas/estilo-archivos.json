@@ -23,6 +23,7 @@
   "escritorio/grupos-simulados.cjs",
   "escritorio/informes.cjs",
   "escritorio/inpa.cjs",
+  "escritorio/lsz-lectura.cjs",
   "escritorio/ms43.cjs",
   "escritorio/obd.cjs",
   "escritorio/policy.cjs",
@@ -68,6 +69,7 @@
   "pruebas/grupos-simulados.test.cjs",
   "pruebas/informes-http.test.cjs",
   "pruebas/interfaz-titan.test.cjs",
+  "pruebas/lsz-lectura.test.cjs",
   "pruebas/primeros-pasos.test.cjs",
   "pruebas/recoger-vehiculo.test.cjs"
 ]

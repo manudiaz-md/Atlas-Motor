@@ -142,7 +142,7 @@ test('panel HTTP: IDENT luces y lectura GM5 por su ruta habitual son simulados, 
     ['luces', ['identificar']],
     ['confort', ['identificar', 'leer-averias']],
   ]) {
-    const acciones = visible.find((m) => m.id === id).acciones;
+    const acciones = visible.find((m) => m.id === id).acciones.filter((a) => a.demo);
     assert.deepEqual(
       acciones.map((a) => a.id),
       permitidas,
@@ -168,6 +168,6 @@ test('panel HTTP: IDENT luces y lectura GM5 por su ruta habitual son simulados, 
   for (const modulo of ['luces', 'confort']) {
     const bloqueada = await post(req(modulo, 'identificar', 'fisico'));
     assert.equal(bloqueada.status, 403);
-    assert.match(bloqueada.error, /simulación de lectura/);
+    assert.match(bloqueada.error, /solo admiten simulación/);
   }
 });

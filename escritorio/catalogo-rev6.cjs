@@ -133,6 +133,21 @@ function publicCatalog() {
               explicacion: 'Lectura de ejemplo. No se conecta al coche.',
             }))
           : [],
+        m.id === 'luces'
+          ? [
+              {
+                id: 'leer-averias',
+                nombre: 'Leer averías LSZ',
+                tipo: 'lectura',
+                demo: false,
+                fisico: true,
+                soloSimulacion: false,
+                estadoLectura: 'sin confirmar en el coche',
+                explicacion:
+                  'Solo lectura por el grupo LSZ. Los valores ALL_BLOCKS siguen sin confirmar en el coche.',
+              },
+            ]
+          : [],
       ),
     candidatas: m.variantes.map(({ sgbd }) => ({
       sgbd,

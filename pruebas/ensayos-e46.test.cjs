@@ -68,9 +68,15 @@ test('menú de ocho módulos, candidatos con huella y acciones físicas solo en 
  for(const m of publicCatalog()){
   for(const candidate of inv.modulos[m.id].variantes)a.match(candidate.sha256,/^[A-F0-9]{64}$/);
   if(m.id!=='motor'){
-   const permitidas = { luces: ['identificar'], confort: ['identificar','leer-averias'] }[m.id] || [];
+   const permitidas = { luces: ['identificar','leer-averias'], confort: ['identificar','leer-averias'] }[m.id] || [];
    a.deepEqual(m.acciones.map(x=>x.id),permitidas);a.ok(m.pendientes.length);
-   a.ok(m.acciones.every(x=>x.demo===true && x.soloSimulacion===true && x.fisico===false));
+   for (const x of m.acciones) {
+    if(m.id==='luces' && x.id==='leer-averias'){
+     a.equal(x.fisico,true);a.equal(x.demo,false);a.equal(x.estadoLectura,'sin confirmar en el coche');a.equal(x.tipo,'lectura');
+    }else{
+     a.ok(x.demo===true && x.soloSimulacion===true && x.fisico===false);
+    }
+   }
    a.throws(()=>physicalAction(m.id,'identificar'),/pendiente de ficha|no admitido/);
   }
  }

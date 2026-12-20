@@ -9,6 +9,7 @@ const {
   esGrupoSimulado,
   metaAveriasGrupo,
 } = require('./grupos-simulados.cjs');
+const lsz = require('./lsz-lectura.cjs');
 const { matchPolicy, isWrite, unimplementedPhysical } = require('./seguridad-e46.cjs');
 const SEP = 'traducción orientativa';
 const terms = Object.entries(gl.terminos).sort((a, b) => b[0].length - a[0].length);
@@ -250,6 +251,7 @@ function makeWorkshop({
   store,
   clock = Date.now,
   resolverGrupoSimulado = crearResolutorSimulado(),
+  runLsz = require('./ediabas-rev6.cjs').runLsz,
 }) {
   const sesion = randomUUID(),
     states = new Map();
@@ -359,10 +361,19 @@ function makeWorkshop({
         typeof accion !== 'string'
       )
         refuse('Módulo o modo no permitido.', 400);
-      if (modo === 'fisico' && esGrupoSimulado(modulo))
-        refuse('Este módulo solo está habilitado para lectura simulada.', 403);
+      const lecturaLsz =
+        modo === 'fisico' && destino === 'coche' && lsz.esLecturaLsz(modulo, accion);
+      if (modo === 'fisico' && esGrupoSimulado(modulo) && !lecturaLsz)
+        refuse(
+          'Este módulo solo está habilitado para lectura simulada (salvo la lectura LSZ autorizada).',
+          403,
+        );
       const m = catalog[modulo],
-        list = modo === 'demo' ? demoActions(modulo) : m.acciones;
+        list = lecturaLsz
+          ? { 'leer-averias': { id: 'leer-averias', tipo: 'lectura', trabajo: 'FS_LESEN' } }
+          : modo === 'demo'
+            ? demoActions(modulo)
+            : m.acciones;
       if (accion === volt.accionTensionDme)
         refuse('La tensión de la DME se comprueba por la ruta dedicada.', 400);
       if (!Object.hasOwn(list, accion) && !recordingIds.has(accion))
@@ -406,6 +417,63 @@ function makeWorkshop({
       busy = true;
       const answer = { modo, modulo, accion };
       try {
+        if (lecturaLsz) {
+          const conf = m.grupo;
+          if (
+            conf?.archivo !== lsz.grupo + '.grp' ||
+            conf.sha256 !== lsz.huellaGrupo ||
+            !lsz.variantes.every((v) =>
+              m.variantes.some((x) => x.sgbd === v && x.sha256 === lsz.huellaVariante(v)),
+            )
+          )
+            refuse('Huellas del grupo y descripciones LSZ pendientes.', 403);
+          const intentosAllBlocks = [];
+          const inicio = Date.now();
+          for (const valor of lsz.valoresAllBlocks) {
+            if (Date.now() - inicio >= 24000) break;
+            const audit = {
+              fecha: stamp(),
+              modo,
+              modulo,
+              trabajo: 'FS_LESEN',
+              destino,
+              argumento: valor,
+            };
+            store.registrar({ ...audit, resultado: 'inicio' });
+            let data, fallo, averias;
+            try {
+              data = await runLsz(valor);
+              fallo = lsz.estadoFallo(data);
+              if (!fallo) {
+                payload('FS_LESEN', data);
+                averias = faults(data, true);
+              }
+            } catch {
+              fallo = { error: 'Resultado LSZ no verificable.', retry: false };
+            }
+            if (!fallo) {
+              intentosAllBlocks.push({ valor, estado: 'correcto', error: null });
+              const variante = lsz.varianteRespuesta(data);
+              store.registrar({ ...audit, resultado: 'lectura verificada', variante });
+              return {
+                ...answer,
+                averias,
+                variante,
+                grupo: lsz.grupo,
+                origenVariante: 'resolución por grupo EDIABAS',
+                estadoLectura: 'verificada en el coche',
+                intentosAllBlocks,
+              };
+            }
+            intentosAllBlocks.push({ valor, estado: 'error', error: fallo.error });
+            store.registrar({ ...audit, resultado: fallo.error });
+            if (!fallo.retry) break;
+          }
+          throw Object.assign(new WorkshopError('No se confirmó la lectura LSZ.', 502), {
+            estadoLectura: 'sin confirmar en el coche',
+            intentosAllBlocks,
+          });
+        }
         if (accion === 'identificar') {
           const d = await execute(m, a, r, s),
             id = identity(d);

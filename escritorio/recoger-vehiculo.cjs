@@ -98,6 +98,8 @@ async function recogerVehiculo({
             'ID_BMW_NR',
             'ID_HW_NR',
             'ID_SW_NR',
+            'ID_DATUM_KW',
+            'ID_DATUM_JAHR',
             'ID_COD_INDEX',
             'ID_DIAG_INDEX',
           ]);

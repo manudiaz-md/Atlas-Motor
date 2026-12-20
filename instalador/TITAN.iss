@@ -103,6 +103,7 @@ Source: "{#Staging}\escritorio\fichas-pendientes-e46.json"; DestDir: "{app}\escr
 Source: "{#Staging}\escritorio\glosario-de.json"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\inpa.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\limites-mapas.json"; DestDir: "{app}\escritorio"; Flags: ignoreversion
+Source: "{#Staging}\escritorio\lsz-lectura.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\ms43.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\obd.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\app\panel.html"; DestDir: "{app}\app"; Flags: ignoreversion

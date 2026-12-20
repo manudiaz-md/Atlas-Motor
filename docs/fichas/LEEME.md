@@ -52,20 +52,40 @@ año del último borrado. En LSZ, FS_LESEN declara ALL_BLOCKS como
 cadena, pero los metadatos no dicen qué valor admite ni si es optativo.
 ### ALL_BLOCKS en el módulo de luces
 
-Se buscó el argumento en la instalación que carga LSZ.IPO desde el
-menú E46. No hay un LSZ.IPS local y el IPO no ofrece una cadena visible
-que confirme el parámetro. No se dedujo de otros módulos.
+La [referencia de errores BMW EDIABAS](https://obdrus.ru/f/error.pdf#page=20)
+define IFH-0026 (código 36) como un fallo del simulador de la ECU, posible
+si falta un archivo o si su formato o contenido no se puede interpretar.
+El [manual BMW del simulador, § 6 y § 8.2](https://manualzz.com/doc/7160699/bmw-ecu-simulator-user-manual)
+aclara que no es un rechazo de un argumento por el SGBD.
 
-Con apiNET32 de 32 bits, las rutas de configuración, PRG y simulación
-apuntaron a una copia temporal. apiGetConfig confirmó Simulation=1;
-se usó el OBD.sim instalado y no se tocó el INI real. Se pidió FS_LESEN
-con cadena vacía tanto a LSZ como a LSZ_2. En la API de texto omitir el
-argumento del trabajo y pasar una cadena vacía son la misma llamada.
+LSZ.IPO, del menú E46, no ofreció una cadena visible que confirmara el
+parámetro, y no había LSZ.IPS local. En la primera prueba, sin SIM de
+módulo, las dos variantes devolvieron IFH-0026. Se repitió en procesos
+aislados de apiNET32 de 32 bits con Simulation=1 y las rutas temporales
+verificadas, OBD.sim de fábrica sin modificar y archivos SIM mínimos de
+LSZ y LSZ_2 que no contenían ninguna respuesta de ECU. No se modificó
+ningún INI instalado ni se conectó el coche.
 
-Ambas devolvieron IFH-0026 (error de simulación, código 36, estado API 3),
-sin JOB_STATUS del trabajo. No hay archivos LSZ.sim o LSZ_2.sim instalados.
-El resultado no confirma ni rechaza el vacío, y no prueba qué envía
-INPA. ALL_BLOCKS sigue pendiente y no se usa contra un módulo físico.
+| Argumento | LSZ | LSZ_2 |
+| --- | --- | --- |
+| XYZ | Llegó al transporte simulado | Llegó al transporte simulado |
+| ja | Llegó al transporte simulado | Llegó al transporte simulado |
+| nein | Llegó al transporte simulado | Llegó al transporte simulado |
+| 1 | Llegó al transporte simulado | Llegó al transporte simulado |
+| 0 | Llegó al transporte simulado | Llegó al transporte simulado |
+| Vacío | Llegó al transporte simulado | Llegó al transporte simulado |
+
+Todos los ensayos abrieron la interfaz y llegaron a un envío propio de
+FS_LESEN, diferente del control IDENT. Cada uno devolvió IFH-0009
+(código 19, sin respuesta de la ECU simulada), sin JOB_STATUS del trabajo.
+No se observó un rechazo de argumento. El primer envío fue idéntico con
+los seis valores en cada variante. No sabemos si ALL_BLOCKS cambia el
+comportamiento después de recibir una respuesta ni qué valor envía INPA.
+
+Según el criterio de llegada al transporte, el orden para ensayar en
+coche es: vacío, XYZ, ja, nein, 1, 0. La lectura de averías LSZ queda
+sin confirmar en el coche hasta una respuesta coherente del grupo fijo.
+No se habilita ninguna escritura.
 ### Resolución por grupo en simulación
 
 Se pasó el nombre de grupo (sin ruta ni extensión) a EDIABAS apiNET32
@@ -79,6 +99,9 @@ instalación no aportó una resolución nativa en esa simulación.
 La demostración de TITÁN usa respuestas de grupo ficticias y marcadas
 como tales. La interfaz distingue el SGBD devuelto del equipamiento de
 GM5: ID_VARIANTE distingue básico (ZKE5_LOW) y confort (ZKE5_HIGH), con
-LIN indicado en ZKE5_LOW_LIN y ZKE5_HIGH_LIN. En modo físico, no se
-habilita la identificación ni la lectura de averías para estos grupos.
+LIN indicado en ZKE5_LOW_LIN y ZKE5_HIGH_LIN. GM5 permanece en modo
+simulado. La única operación física nueva autorizada es la lectura de
+averías de LSZ por el grupo fijado d_00d0, marcada como sin confirmar
+en el coche hasta una respuesta coherente. No se ofrece la identificación
+física de LSZ como orden independiente ni se añade ninguna escritura.
 Las pruebas de simulación no verifican qué variante lleva el 330Ci.

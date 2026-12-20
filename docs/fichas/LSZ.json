@@ -165,7 +165,98 @@
           "comentario": "Anzahl der Gesamtfehler der Bloecke 1 bis 3 (schwere Fehler)"
         }
       ],
-      "resultadosOmitidos": 1
+      "resultadosOmitidos": 1,
+      "pruebaAllBlocks": {
+        "entorno": "ediabas-simulacion-sin-respuestas",
+        "manualError": "https://obdrus.ru/f/error.pdf#page=20",
+        "manualSimulador": "https://manualzz.com/doc/7160699/bmw-ecu-simulator-user-manual",
+        "simulador": "apiNET32 de 32 bits; Simulation=1 y rutas temporales comprobadas. OBD.sim del equipo sin modificar; SIM mínimo para cada LSZ, sin respuestas.",
+        "previoSinSimDeModulo": {
+          "apiState": 3,
+          "codigo": 36,
+          "error": "IFH-0026",
+          "jobStatus": null
+        },
+        "controlIdent": "IDENT de la misma variante abrió el transporte y produjo una solicitud diferente.",
+        "ensayos": [
+          {
+            "argumento": "XYZ",
+            "apiState": 3,
+            "codigo": 19,
+            "error": "IFH-0009",
+            "jobStatus": null,
+            "aperturaInterfazOK": true,
+            "llegoAlTransporteSimulado": true,
+            "rechazoArgumentoObservado": false,
+            "intentosTransporte": 3
+          },
+          {
+            "argumento": "ja",
+            "apiState": 3,
+            "codigo": 19,
+            "error": "IFH-0009",
+            "jobStatus": null,
+            "aperturaInterfazOK": true,
+            "llegoAlTransporteSimulado": true,
+            "rechazoArgumentoObservado": false,
+            "intentosTransporte": 3
+          },
+          {
+            "argumento": "nein",
+            "apiState": 3,
+            "codigo": 19,
+            "error": "IFH-0009",
+            "jobStatus": null,
+            "aperturaInterfazOK": true,
+            "llegoAlTransporteSimulado": true,
+            "rechazoArgumentoObservado": false,
+            "intentosTransporte": 3
+          },
+          {
+            "argumento": "1",
+            "apiState": 3,
+            "codigo": 19,
+            "error": "IFH-0009",
+            "jobStatus": null,
+            "aperturaInterfazOK": true,
+            "llegoAlTransporteSimulado": true,
+            "rechazoArgumentoObservado": false,
+            "intentosTransporte": 3
+          },
+          {
+            "argumento": "0",
+            "apiState": 3,
+            "codigo": 19,
+            "error": "IFH-0009",
+            "jobStatus": null,
+            "aperturaInterfazOK": true,
+            "llegoAlTransporteSimulado": true,
+            "rechazoArgumentoObservado": false,
+            "intentosTransporte": 3
+          },
+          {
+            "argumento": "",
+            "apiState": 3,
+            "codigo": 19,
+            "error": "IFH-0009",
+            "jobStatus": null,
+            "aperturaInterfazOK": true,
+            "llegoAlTransporteSimulado": true,
+            "rechazoArgumentoObservado": false,
+            "intentosTransporte": 3
+          }
+        ],
+        "observacion": "La solicitud inicial de FS_LESEN fue idéntica con los seis valores para cada variante y distinta del control IDENT. No hubo respuesta ni JOB_STATUS. Se confirmó únicamente que el trabajo llegó al transporte, no la interpretación de ALL_BLOCKS después de la respuesta ni el valor que usa INPA.",
+        "ordenParaEnsayoEnCoche": [
+          "",
+          "XYZ",
+          "ja",
+          "nein",
+          "1",
+          "0"
+        ],
+        "confirmadoEnCoche": false
+      }
     }
   ],
   "evidencia": {

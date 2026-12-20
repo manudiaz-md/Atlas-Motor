@@ -6,10 +6,30 @@ const grupos = Object.freeze({
   confort: Object.freeze({ nombre: 'd_zke_gm', variantes: Object.freeze(['ZKE5', 'ZKE5_S12']) }),
 });
 const muestras = Object.freeze({
-  LSZ: Object.freeze({ pieza: '0001001', indice: '01' }),
-  LSZ_2: Object.freeze({ pieza: '0001002', indice: '02' }),
-  ZKE5: Object.freeze({ pieza: '0002001', indice: '01', equipo: 'ZKE5_LOW_LIN' }),
-  ZKE5_S12: Object.freeze({ pieza: '0002002', indice: '12', equipo: 'ZKE5_HIGH' }),
+  LSZ: Object.freeze({ pieza: '0001001', indice: '01', software: '17', semana: '24', ano: '2001' }),
+  LSZ_2: Object.freeze({
+    pieza: '0001002',
+    indice: '02',
+    software: '18',
+    semana: '15',
+    ano: '2002',
+  }),
+  ZKE5: Object.freeze({
+    pieza: '0002001',
+    indice: '01',
+    equipo: 'ZKE5_LOW_LIN',
+    software: '32',
+    semana: '37',
+    ano: '2001',
+  }),
+  ZKE5_S12: Object.freeze({
+    pieza: '0002002',
+    indice: '12',
+    equipo: 'ZKE5_HIGH',
+    software: '33',
+    semana: '43',
+    ano: '2002',
+  }),
 });
 const esGrupoSimulado = (id) => Object.hasOwn(grupos, id);
 
@@ -58,6 +78,9 @@ async function leerGrupoSimulado({ modulo, accion, modo, resolver, varianteAnter
     Object.assign(rows[1].campos, {
       ID_BMW_NR: ficha.pieza,
       ID_COD_INDEX: ficha.indice,
+      ID_SW_NR: ficha.software,
+      ID_DATUM_KW: ficha.semana,
+      ID_DATUM_JAHR: ficha.ano,
       ...(ficha.equipo ? { ID_VARIANTE: ficha.equipo } : {}),
     });
   } else {

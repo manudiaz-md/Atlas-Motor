@@ -97,6 +97,10 @@ test('informe de vehículo en HTML y PDF protege sesión y no expone bastidor ni
   assert.match(html, /Número de pieza: [0-9]/);
   const [principal, anexo] = html.split('<section class="tecnica">');
   assert.match(principal, /SGBD resuelto: LSZ/);
+  assert.match(principal, /Fabricación: semana 24 de 2001/);
+  assert.match(principal, /Fabricación: semana 37 de 2001/);
+  assert.match(principal, /Software: 17/);
+  assert.match(principal, /Software: 32/);
   assert.match(principal, /SGBD resuelto: ZKE5\b/);
   assert.match(principal, /Variante del módulo \(ID_VARIANTE\): ZKE5_LOW_LIN/);
   assert.match(principal, /Perfil de GM5: Básico con LIN/);

@@ -181,8 +181,8 @@
   "luces": [
     {
       "tipo": "lectura",
-      "nombre": "Leer averías de luces",
-      "falta": "Las fichas LSZ y LSZ_2 declaran ALL_BLOCKS, sin valores ni carácter opcional documentados. No se ofrece la lectura."
+      "nombre": "Confirmación en el coche de la lectura de luces",
+      "falta": "Seis valores de ALL_BLOCKS llegan al transporte simulado. Falta una respuesta coherente de LSZ o LSZ_2 en el coche."
     },
     {
       "tipo": "borrar averías",

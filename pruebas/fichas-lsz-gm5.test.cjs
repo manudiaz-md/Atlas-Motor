@@ -4,6 +4,7 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { sgbd } = require('../escritorio/config.cjs');
+const { valoresAllBlocks } = require('../escritorio/lsz-lectura.cjs');
 const inventario = require('../docs/fichas/inventario-ampliado.json');
 const catalogo = require('../escritorio/catalogo-e46.json');
 
@@ -42,5 +43,43 @@ test('las cuatro fichas corresponden a sus huellas fijadas y solo documentan lec
         ]);
       }
     }
+  }
+});
+
+test('la evidencia ALL_BLOCKS distingue envío simulado de una respuesta del coche', () => {
+  for (const id of ['LSZ', 'LSZ_2']) {
+    const job = require('../docs/fichas/' + id + '.json').trabajos.find(
+      (x) => x.nombre === 'FS_LESEN',
+    );
+    const e = job.pruebaAllBlocks;
+    assert.equal(e.entorno, 'ediabas-simulacion-sin-respuestas');
+    assert.equal(e.confirmadoEnCoche, false);
+    assert.deepEqual(e.previoSinSimDeModulo, {
+      apiState: 3,
+      codigo: 36,
+      error: 'IFH-0026',
+      jobStatus: null,
+    });
+    assert.deepEqual(
+      e.ensayos.map((x) => x.argumento),
+      ['XYZ', 'ja', 'nein', '1', '0', ''],
+    );
+    assert.ok(
+      e.ensayos.every(
+        (x) =>
+          x.apiState === 3 &&
+          x.codigo === 19 &&
+          x.error === 'IFH-0009' &&
+          x.aperturaInterfazOK &&
+          x.llegoAlTransporteSimulado &&
+          !x.rechazoArgumentoObservado &&
+          x.intentosTransporte === 3 &&
+          x.jobStatus === null,
+      ),
+    );
+    const candidatos = e.ensayos
+      .filter((x) => x.llegoAlTransporteSimulado && !x.rechazoArgumentoObservado)
+      .map((x) => x.argumento);
+    assert.deepEqual(e.ordenParaEnsayoEnCoche, ['', ...candidatos.filter(Boolean)]);
   }
 });

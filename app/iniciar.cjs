@@ -104,6 +104,7 @@ function start(options = {}) {
     makeWorkshop({
       catalog: options.catalog || modules,
       runCatalog: options.runCatalog || bridge.runCatalog,
+      runLsz: options.runLsz,
       store,
       clock: options.clock || Date.now,
     });
@@ -525,8 +526,32 @@ function start(options = {}) {
         )
           return send(403, { error: 'Solo se admite identificación del motor.' });
         if (body?.modo === 'fisico') {
-          if (body.modulo === 'luces' || body.modulo === 'confort')
-            return send(403, { error: 'Luces y confort solo admiten simulación de lectura.' });
+          if (
+            body.modulo === 'confort' ||
+            (body.modulo === 'luces' &&
+              (body.accion !== 'leer-averias' || body.destino !== 'coche'))
+          )
+            return send(403, {
+              error:
+                'Luces y confort solo admiten simulación, salvo leer averías de LSZ en el coche.',
+            });
+          if (
+            body.modulo === 'luces' &&
+            (Object.keys(body).some(
+              (k) =>
+                ![
+                  'modo',
+                  'modulo',
+                  'accion',
+                  'tension',
+                  'cargador',
+                  'confirmado',
+                  'destino',
+                ].includes(k),
+            ) ||
+              body.confirmado !== true)
+          )
+            return send(403, { error: 'Confirma la lectura LSZ sin argumentos libres.' });
           if (!['coche', 'banco'].includes(body.destino))
             return send(400, { error: 'Destino no válido.' });
           const signal = await estadoConexion({ destino: body.destino, sondear: true });
@@ -581,6 +606,9 @@ function start(options = {}) {
       return e instanceof WorkshopError
         ? send(e.status, {
             error: e.message,
+            ...(Array.isArray(e.intentosAllBlocks)
+              ? { intentosAllBlocks: e.intentosAllBlocks, estadoLectura: e.estadoLectura }
+              : {}),
             ...(e.original === undefined
               ? {}
               : { original: e.original, orientativa: orientativa(e.original) }),
