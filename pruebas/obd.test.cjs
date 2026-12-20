@@ -1,3 +1,3 @@
 const test=require('node:test'),a=require('node:assert/strict'),valid=require('../escritorio/obd.cjs');
-for(const [i,s] of ['[OBD]\nPort=COM1\nHardware=USB','; nota\n\n [ obd ] \r\n Hardware = USB ; C\nRetry=ON\n Port = com1 # abc\n[OBD2]\nPort=COM2','hardware=usb\nport=com1'].entries())test('OBD v�lido '+i,()=>a.ok(valid(s)));
+for(const [i,s] of ['[OBD]\nPort=COM1\nHardware=USB','; nota\n\n [ obd ] \r\n Hardware = USB ; C\nRetry=ON\n Port = com1 # abc\n[OBD2]\nPort=COM2','hardware=usb\nport=com1'].entries())test('OBD válido '+i,()=>a.ok(valid(s)));
 for(const [i,s] of ['[OBD]\nPort=COM2\nHardware=USB','[OBD]\nPort=COM1\n[OBD2]\nHardware=USB','[OBD2]\nPort=COM1\nHardware=USB','Port=COM1\nPort=COM2\nHardware=USB','[OBD]\n;Port=COM1\nHardware=USB','Port=COM1\nHardware=OBD'].entries())test('OBD rechazado '+i,()=>a.ok(!valid(s)));

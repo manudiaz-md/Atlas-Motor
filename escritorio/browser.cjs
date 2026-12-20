@@ -16,6 +16,6 @@ module.exports=async function open(url,start=launch,env=process.env,print=consol
   try{if(await start(join(base,'Google','Chrome','Application','chrome.exe'),[url]))return true}catch{}
  }
  try{if(await start(join(env.SystemRoot,'System32','rundll32.exe'),['url.dll,FileProtocolHandler',url]))return true}catch{}
- print('Abre esta direcci�n en el navegador y deja la consola abierta: '+url);
+ print('Abre esta dirección en el navegador y deja la consola abierta: '+url);
  return false;
 };
