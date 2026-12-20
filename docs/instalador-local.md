@@ -1,6 +1,6 @@
 # Instalador local de TITÁN para Windows 11
 
-`instalador/TITAN.iss` es un proyecto de Inno Setup **solo para TITÁN**. Instala por usuario en `%LOCALAPPDATA%\Programs\TITAN`, sin elevar privilegios. Crea un acceso de menú Inicio a `TITAN.exe` y ofrece un segundo acceso opcional a `TITAN.exe --agente`. No inicia la aplicación ni el agente al final de la instalación.
+`instalador/TITAN.iss` es un proyecto de Inno Setup **solo para TITÁN**. Instala por usuario en `%LOCALAPPDATA%\Programs\TITAN`, sin elevar privilegios. Crea un acceso de menú Inicio a `TITAN.exe` y ofrece un segundo acceso opcional a `TITAN.exe --agente`. El menú Inicio también incluye **Primeros pasos** (HTML) y **Primeros pasos (PDF)**. En la última pantalla, **Configurar con ayuda de la IA** abre únicamente el lanzador local TITÁN Agente y **Ver primeros pasos** abre el HTML local. Se marca la primera si se detecta Claude Desktop en una de las rutas por usuario conocidas; en caso contrario se marca la guía. Las instalaciones de Microsoft Store o en ubicaciones personalizadas pueden no detectarse. Esta detección no prueba conexión ni modifica Claude Desktop. Ambas opciones se pueden desmarcar y se omiten en modo silencioso.
 
 ## Insumos y compilación
 

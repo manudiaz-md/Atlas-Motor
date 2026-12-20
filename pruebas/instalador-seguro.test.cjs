@@ -8,7 +8,7 @@ test('Inno obliga a dar staging, lanzador y salida sin copia directa del sistema
  assert.match(src,/^PrivilegesRequired=lowest$/mi);
  assert.match(src,/^DefaultDirName=\{localappdata\}\\Programs\\TITAN$/mi);
  assert.match(src,/^MinVersion=10\.0\.22000$/mi);
- assert.doesNotMatch(src,/^\[(?:Run|UninstallRun|Registry|InstallDelete|UninstallDelete|Code)\]/mi);
+ assert.doesNotMatch(src,/^\[(?:UninstallRun|Registry|InstallDelete|UninstallDelete)\]/mi);
  assert.doesNotMatch(src,/ExecutionPolicy|RunAs|pnputil|HKEY_|HKLM|PrivilegesRequired\s*=\s*admin/i);
 });
 test('Manifiesto Inno contiene únicamente una lista explícita de archivos de la aplicación',()=>{
@@ -29,5 +29,40 @@ test('Acceso normal por usuario y acceso Agente opcional, sin arranque automáti
  assert.match(icons,/Name: "\{group\}\\TITAN"; Filename: "\{app\}\\TITAN\.exe"/);
  assert.match(icons,/Name: "\{group\}\\TITAN Agente"; Filename: "\{app\}\\TITAN\.exe"; Parameters: "--agente";[^\r\n]+Tasks: agente/);
  assert.match(block('Tasks'),/^Name: "agente";[^\r\n]+Flags: unchecked$/mi);
- assert.doesNotMatch(src,/postinstall|runhidden|Startup|{userstartup}|{commonstartup}/i);
+ assert.doesNotMatch(src,/runhidden|Startup|{userstartup}|{commonstartup}/i);
+});
+
+test('Final opcional: solo TITÁN Agente y la guía HTML local; nunca en silencio',()=>{
+ const run=block('Run').split(/\r?\n/).filter(l=>l.startsWith('Filename:'));
+ assert.equal(run.length,4);
+ for(const l of run){
+  assert.match(l,/Flags: postinstall(?: unchecked)? skipifsilent (?:shellexec )?nowait; Check: Claude(?:No)?Detectado$/);
+  if(l.includes('Configurar con ayuda de la IA')){
+   assert.match(l,/^Filename: "\{app\}\\TITAN\.exe"; Parameters: "--agente";/);
+   assert.doesNotMatch(l,/shellexec/);
+   assert.equal(l.includes(' unchecked '),l.endsWith('ClaudeNoDetectado'));
+  }else{
+   assert.match(l,/^Filename: "\{app\}\\Primeros pasos\.html";/);
+   assert.match(l,/shellexec/);
+   assert.equal(l.includes(' unchecked '),l.endsWith('ClaudeDetectado'));
+  }
+ }
+ assert.equal(run.filter(l=>l.endsWith('ClaudeDetectado')).length,2);
+ assert.equal(run.filter(l=>l.endsWith('ClaudeNoDetectado')).length,2);
+ const code=block('Code');
+ assert.equal([...code.matchAll(/FileExists\(AddBackslash\(Local\)/g)].length,3);
+ assert.match(code,/Result := not ClaudeDesktopPresente;/);
+ assert.doesNotMatch(code,/\b(?:Exec|ShellExec|RegWrite\w*|SaveStringToFile)\s*\(/i);
+});
+
+test('Primeros pasos y los módulos de conexión e informe se instalan de forma explícita',()=>{
+ const files=block('Files');
+ for(const p of ['Primeros pasos.html','Primeros pasos.pdf','docs\\primeros-pasos.md','escritorio\\primeros-pasos.cjs','escritorio\\recoger-vehiculo.cjs','escritorio\\informes.cjs']){
+  const line=files.split(/\r?\n/).find(l=>l.startsWith('Source: "{#Staging}\\'+p+'"'));
+  assert.ok(line,p);
+  assert.doesNotMatch(line,/skipifsourcedoesntexist/i);
+ }
+ const icons=block('Icons');
+ assert.match(icons,/Name: "\{group\}\\Primeros pasos"; Filename: "\{app\}\\Primeros pasos\.html"/);
+ assert.match(icons,/Name: "\{group\}\\Primeros pasos \(PDF\)"; Filename: "\{app\}\\Primeros pasos\.pdf"/);
 });
