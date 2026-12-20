@@ -2,9 +2,44 @@
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {randomBytes}=require('node:crypto');
 const bridge=require('./escritorio/bridge.cjs');
-const voltaje=require('./escritorio/voltaje.cjs');
-function start(){
+const {modules,publicCatalog}=require('./escritorio/catalogo-rev6.cjs');
+const {makeStore}=require('./escritorio/almacen-rev6.cjs');
+const {makeWorkshop,WorkshopError,orientativa}=require('./escritorio/taller-rev6.cjs');
+
+const demos={'/demo/ident':-1,'/demo/fallos/0':0,'/demo/fallos/1':1,'/demo/fallos/3':3};
+function legacyDemo(count){
+ const job=count<0?'IDENT':'FS_LESEN';
+ const {unit,simulate}=require('./escritorio/policy.cjs');
+ const sample={job,unit,origin:'sintetico',JOB_STATUS:'SIMULADO',exit:0,error:0,complete:true};
+ if(count<0)sample.identity={ID_BMW_NR:'1234567',ID_HW_NR:1,ID_SW_NR:'0100',ID_COD_INDEX:'02',ID_DIAG_INDEX:'03'};
+ else{
+  sample.F_ANZ_NR=count;
+  sample.faults=Array.from({length:count},(_,i)=>({F_ORT_NR:17+i,F_ORT_TEXT:'Fallo ficticio '+(i+1),F_HFK:i+2,
+   F_ART1_TEXT:i%2?'Permanente':'Intermitente',F_VORHANDEN:i%2}));
+ }
+ return simulate(job,sample);
+}
+const inlineJson=x=>JSON.stringify(x).replaceAll('<','\\u003c');
+function parseBody(req,len){
+ return new Promise((ok,no)=>{
+  const chunks=[];let size=0;
+  req.on('data',data=>{
+   size+=data.length;if(size>len||size>4096){no(Error('Tamaño'));return;}
+   chunks.push(data);
+  });
+  req.on('error',no);
+  req.on('end',()=>{
+   if(size!==len)return no(Error('Tamaño'));
+   try{ok(JSON.parse(Buffer.concat(chunks).toString('utf8')))}catch(e){no(e);}
+  });
+ });
+}
+function start(options={}){
  const key=randomBytes(32).toString('hex');
+ const store=options.store||makeStore({root:options.root||__dirname});
+ const workshop=options.workshop||makeWorkshop({catalog:options.catalog||modules,runCatalog:options.runCatalog||bridge.runCatalog,
+  store,clock:options.clock||Date.now});
+ const readState=options.readState||(()=>Promise.all([require('./escritorio/cables.cjs')(),bridge.check()]));
  let busy=false;
  const server=http.createServer(async(req,res)=>{
   const host='127.0.0.1:'+server.address().port;
@@ -14,44 +49,39 @@ function start(){
   };
   if(req.headers.host!==host)return send(403,{});
   if(req.method==='GET'){
-   if(req.url==='/')return send(200,Buffer.from(fs.readFileSync(path.join(__dirname,'escritorio/panel.html'),'utf8').replace('__SESSION__',key).replace('__LECTURA__',voltaje.requisito).replace('__TALLER_NIVELES__',()=>require('./escritorio/taller-vista.cjs').html())),'text/html; charset=utf-8');
+   if(req.url==='/')return send(200,Buffer.from(fs.readFileSync(path.join(__dirname,'escritorio/panel.html'),'utf8')
+    .replace('__SESSION__',key).replace('__REV6_CATALOG__',()=>inlineJson(publicCatalog()))),'text/html; charset=utf-8');
    let name;try{name=decodeURIComponent(req.url.slice(1))}catch{return send(400,{})}
    const m=/^(?:media\/)?[\p{L}\d _.-]+\.(html|js|svg|jpg|webp|mp4)$/u.exec(name);
    if(!m||name.startsWith('.')||name.includes('..'))return send(404,{});
    const file=path.join(__dirname,name);
-   if(!fs.existsSync(file)||fs.lstatSync(file).isSymbolicLink())return send(404,{});
+   if(!fs.existsSync(file)||fs.lstatSync(file).isSymbolicLink()||!fs.statSync(file).isFile())return send(404,{});
    return send(200,fs.readFileSync(file),{html:'text/html; charset=utf-8',js:'text/javascript',svg:'image/svg+xml',jpg:'image/jpeg',webp:'image/webp',mp4:'video/mp4'}[m[1]]);
   }
-  if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['x-session']!==key||req.headers['content-length']!=='0'||req.headers['transfer-encoding'])return send(403,{});
-  if(busy)return send(409,{error:'Operación en curso'});
+  if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['x-session']!==key||req.headers['transfer-encoding'])return send(403,{error:'Solicitud local no autorizada.'});
+  const routine=req.url==='/taller/accion'||req.url==='/dme/ident';
+  const len=Number(req.headers['content-length']);
+  if(routine){
+   if(!Number.isSafeInteger(len)||len<2||len>4096||req.headers['content-type']!=='application/json')return send(403,{error:'Formato de solicitud no permitido.'});
+  }else if(len!==0)return send(403,{error:'Esta ruta no acepta parámetros.'});
+  if(busy)return send(409,{error:'Operación en curso.'});
   busy=true;
   try{
-   const demos={'/demo/ident':-1,'/demo/fallos/0':0,'/demo/fallos/1':1,'/demo/fallos/3':3};
-   if(Object.hasOwn(demos,req.url)){
-    const count=demos[req.url],job=count<0?'IDENT':'FS_LESEN';
-    const {unit,simulate}=require('./escritorio/policy.cjs');
-    const sample={job,unit,origin:'sintetico',JOB_STATUS:'SIMULADO',exit:0,error:0,complete:true};
-    if(count<0)sample.identity={ID_BMW_NR:'1234567',ID_HW_NR:1,ID_SW_NR:'0100',ID_COD_INDEX:'02',ID_DIAG_INDEX:'03'};
-    else{
-     sample.F_ANZ_NR=count;
-     sample.faults=Array.from({length:count},(_,i)=>({F_ORT_NR:17+i,F_ORT_TEXT:'Fallo ficticio '+(i+1),F_HFK:i+2,
-      F_ART1_TEXT:i%2?'Permanente':'Intermitente',F_VORHANDEN:i%2}));
-    }
-    const example=simulate(job,sample);
-    return example?send(200,example):send(500,{error:'Ejemplo simulado inválido.'});
+   if(routine){
+    let body;try{body=await parseBody(req,len)}catch{return send(400,{error:'Datos JSON no válidos.'})}
+    if(req.url==='/dme/ident'&&(body?.modo!=='fisico'||body?.modulo!=='motor'||body?.accion!=='identificar'))return send(403,{error:'Solo se admite identificación del motor.'});
+    return send(200,await workshop.action(body));
    }
-
+   if(Object.hasOwn(demos,req.url))return send(200,legacyDemo(demos[req.url]));
    if(req.url==='/estado'){
-    const [c,ok]=await Promise.all([require('./escritorio/cables.cjs')(),bridge.check()]);
+    const [c,ok]=await readState();
     return send(200,{pa:c.pa!=null,k:c.k===0,ok});
    }
    if(req.url==='/inpa')return send(200,await require('./escritorio/inpa.cjs')(true));
    if(['/ncs','/winkfp','/tool32'].includes(req.url))return send(200,await require('./escritorio/utilidades.cjs')(req.url.slice(1)));
-   const job=req.url==='/dme/ident'?'IDENT':null;
-   if(!job||req.headers['x-confirm']!=='K+DCAN-'+job)return send(403,{error:'Bloqueado'});
-   if(!voltaje.lectura(req.headers['x-voltaje']))return send(422,{error:'Se requiere '+voltaje.requisito+'.'});
-   return send(403,{error:'Lectura física pendiente de captura y revisión.'});
-  }catch{return send(503,{error:'Windows no pudo completar la operación.'})}
+   return send(403,{error:'Ruta no permitida.'});
+  }catch(e){return e instanceof WorkshopError?send(e.status,{error:e.message,
+   ...(e.original===undefined?{}:{original:e.original,orientativa:orientativa(e.original)})}):send(503,{error:'No se completó el trabajo o no se pudo guardar su registro local.'})}
   finally{busy=false}
  });
  server.listen(0,'127.0.0.1',()=>{

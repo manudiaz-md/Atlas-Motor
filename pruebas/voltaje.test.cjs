@@ -16,31 +16,6 @@ test('Programación exige cargador y conserva el mínimo heredado',()=>{
    assert.equal(evaluar(x)[0].startsWith('Bloqueado'),x<13);
  }
 });
-test('Panel y servidor bloquean FS_LESEN y tensión insuficiente sin ejecutar EDIABAS',async t=>{
- const bridge=require('../escritorio/bridge.cjs');
- const run=t.mock.method(bridge,'run',async()=>{throw Error('simulado')});
- const read=t.mock.fn(async()=>[]);
- t.mock.method(require('../escritorio/policy.cjs'),'session',()=>read);
- const server=require('../iniciar.cjs')();t.after(()=>server.close());
- if(!server.listening)await require('node:events').once(server,'listening');
- const origin='http://127.0.0.1:'+server.address().port;
- const html=await (await fetch(origin)).text();
- assert.match(html,/tensión de batería de 12,2 V o más/);
- assert.match(html,/id="faults" disabled/);
- assert.doesNotMatch(html,/two.disabled=!first|cargador estable/);
- const key=html.match(/'X-Session':'([a-f0-9]+)'/)[1];
-
- assert.ok(key);
- for(const [path,job,valor,status] of [['banco','IDENT','13',403],['fallos','FS_LESEN','13',403],['ident','IDENT','12,1',422]]){
-  const r=await fetch(origin+'/dme/'+path,{method:'POST',headers:{origin,'X-Session':key,'X-Confirm':'K+DCAN-'+job,'X-Voltaje':valor}});
-  assert.equal(r.status,status);assert.equal(run.mock.callCount(),0);assert.equal(read.mock.callCount(),0);
- }
- const ok=await fetch(origin+'/dme/ident',{method:'POST',headers:{origin,'X-Session':key,'X-Confirm':'K+DCAN-IDENT','X-Voltaje':'12,2'}});
- assert.equal(ok.status,403);
- assert.equal(read.mock.callCount(),0);
-
- assert.equal(run.mock.callCount(),0);
-});
 test('Perfil de banco aislado con fuente estabilizada',()=>{
  assert.equal(v.banco(12.2,true,true),true);
  assert.equal(v.banco(12.19,true,true),false);

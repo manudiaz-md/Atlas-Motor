@@ -78,7 +78,7 @@ test('HTTP local sin trabajos fisicos ni parametros libres',async t=>{
  if(!server.listening)await require('node:events').once(server,'listening');
  const origin='http://127.0.0.1:'+server.address().port;
  const html=await (await fetch(origin)).text();a.ok(!html.includes('navigator.usb'));
- const key=html.match(/'X-Session':'([a-f0-9]{64})'/)[1];
+ const key=html.match(/id="rev6-session">"([a-f0-9]{64})"/)[1];
  for(const url of ['/scanner','/dme/ident','/dme/fallos','/dme/ident?cmd=f','/registro-local.jsonl','/api/bmw/leer/DSC_60']){
   const r=await fetch(origin+url,{method:'POST',headers:{origin,'X-Session':key}});a.equal(r.status,403);
  }

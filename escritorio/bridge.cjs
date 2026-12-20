@@ -83,3 +83,5 @@ module.exports={fields,fieldList,script,check:()=>invoke('CHECK'),run:async(u,j,
  if(ms43.JOB_STATUS_OK===null||ms43.ESQUEMA_CONJUNTOS===null)throw Error('Bloqueado: paso 2 pendiente');
  return invoke(j);
 }};
+// Rev 6: la sesión nueva usa el catálogo cerrado; la API antigua queda aislada.
+module.exports.runCatalog=require('./ediabas-rev6.cjs').runCatalog;

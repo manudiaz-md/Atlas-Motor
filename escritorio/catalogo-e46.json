@@ -1,0 +1,368 @@
+{
+  "version": 1,
+  "nota": "Las huellas se obtuvieron de ficheros locales; no validan por sí solas hardware ni funciones. Las referencias IPO no habilitan ejecución.",
+  "modulos": {
+    "motor": {
+      "id": "motor",
+      "nombre": "Motor MS43",
+      "banco": true,
+      "sgbd": "MS430DS0",
+      "sha256": "8C4714D638DE8E9D765A86EEC9746495883366D21126A454AB2EF28279E3A523",
+      "variantes": [
+        {
+          "sgbd": "MS430DS0",
+          "sha256": "8C4714D638DE8E9D765A86EEC9746495883366D21126A454AB2EF28279E3A523"
+        }
+      ],
+      "acciones": {
+        "identificar": {
+          "id": "identificar",
+          "nombre": "Identificar DME",
+          "tipo": "lectura",
+          "trabajo": "IDENT",
+          "args": "",
+          "disponible": true,
+          "explicacion": "Lee la identificación del SGBD fijo MS430DS0. No escribe ni confirma por sí solo selección por grupo.",
+          "fuente": "docs/tool32-ms43-ms42.md (Job-Info estático; sin captura del coche)"
+        },
+        "leer-averias": {
+          "id": "leer-averias",
+          "nombre": "Leer averías",
+          "tipo": "lectura",
+          "trabajo": "FS_LESEN",
+          "args": "",
+          "disponible": true,
+          "explicacion": "Lee averías guardadas y su número. No escribe ni borra.",
+          "fuente": "docs/tool32-ms43-ms42.md (Job-Info estático; sin captura del coche)"
+        },
+        "borrar-averias": {
+          "id": "borrar-averias",
+          "nombre": "Borrar averías",
+          "tipo": "borrar averías",
+          "trabajo": "FS_LOESCHEN",
+          "args": null,
+          "disponible": false,
+          "explicacion": "Pendiente de revisar en Tool32. Archiva la lectura antes de escribir y vuelve a leer después; el archivo no restaura el historial.",
+          "fuente": "docs/inventario-e46-rev5.md (referencia IPO; no es una ficha real)"
+        },
+        "datos-vivo": {
+          "id": "datos-vivo",
+          "nombre": "Datos en vivo",
+          "tipo": "datos en vivo",
+          "trabajo": "STATUS_MOTORDREHZAHL",
+          "args": null,
+          "disponible": false,
+          "explicacion": "Confirmar trabajo, argumentos, campos y unidades en Job-Info.",
+          "fuente": "docs/inventario-e46-rev5.md (referencia IPO; no es una ficha real)"
+        },
+        "adaptar-mariposa": {
+          "id": "adaptar-mariposa",
+          "nombre": "Reiniciar adaptación de mariposa",
+          "tipo": "adaptación",
+          "trabajo": "ADAPT_DROSSELKLAPPE_LOESCHEN",
+          "args": null,
+          "disponible": false,
+          "explicacion": "La DME pierde los valores aprendidos de la mariposa. La primera prueba real debe ser en banco; el reaprendizaje no restaura los valores anteriores.",
+          "fuente": "docs/inventario-e46-rev5.md (referencia IPO; no es una ficha real)"
+        },
+        "adaptar-ralenti": {
+          "id": "adaptar-ralenti",
+          "nombre": "Reiniciar adaptación de ralentí",
+          "tipo": "adaptación",
+          "trabajo": "ADAPT_LEERLAUF_LOESCHEN",
+          "args": null,
+          "disponible": false,
+          "explicacion": "La DME pierde los valores aprendidos del ralentí. La primera prueba real debe ser en banco; revisar el procedimiento de reaprendizaje antes de aplicar.",
+          "fuente": "docs/inventario-e46-rev5.md (referencia IPO; no es una ficha real)"
+        },
+        "leer-codificacion": {
+          "id": "leer-codificacion",
+          "nombre": "Leer copia de codificación",
+          "tipo": "lectura de codificación",
+          "trabajo": null,
+          "args": null,
+          "disponible": false,
+          "explicacion": "Sin copia de codificación confirmada; buscar un trabajo de solo lectura en Job-Info.",
+          "fuente": "pendiente"
+        },
+        "leer-memoria": {
+          "id": "leer-memoria",
+          "nombre": "Leer copia de memoria",
+          "tipo": "lectura de memoria",
+          "trabajo": null,
+          "args": null,
+          "disponible": false,
+          "explicacion": "Trabajo de lectura de memoria no confirmado. No se extrae una memoria sin alcance y formato revisados.",
+          "fuente": "pendiente"
+        }
+      },
+      "grupo": {
+        "archivo": "d_0012.grp",
+        "sha256": "1976D263FDCC459D5A9DF92E4F42068B9D9E4BA493F33D66BAD94B49B5824582",
+        "resolucionVerificada": false
+      },
+      "seleccion": "sgbd-fijo",
+      "observacion": "Job-Info confirma fichas estáticas. El JOB_STATUS real y los conjuntos no se comprobaron en vehículo."
+    },
+    "cuadro": {
+      "id": "cuadro",
+      "nombre": "Cuadro",
+      "banco": true,
+      "sgbd": null,
+      "sha256": null,
+      "variantes": [
+        {
+          "sgbd": "KOMBI46",
+          "sha256": "72C3E4743CB3B3EDA9AB24D4A9CCA79A4FF175A5B317438E49137EB0B923E5BF"
+        },
+        {
+          "sgbd": "KOMBI46R",
+          "sha256": "29F8C733D1C6955FD1ABA9DA98667853127569AD76827F973F1F78A5060A573F"
+        }
+      ],
+      "acciones": {
+        "identificar": {
+          "id": "identificar",
+          "nombre": "Identificar",
+          "tipo": "lectura",
+          "trabajo": "IDENT",
+          "args": null,
+          "disponible": false,
+          "explicacion": "Confirmar variante y trabajo exacto en Job-Info.",
+          "fuente": "docs/inventario-e46-rev5.md (referencia IPO; no es una ficha real)"
+        },
+        "leer-averias": {
+          "id": "leer-averias",
+          "nombre": "Leer averías",
+          "tipo": "lectura",
+          "trabajo": null,
+          "args": null,
+          "disponible": false,
+          "explicacion": "Confirmar trabajo de lectura y resultados de esta variante.",
+          "fuente": "pendiente"
+        },
+        "borrar-averias": {
+          "id": "borrar-averias",
+          "nombre": "Borrar averías",
+          "tipo": "borrar averías",
+          "trabajo": "FS_LOESCHEN",
+          "args": null,
+          "disponible": false,
+          "explicacion": "Pendiente de revisar en Tool32. Archiva la lectura antes de escribir y vuelve a leer después; el archivo no restaura el historial.",
+          "fuente": "docs/inventario-e46-rev5.md (referencia IPO; no es una ficha real)"
+        },
+        "datos-vivo": {
+          "id": "datos-vivo",
+          "nombre": "Datos en vivo",
+          "tipo": "datos en vivo",
+          "trabajo": null,
+          "args": null,
+          "disponible": false,
+          "explicacion": "Confirmar trabajo, argumentos, campos y unidades en Job-Info.",
+          "fuente": "pendiente"
+        },
+        "aceite": {
+          "id": "aceite",
+          "nombre": "Reiniciar intervalo de aceite",
+          "tipo": "servicio",
+          "trabajo": "OEL_RESET",
+          "args": null,
+          "disponible": false,
+          "explicacion": "Reinicia el recordatorio, no cambia el aceite. Revisar trabajo y argumentos; comprobar primero en el cuadro M3 de banco.",
+          "fuente": "docs/inventario-e46-rev5.md (referencia IPO; no es una ficha real)"
+        },
+        "inspeccion": {
+          "id": "inspeccion",
+          "nombre": "Reiniciar intervalo de inspección",
+          "tipo": "servicio",
+          "trabajo": "INSPEKTION_RESET",
+          "args": null,
+          "disponible": false,
+          "explicacion": "Reinicia el recordatorio de inspección. Revisar trabajo y argumentos; comprobar primero en el cuadro M3 de banco.",
+          "fuente": "docs/inventario-e46-rev5.md (referencia IPO; no es una ficha real)"
+        },
+        "leer-codificacion": {
+          "id": "leer-codificacion",
+          "nombre": "Leer copia de codificación",
+          "tipo": "lectura de codificación",
+          "trabajo": null,
+          "args": null,
+          "disponible": false,
+          "explicacion": "Sin copia de codificación confirmada; buscar un trabajo de solo lectura en Job-Info.",
+          "fuente": "pendiente"
+        },
+        "leer-memoria": {
+          "id": "leer-memoria",
+          "nombre": "Leer copia de memoria",
+          "tipo": "lectura de memoria",
+          "trabajo": null,
+          "args": null,
+          "disponible": false,
+          "explicacion": "Trabajo de lectura de memoria no confirmado. No se extrae una memoria sin alcance y formato revisados.",
+          "fuente": "pendiente"
+        }
+      },
+      "observacion": "KOMBI46/KOMBI46R son PRG instalados. No se ha asignado una variante al cuadro del coche ni al M3."
+    },
+    "dsc": {
+      "id": "dsc",
+      "nombre": "Frenos DSC MK60",
+      "banco": false,
+      "sgbd": null,
+      "sha256": null,
+      "variantes": [
+        {
+          "sgbd": "DSC_MK60",
+          "sha256": "31114223634211CC8A241B343916FAE9D235AC6FD42C2F319095ADA411AA97EA"
+        }
+      ],
+      "acciones": {
+        "identificar": {
+          "id": "identificar",
+          "nombre": "Identificar",
+          "tipo": "lectura",
+          "trabajo": "IDENT",
+          "args": null,
+          "disponible": false,
+          "explicacion": "Confirmar variante y trabajo exacto en Job-Info.",
+          "fuente": "docs/inventario-e46-rev5.md (referencia IPO; no es una ficha real)"
+        },
+        "leer-averias": {
+          "id": "leer-averias",
+          "nombre": "Leer averías",
+          "tipo": "lectura",
+          "trabajo": "FS_LESEN",
+          "args": null,
+          "disponible": false,
+          "explicacion": "Confirmar trabajo de lectura y resultados de esta variante.",
+          "fuente": "docs/inventario-e46-rev5.md (referencia IPO; no es una ficha real)"
+        },
+        "borrar-averias": {
+          "id": "borrar-averias",
+          "nombre": "Borrar averías",
+          "tipo": "borrar averías",
+          "trabajo": "FS_LOESCHEN",
+          "args": null,
+          "disponible": false,
+          "explicacion": "Pendiente de revisar en Tool32. Archiva la lectura antes de escribir y vuelve a leer después; el archivo no restaura el historial.",
+          "fuente": "docs/inventario-e46-rev5.md (referencia IPO; no es una ficha real)"
+        },
+        "datos-vivo": {
+          "id": "datos-vivo",
+          "nombre": "Datos en vivo",
+          "tipo": "datos en vivo",
+          "trabajo": null,
+          "args": null,
+          "disponible": false,
+          "explicacion": "Confirmar trabajo, argumentos, campos y unidades en Job-Info.",
+          "fuente": "pendiente"
+        },
+        "leer-codificacion": {
+          "id": "leer-codificacion",
+          "nombre": "Leer copia de codificación",
+          "tipo": "lectura de codificación",
+          "trabajo": null,
+          "args": null,
+          "disponible": false,
+          "explicacion": "Sin copia de codificación confirmada; buscar un trabajo de solo lectura en Job-Info.",
+          "fuente": "pendiente"
+        },
+        "leer-memoria": {
+          "id": "leer-memoria",
+          "nombre": "Leer copia de memoria",
+          "tipo": "lectura de memoria",
+          "trabajo": null,
+          "args": null,
+          "disponible": false,
+          "explicacion": "Trabajo de lectura de memoria no confirmado. No se extrae una memoria sin alcance y formato revisados.",
+          "fuente": "pendiente"
+        }
+      },
+      "observacion": "DSC_MK60 está instalado; no identifica el ABS/DSC físico."
+    },
+    "clima": {
+      "id": "clima",
+      "nombre": "Climatización IHKA",
+      "banco": false,
+      "sgbd": null,
+      "sha256": null,
+      "variantes": [
+        {
+          "sgbd": "IHKA46",
+          "sha256": "48D9BE03388CB9541AA7C09133D21364A85C78012A624686D913723B31B7271F"
+        },
+        {
+          "sgbd": "IHKA46_2",
+          "sha256": "023760904EE8FCE075E6725FD5A166247990BE03111CEA80BF675653DA9D240E"
+        },
+        {
+          "sgbd": "IHKA46_3",
+          "sha256": "F8568A1ABFF5218EDBB9EEA03AABBDD60414C2A77322205064E16387BE1C829C"
+        }
+      ],
+      "acciones": {
+        "identificar": {
+          "id": "identificar",
+          "nombre": "Identificar",
+          "tipo": "lectura",
+          "trabajo": "IDENT",
+          "args": null,
+          "disponible": false,
+          "explicacion": "Confirmar variante y trabajo exacto en Job-Info.",
+          "fuente": "docs/inventario-e46-rev5.md (referencia IPO; no es una ficha real)"
+        },
+        "leer-averias": {
+          "id": "leer-averias",
+          "nombre": "Leer averías",
+          "tipo": "lectura",
+          "trabajo": null,
+          "args": null,
+          "disponible": false,
+          "explicacion": "Confirmar trabajo de lectura y resultados de esta variante.",
+          "fuente": "pendiente"
+        },
+        "borrar-averias": {
+          "id": "borrar-averias",
+          "nombre": "Borrar averías",
+          "tipo": "borrar averías",
+          "trabajo": "FS_LOESCHEN",
+          "args": null,
+          "disponible": false,
+          "explicacion": "Pendiente de revisar en Tool32. Archiva la lectura antes de escribir y vuelve a leer después; el archivo no restaura el historial.",
+          "fuente": "docs/inventario-e46-rev5.md (referencia IPO; no es una ficha real)"
+        },
+        "datos-vivo": {
+          "id": "datos-vivo",
+          "nombre": "Datos en vivo",
+          "tipo": "datos en vivo",
+          "trabajo": null,
+          "args": null,
+          "disponible": false,
+          "explicacion": "Confirmar trabajo, argumentos, campos y unidades en Job-Info.",
+          "fuente": "pendiente"
+        },
+        "leer-codificacion": {
+          "id": "leer-codificacion",
+          "nombre": "Leer copia de codificación",
+          "tipo": "lectura de codificación",
+          "trabajo": null,
+          "args": null,
+          "disponible": false,
+          "explicacion": "Sin copia de codificación confirmada; buscar un trabajo de solo lectura en Job-Info.",
+          "fuente": "pendiente"
+        },
+        "leer-memoria": {
+          "id": "leer-memoria",
+          "nombre": "Leer copia de memoria",
+          "tipo": "lectura de memoria",
+          "trabajo": null,
+          "args": null,
+          "disponible": false,
+          "explicacion": "Trabajo de lectura de memoria no confirmado. No se extrae una memoria sin alcance y formato revisados.",
+          "fuente": "pendiente"
+        }
+      },
+      "observacion": "IHKA46/IHKA46_2/IHKA46_3 son candidatos instalados; no se ha resuelto la variante."
+    }
+  }
+}

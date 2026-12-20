@@ -1,98 +1,44 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TITÁN · Rev 5</title>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TITÁN · Taller E46</title>
 <style>
-:root{color-scheme:dark;--bg:#0b1524;--card:#152439;--line:#345170;--ink:#e7f2ff;--soft:#bfcee0;--accent:#98d6ff;--mint:#abead8}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
-a,summary{color:var(--accent)}a:hover{color:#fff}button{font:inherit;background:var(--accent);color:#07182a;border:0;border-radius:8px;padding:8px 13px;cursor:pointer}button:disabled{opacity:.55;cursor:default}
-:focus-visible{outline:2px solid #fff;outline-offset:3px}section:focus{outline:none}
-.top{position:sticky;z-index:5;top:0;background:#0d192b;border-bottom:1px solid var(--line);box-shadow:0 6px 24px #070d1866}
-.top-inner,main{max-width:1120px;margin:auto;padding-inline:24px}.top-inner{padding-block:11px}
-.brand,.eyebrow{font-size:.75rem;letter-spacing:.11em;font-weight:750;color:var(--accent)}.brand{display:block;margin-bottom:7px}.brand span{color:var(--soft);font-weight:550}
-nav{display:flex;flex-wrap:wrap;gap:6px}nav a,.link-btn{display:inline-flex;align-items:center;min-height:36px;border:1px solid var(--line);border-radius:8px;padding:5px 10px;text-decoration:none;background:#13243a}nav a:hover,nav a:focus-visible,.link-btn:hover{background:#234565}
-main{padding-block:22px 40px}.page-head{margin:0 0 17px}h1{font-size:clamp(1.9rem,5vw,3rem);line-height:1.04;letter-spacing:-.04em;margin:4px 0 8px}h2{font-size:clamp(1.3rem,3vw,1.65rem);margin:3px 0 10px}h3{font-size:1.03rem;margin:0 0 7px}p{margin:0 0 12px;color:var(--soft)}small{color:var(--soft)}
-section{scroll-margin-top:106px;margin:0 0 16px;padding:20px;border:1px solid var(--line);border-radius:15px;background:var(--card)}
-button,code,a{overflow-wrap:anywhere}.actions{display:flex;flex-wrap:wrap;align-items:center;gap:7px}.block{margin-top:12px;padding:8px 11px;border-left:3px solid #ffd088;background:#ffd0880e;color:#ffe1b3}
-pre{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--mint);background:var(--bg);padding:10px 12px;border-radius:8px;margin:10px 0;font:14px/1.5 ui-monospace,monospace}
-.subpanel{margin-top:17px;border-top:1px solid var(--line);padding-top:14px}.columns{display:grid;grid-template-columns:1.35fr 1fr;gap:18px}.columns ul,.columns ol{margin:0 0 12px;padding-left:22px;color:var(--soft)}li+li{margin-top:4px}details{margin-top:14px;border:1px solid var(--line);padding:12px;border-radius:9px}summary{cursor:pointer}details p{margin:10px 0}.notice:not(:empty){margin:10px 0 0}.notice:empty{margin:0}.levels{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;list-style:none;padding:0;margin:13px 0}.levels li{margin:0;border:1px solid var(--line);background:#102036;padding:9px;border-radius:8px;line-height:1.35}.levels strong,.levels span{display:block}.levels span{color:var(--soft);font-size:.8rem;margin-top:3px}
-.inventory{width:100%;border-collapse:collapse;font-size:.86rem}.inventory th,.inventory td{padding:7px 8px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}.inventory th{background:#102036;color:var(--accent)}.inventory tbody tr:nth-child(even){background:#10203688}.inventory :is(th,td):nth-child(4){white-space:nowrap}.inventory :is(th,td):last-child{overflow-wrap:anywhere}.level-badge{display:inline-block;padding:2px 8px;border:1px solid transparent;border-radius:999px;font-weight:650;line-height:1.35;white-space:nowrap}.level-badge--blocked{color:#ffe0a6;background:#493318;border-color:#785624}.level-badge--pending{color:#b9e2ff;background:#183754;border-color:#315c7e}.level-badge--unconfirmed{color:#e2e8ef;background:#303846;border-color:#505b6b}.mobile-label{display:none}
-@media(max-width:690px){.top-inner,main{padding-inline:13px}nav a{font-size:.79rem;min-height:36px;padding:4px 7px}.brand{margin-bottom:5px}.top-inner{padding-block:8px}section{padding:14px;scroll-margin-top:156px}.columns{grid-template-columns:1fr;gap:6px}.levels{grid-template-columns:repeat(auto-fit,minmax(125px,1fr))}.inventory,.inventory tbody{display:block}.inventory thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.inventory tr{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:0 0 7px;padding:6px 8px;border:1px solid var(--line);border-radius:8px}.inventory td{display:block;padding:2px 3px;border:0}.inventory td:last-child{grid-column:1/-1}.mobile-label{display:block;color:var(--soft);font-size:.71rem}}
+:root{color-scheme:dark;--base:#0b1524;--card:#152439;--line:#345170;--ink:#e7f2ff;--dim:#b8cce1;--accent:#98d6ff;--ok:#abead8;--warn:#ffe1b3}
+*{box-sizing:border-box}body{margin:0;background:var(--base);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+h1,h2,h3,p{margin:0 0 .55em}h1{font-size:clamp(2rem,4vw,3rem);line-height:1.04;letter-spacing:-.04em}h2{font-size:1.45rem}h3{font-size:1.04rem}p,small,dt,legend{color:var(--dim)}a,summary{color:var(--accent)}
+a:hover{color:white}button,input,select{font:inherit;border:1px solid var(--line);border-radius:8px;padding:7px 11px}button{background:var(--accent);color:#07182a;cursor:pointer}button:disabled{opacity:.52;cursor:not-allowed}button.alt,.pill{background:#102036;color:var(--ink)}input,select{background:var(--base);color:var(--ink);max-width:100%}input[type=number]{width:8em}input[type=checkbox]{width:auto;margin:0}
+[hidden]{display:none!important}:focus-visible{outline:2px solid white;outline-offset:3px}
+.top{position:sticky;z-index:5;top:0;background:#0d192b;border-bottom:1px solid var(--line);box-shadow:0 6px 24px #070d1866}.top-inner,main{max-width:1120px;margin:auto;padding-inline:24px}.top-inner{padding-block:10px}
+.kicker,.brand{font-size:.77rem;letter-spacing:.11em;font-weight:750;color:var(--accent)}.brand{display:block;margin-bottom:6px}.brand span{color:var(--dim);font-weight:550}
+nav,.actions{display:flex;flex-wrap:wrap;gap:7px;align-items:center}nav a,.pill{display:inline-flex;align-items:center;min-height:36px;border:1px solid var(--line);border-radius:8px;padding:5px 10px;text-decoration:none}nav a:hover,.pill:hover{background:#254163}
+main{padding-block:22px 40px}.page-head{margin:0 0 17px}
+section,details.block{scroll-margin-top:106px;margin:0 0 16px;padding:18px;border:1px solid var(--line);border-radius:15px;background:var(--card)}
+section section{scroll-margin-top:0}.panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:10px;margin-top:12px}.sub{padding:12px;border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere;background:#102036}.sub h3{color:var(--accent)}.note{color:var(--warn);border-left:3px solid #e8ad66;padding:6px 10px;background:#ffe1b30b}.note:empty,.result:empty{display:none}.result{margin:6px 0}.good{color:var(--ok)}
+.control-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:6px 0}.control-row label{display:flex;align-items:center;gap:5px}
+dl{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:4px 8px;font-size:.88rem;margin:6px 0}dd{margin:0;text-align:right}ul{padding-left:22px;margin:6px 0}li{margin:4px 0}.fault+ .fault{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}.fault p{margin:2px 0}.translations{font-size:.87rem;color:var(--accent)}.muted{color:var(--dim);font-size:.85rem}.num{font-variant-numeric:tabular-nums}.tools{margin-top:10px}code{overflow-wrap:anywhere}dialog{border:1px solid var(--line);border-radius:12px;padding:20px;background:var(--card);color:var(--ink);max-width:min(94vw,480px)}dialog::backdrop{background:#08111de0}
+@media(max-width:690px){.top-inner,main{padding-inline:13px}nav a{font-size:.8rem;padding:4px 8px;min-height:34px}.top-inner{padding-block:7px}section,details.block{padding:13px;scroll-margin-top:142px}.control-row{gap:7px}.actions{gap:5px}}
 </style></head>
 <body>
-<header class="top"><div class="top-inner">
-<span class="brand">TITÁN <span>/ REV 5 · DIAGNÓSTICO LOCAL</span></span>
-<nav aria-label="Secciones de TITÁN">
-<a href="#motor">Motor MS43</a><a href="#paso2">Paso 2 en Tool32</a><a href="#niveles">Taller por niveles</a><a href="/TIT%C3%81N.html">Análisis local</a><a href="#externas">Herramientas externas</a>
+<header class="top"><div class="top-inner"><span class="brand">TITÁN <span>/ REV 6 · TALLER E46</span></span><nav aria-label="Módulos de TITÁN">
+<a href="#motor">Motor</a><a href="#cuadro">Cuadro</a><a href="#dsc">Frenos DSC</a><a href="#clima">Climatización</a><a href="#banco">Banco de pruebas</a><a href="#programas">Programas BMW</a>
 </nav></div></header>
 <main>
-<header class="page-head"><span class="eyebrow">BMW SERIE 3 · E46</span><h1>330Ci · MS43</h1><p>2001 · M54B30 · Conversión a manual</p></header>
-<section id="motor" tabindex="-1" aria-labelledby="motor-title"><span class="eyebrow">01 / MOTOR</span><h2 id="motor-title">Motor MS43 · K+DCAN</h2><p id="estado" role="status">Comprobando Windows.</p>
-<p>Umbral de lectura: <span id="umbral">__LECTURA__</span>.</p>
-<div class="actions"><button type="button" id="update">Actualizar</button><button type="button" id="ident" disabled>1 · Identificar DME</button><button type="button" id="faults" disabled>2 · Leer averías</button></div>
-<p class="block">Bloqueado hasta el paso 2: falta confirmar JOB_STATUS y conjuntos en Tool32.</p>
-<pre role="status" id="report">Conexión al módulo pendiente · Lectura sin verificar</pre>
-<small>ABS/DSC, cuadro, EWS, airbag y climatización bloqueados hasta confirmar la variante.</small>
-<div class="subpanel" aria-labelledby="sim-title"><h3 id="sim-title">Simulación MS43</h3>
-<p>Ejemplos ficticios. No se conectan al coche ni cuentan como una lectura verificada.</p>
-<div class="actions"><button type="button" data-demo="/demo/ident">Probar IDENT</button><button type="button" data-demo="/demo/fallos/0">0 fallos</button><button type="button" data-demo="/demo/fallos/1">1 fallo</button><button type="button" data-demo="/demo/fallos/3">3 fallos</button></div>
-<pre id="demo-report" role="status" aria-live="polite">Elige un ejemplo.</pre></div></section>
-<section id="paso2" tabindex="-1" aria-labelledby="paso2-title"><span class="eyebrow">02 / GUÍA MANUAL</span><h2 id="paso2-title">Paso 2 en Tool32</h2>
-<p>Abrir Tool32 no ejecuta trabajos. La captura se hace manualmente allí.</p>
-<div class="columns"><div><h3>Lista de comprobación</h3><ol>
-<li>Contacto puesto, motor apagado y batería medida a <strong>12,2 V o más</strong>. Comprueba que TITÁN no tiene ninguna lectura en curso.</li>
-<li>Carga <code>MS430DS0</code>. Ejecuta solo <code>IDENT</code> y <code>FS_LESEN</code>.</li>
-<li>No ejecutes <code>FS_LOESCHEN</code> ni ningún trabajo de escritura.</li>
-<li>Fotografía todo el panel <strong>Results</strong>, conjunto por conjunto, incluido el 0.</li>
-<li>Repite <code>FS_LESEN</code> con la memoria tal como esté, sin borrarla.</li></ol></div>
-<div><h3>Qué anotar</h3><ul><li>Valor literal de <code>JOB_STATUS</code> y su conjunto en cada trabajo.</li><li>Número de conjuntos.</li><li>Conjunto de <code>F_ANZ_NR</code> y si se repite.</li><li>Conjunto de cada <code>F_ORT_NR</code>.</li><li>Formato de <code>ID_BMW_NR</code>.</li></ul></div></div>
-<button type="button" data-app="tool32" data-notice="tool32-notice">Abrir Tool32</button><p class="notice" id="tool32-notice" role="status"></p></section>
-<section id="niveles" tabindex="-1" aria-labelledby="niveles-title"><span class="eyebrow">03 / SOLO CONSULTA</span><h2 id="niveles-title">Taller por niveles</h2>
-<p>Propuesta para revisión. El nivel indica el límite propuesto, no habilita trabajos.</p>
-<a class="link-btn" href="/Taller.html">Abrir expediente en Taller</a>
-__TALLER_NIVELES__
-</section>
-<section id="externas" tabindex="-1" aria-labelledby="externas-title"><span class="eyebrow">04 / APLICACIONES BMW</span><h2 id="externas-title">Herramientas externas</h2>
-<p>BMW Scanner · 0333:0137: <span id="pa">sin comprobar.</span> Lectura no disponible con este adaptador.</p>
-<button type="button" data-app="inpa">Abrir INPA 5.0.6</button>
-<details><summary>Programación · Herramientas externas</summary><p>Solo abrir sin coche. Estas aplicaciones pueden escribir en módulos.</p>
-<div class="actions"><button type="button" data-app="ncs">NCS Expert</button><button type="button" data-app="winkfp">WinKFP</button></div></details><p class="notice" id="notice" role="status"></p></section>
+<header class="page-head"><span class="kicker">BMW SERIE 3 · E46</span><h1>Taller 330Ci</h1><p>Diagnóstico y reparación por módulos · M54B30 · Siemens MS43</p><div class="actions"><a class="pill" href="/TIT%C3%81N.html">Análisis local</a><a class="pill" href="/Taller.html">Expediente de taller</a></div></header>
+<section aria-labelledby="sesion-title"><h2 id="sesion-title">Conexión y sesión</h2>
+<p id="estado" role="status">Conexión no comprobada. El modo de simulación no usa el cable.</p>
+<div class="control-row"><label>Modo <select id="modo"><option value="demo">Simulación sin coche</option><option value="fisico">Conexión física</option></select></label>
+<label>Destino <select id="destino"><option value="coche">Coche</option><option value="banco">Banco</option></select></label>
+<label>Tensión medida (V) <input id="tension" type="number" min="0" max="30" step="0.1" inputmode="decimal" placeholder="12,2"></label>
+<label><input id="cargador" type="checkbox"> Cargador conectado</label>
+<button class="alt" id="update" type="button">Comprobar conexión</button></div>
+<p class="muted">Lectura y diagnóstico: 12,2 V o más. Para codificar o programar: 13,0 V o más y cargador.</p>
+<details id="simulacion"><summary>Simulación · sin vehículo</summary><p>Los resultados, la copia y el registro de ejemplo no acreditan una operación física.</p><button id="cargar-ejemplo" type="button">Cargar ejemplo completo del motor</button></details>
+<p id="aviso-sesion" class="note result" role="status"></p></section>
+<div id="modulos"></div>
+<section id="banco" tabindex="-1" aria-labelledby="banco-title"><span class="kicker">FASE 2 · CONSULTA</span><h2 id="banco-title">Banco de pruebas</h2><p>No se graba todavía. El formato CSV de datos en vivo servirá como base para las grabaciones. Cada prueba futura quedará ligada al BIN que llevaba la DME.</p>
+<div class="panels"><div class="sub"><h3>Ralentí en caliente</h3><p>2 min con refrigerante a 80 °C o más.</p></div><div class="sub"><h3>Crucero en 5.ª</h3><p>Velocidad estable a 90 y 120 km/h, dentro de los límites aplicables.</p></div><div class="sub"><h3>Aceleración en 3.ª</h3><p>De 2.000 a 6.500 rpm, solo en circuito o banco de rodillos; nunca en vía pública.</p></div><div class="sub"><h3>Arranque en frío</h3><p>Registrar las condiciones antes y después del arranque.</p></div></div></section>
+<details class="block" id="programas"><summary><strong>Programas BMW</strong></summary><p>Programas originales en alemán. Solo si TITÁN no cubre lo que necesitas.</p><p class="note">NCS Expert y WinKFP pueden escribir en módulos. No los uses como parte de una prueba de TITÁN.</p>
+<div class="actions tools"><button type="button" class="alt" data-app="inpa">INPA</button><button type="button" class="alt" data-app="tool32">Tool32</button><button type="button" class="alt" data-app="ncs">NCS Expert</button><button type="button" class="alt" data-app="winkfp">WinKFP</button></div><p id="aviso-programas" class="result" role="status"></p></details>
 </main>
-<script>
-const el=id=>document.getElementById(id),one=el('ident'),two=el('faults'),update=el('update'),out=el('report');
-const routes=new Set(['/estado','/demo/ident','/demo/fallos/0','/demo/fallos/1','/demo/fallos/3','/inpa','/ncs','/winkfp','/tool32']);
-async function api(url){
- if(!routes.has(url))throw Error('Ruta no permitida.');
- const r=await fetch(url,{method:'POST',headers:{'X-Session':'__SESSION__'}});
- const v=await r.json();if(!r.ok)throw Error(v.error||'Operación bloqueada');return v;
-}
-update.onclick=async()=>{
- one.disabled=two.disabled=update.disabled=true;
- out.textContent='Conexión al módulo pendiente · Lectura sin verificar';
- try{
- const v=await api('/estado');
- el('estado').textContent=(v.k?'Adaptador detectado · FTDI COM1. Confirma que es K+DCAN.':'Falta K+DCAN en COM1.')+(v.ok?' STD:OBD · MS430DS0 verificado localmente.':' Revisa EDIABAS.');
- el('pa').textContent=v.pa?'adaptador detectado.':'adaptador ausente.';
- one.disabled=two.disabled=true;
- }catch(e){el('estado').textContent=e.message;el('pa').textContent='Sin comprobar.'}finally{update.disabled=false}
-};
-function renderDemo(v) {
- if(v.origin!=='sintetico'||v.verified!==false)throw Error('Resultado no simulado.');
- if(v.job==='IDENT')return ['IDENT simulado',...Object.entries(v.identity).map(([k,x])=>k+': '+x)].join('\n');
- if(v.job!=='FS_LESEN')throw Error('Ejemplo no disponible.');
- const lines=['FS_LESEN simulado','Fallos: '+v.F_ANZ_NR];
- for(const f of v.faults){
-  const types=Array.from({length:8},(_,i)=>f['F_ART'+(i+1)+'_TEXT']).filter(Boolean);
-  lines.push('','Código '+f.F_ORT_NR+' · '+f.F_ORT_TEXT,'Frecuencia: '+f.F_HFK,
-   'Tipo: '+(types.join(' · ')||'Sin dato'),'Presente: '+(f.F_VORHANDEN===1?'Sí':'No'));
- }
- return lines.join('\n');
-}
-for(const b of document.querySelectorAll('[data-demo]'))b.onclick=async()=>{
- const target=el('demo-report');b.disabled=true;target.textContent='Cargando ejemplo…';
- try{target.textContent=renderDemo(await api(b.dataset.demo))}
- catch(e){target.textContent=e.message}
- finally{b.disabled=false}
-};
-
-for(const b of document.querySelectorAll('[data-app]'))b.onclick=async()=>{try{el(b.dataset.notice||'notice').textContent=(await api('/'+b.dataset.app)).message}catch(e){el(b.dataset.notice||'notice').textContent=e.message}};
-update.onclick();
-</script></body></html>
+<dialog id="confirmacion" aria-labelledby="confirm-title"><form method="dialog"><h2 id="confirm-title">Confirmar acción</h2><p id="confirm-body"></p><div class="actions"><button type="submit" class="alt" value="cancelar" autofocus>Cancelar</button><button type="submit" value="confirmar">Confirmar</button></div></form></dialog>
+<script type="application/json" id="rev6-catalog">__REV6_CATALOG__</script>
+<script type="application/json" id="rev6-session">"__SESSION__"</script>
+<script src="/rev6-ui.js" defer></script></body></html>
