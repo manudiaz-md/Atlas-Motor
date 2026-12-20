@@ -1,5 +1,9 @@
 [
   "herramientas/comprobar-estilo.cjs",
   "pruebas/estilo-offline.test.cjs",
-  "herramientas/estilo-archivos.json"
+  "herramientas/estilo-archivos.json",
+  "app/browser.cjs",
+  "app/iniciar.cjs",
+  "app/rev6-ui.js",
+  "agente/ui.js"
 ]

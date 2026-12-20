@@ -80,7 +80,7 @@ function inspect(manifest) {
   // El servidor admite páginas, scripts y multimedia en directorios separados con estas extensiones.
   // Los enumeramos aunque todavía no estén enlazados en el HTML.
   const server = read('app/iniciar.cjs');
-  const staticExt = /\((html(?:\|[a-z0-9]+)+)\)\$\/u\.exec\(name\)/.exec(server);
+  const staticExt = /\((html(?:\|[a-z0-9]+)+)\)\$\/u\.exec\(\s*name\s*,?\s*\)/.exec(server);
   assert.ok(staticExt, 'Cambió la ruta estática; actualiza el rastreo de [Files]');
   const ext = new Set(staticExt[1].split('|'));
   for (const dir of ['paginas', 'media']) {
