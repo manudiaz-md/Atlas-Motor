@@ -11,9 +11,9 @@ const {
   parseArguments,
   sourcePath,
   verify,
-} = require('../herramientas/comprobar estilo.cjs');
+} = require('../herramientas/comprobar-estilo.cjs');
 const root = path.resolve(__dirname, '..');
-const tool = path.join(root, 'herramientas', 'comprobar estilo.cjs');
+const tool = path.join(root, 'herramientas', 'comprobar-estilo.cjs');
 
 test('Prettier vendorizado conserva las huellas y se ejecuta sin resolver dependencias', async () => {
   verify();
@@ -54,7 +54,7 @@ test('Rutas, modos y finales de línea son portables y acotados', () => {
 });
 
 test('Entrada de usuario solo comprueba por defecto y no reescribe archivos', () => {
-  const baseline = require('../herramientas/estilo archivos.json');
+  const baseline = require('../herramientas/estilo-archivos.json');
   const targets = baseline.map((name) => path.join(root, name));
   const previous = targets.map((name) => fs.readFileSync(name));
   const output = execFileSync(process.execPath, [tool, '--comprobar'], {

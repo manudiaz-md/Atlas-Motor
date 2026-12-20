@@ -5,12 +5,12 @@ Dos espacios, punto y coma, comillas simples en JS, LF, 100 caracteres de refere
 Desde la raíz, en PowerShell o CMD, no se usa `npm install` ni `npx`:
 
 ```powershell
-.\runtime\node.exe 'herramientas/comprobar estilo.cjs' --comprobar
-.\runtime\node.exe 'herramientas/comprobar estilo.cjs' --comprobar 'ruta/archivo.js'
-.\runtime\node.exe 'herramientas/comprobar estilo.cjs' --escribir 'ruta/archivo.js'
+.\runtime\node.exe 'herramientas/comprobar-estilo.cjs' --comprobar
+.\runtime\node.exe 'herramientas/comprobar-estilo.cjs' --comprobar 'ruta/archivo.js'
+.\runtime\node.exe 'herramientas/comprobar-estilo.cjs' --escribir 'ruta/archivo.js'
 ```
 
-Por defecto solo se comprueba la lista explícita de `herramientas/estilo archivos.json`. En T2 el manifiesto empieza con el propio comprobador, sus pruebas y el manifiesto. Las fuentes de la app se incorporan después de integrar los cambios estructurales: primero formatear el grupo y revisar su diferencia; después añadir solo esas rutas al manifiesto. No se formatea todo el repositorio ni se genera un cambio masivo implícito. Se aceptan JS, CJS, MJS, CSS, HTML y JSON; no se reescriben scripts de Windows, configuraciones de EDIABAS, documentación, datos de taller o dependencias vendorizadas.
+Por defecto solo se comprueba la lista explícita de `herramientas/estilo-archivos.json`. En T2 el manifiesto empieza con el propio comprobador, sus pruebas y el manifiesto. Las fuentes de la app se incorporan después de integrar los cambios estructurales: primero formatear el grupo y revisar su diferencia; después añadir solo esas rutas al manifiesto. No se formatea todo el repositorio ni se genera un cambio masivo implícito. Se aceptan JS, CJS, MJS, CSS, HTML y JSON; no se reescriben scripts de Windows, configuraciones de EDIABAS, documentación, datos de taller o dependencias vendorizadas.
 
 El chequeo no modifica archivos y trata LF/CRLF de forma equivalente al comparar, para evitar falsos positivos por `autocrlf` en Windows. Solo `--escribir` formatea. El proceso reporta 1 si falta formato, 2 si hay un error de fuente o verificación y 0 si los archivos cumplen. CI ejecuta el comprobador en un espacio de red aislado y usa Node ya instalado en el runner, sin instalar dependencias.
 

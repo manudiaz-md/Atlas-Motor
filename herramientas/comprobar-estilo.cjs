@@ -9,7 +9,7 @@ const { pathToFileURL } = require('node:url');
 const root = path.resolve(__dirname, '..');
 const vendor = path.join(__dirname, 'vendorizado', 'prettier');
 const lock = require('./vendorizado/prettier/origen.json');
-const baseline = require('./estilo archivos.json');
+const baseline = require('./estilo-archivos.json');
 
 const options = Object.freeze({
   endOfLine: 'lf',

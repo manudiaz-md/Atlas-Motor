@@ -18,4 +18,4 @@ jobs:
           node_bin="$(command -v node)"
           uid="$(id -u)"
           gid="$(id -g)"
-          sudo unshare --net --setgid "$gid" --setuid "$uid" -- "$node_bin" 'herramientas/comprobar estilo.cjs' --comprobar
+          sudo unshare --net --setgid "$gid" --setuid "$uid" -- "$node_bin" 'herramientas/comprobar-estilo.cjs' --comprobar
