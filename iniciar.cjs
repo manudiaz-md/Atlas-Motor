@@ -41,13 +41,13 @@ function start(options={}){
  const ensayo=makeEnsayos({clock:options.clock||Date.now});
  const workshop=options.workshop||makeWorkshop({catalog:options.catalog||modules,runCatalog:options.runCatalog||bridge.runCatalog,
   store,clock:options.clock||Date.now});
- const agent=options.agentDemo?require('./escritorio/agente/pasarela.cjs').createAgent({workshop,store,root:options.root||__dirname,...options.agentDemo}):null;
+ const agent=options.agentDemo?require('./escritorio/agente/pasarela.cjs').createAgent({workshop,store,root:options.root||__dirname,clock:options.clock||Date.now,...options.agentDemo}):null;
  const readState=agent?async()=>[{pa:null,k:null},false]:(options.readState||(()=>Promise.all([require('./escritorio/cables.cjs')(),bridge.check()])));
  let busy=false;
  const server=http.createServer(async(req,res)=>{
   const host='127.0.0.1:'+server.address().port;
   const send=(code,msg,type='application/json')=>{
-   res.writeHead(code,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"});
+   res.writeHead(code,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"});
    res.end(Buffer.isBuffer(msg)?msg:JSON.stringify(msg));
   };
   if(req.headers.host!==host)return send(403,{});
@@ -55,7 +55,7 @@ function start(options={}){
   if(req.url?.startsWith('/agente/'))return send(403,{error:'Abre TITÁN Agente en simulación.'});
   if(req.method==='GET'){
    if(req.url==='/')return send(200,Buffer.from(fs.readFileSync(path.join(__dirname,'escritorio/panel.html'),'utf8')
-    .replace('__SESSION__',key).replace('__AGENT_LINK__',agent?'<a class="pill" href="/agente/panel">Planes del agente</a>':'').replace('__REV6_CATALOG__',()=>inlineJson(publicCatalog()))),'text/html; charset=utf-8');
+    .replace('__SESSION__',key).replace('__AGENT_LINK__',agent?'<small>Planes del agente: abre la ventana que inició el lanzador. Para reabrirla, reinicia TITÁN Agente.</small>':'').replace('__REV6_CATALOG__',()=>inlineJson(publicCatalog()))),'text/html; charset=utf-8');
    let name;try{name=decodeURIComponent(req.url.slice(1))}catch{return send(400,{})}
    const m=/^(?:media\/)?[\p{L}\d _.-]+\.(html|js|svg|jpg|webp|mp4)$/u.exec(name);
    if(!m||name.startsWith('.')||name.includes('..'))return send(404,{});
@@ -97,8 +97,9 @@ function start(options={}){
  server.listen(0,'127.0.0.1',()=>{
   const url='http://127.0.0.1:'+server.address().port+'/';
   if(agent){try{agent.start(server.address().port);}catch{console.error('No se pudo crear el permiso privado del agente.');server.close();if(require.main===module)process.exitCode=1;return;}}
-  console.log(url);
-  if(require.main===module)void require('./escritorio/browser.cjs')(url);
+  console.log(url); // No incluir la clave del panel en ninguna salida.
+  const entry=agent?new URL(agent.launchPath(),url).href:url;
+  if(require.main===module||typeof options.openBrowser==='function')void (options.openBrowser||require('./escritorio/browser.cjs'))(entry);
  });
  if(agent){
   server.once('close',()=>agent.close());
@@ -119,14 +120,14 @@ function pedirPin(){
    for(const ch of chunk.toString('utf8')){
     if(ch==='\u0003'){done();pin='';no(Error('Agente cancelado.'));return;}
     if(ch==='\r'||ch==='\n'){
-     if(!/^\d{4,12}$/.test(pin)){pin='';process.stdout.write('\nEl PIN debe tener de 4 a 12 dígitos. Vuelve a introducirlo: ');continue;}
+     if(!/^\d{6,12}$/.test(pin)){pin='';process.stdout.write('\nEl PIN debe tener de 6 a 12 dígitos. Vuelve a introducirlo: ');continue;}
      done();ok(pin);pin='';return;
     }
     if(ch==='\b'||ch==='\u007F')pin=pin.slice(0,-1);
     else if(/^\d$/.test(ch)&&pin.length<12)pin+=ch;
    }
   }
-  process.stdout.write('Introduce un PIN nuevo para esta sesión simulada (no se muestra): ');
+  process.stdout.write('Introduce un PIN nuevo de 6 a 12 cifras para esta sesión simulada (no se muestra): ');
   process.stdin.setRawMode(true);process.stdin.on('data',read);process.stdin.resume();
  });
 }

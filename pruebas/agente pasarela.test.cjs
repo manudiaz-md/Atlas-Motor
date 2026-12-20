@@ -4,14 +4,14 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {once}=require('node:events');
 const iniciar=require('../iniciar.cjs');
 const {publish,issue}=require('../escritorio/agente/token.cjs');
-const cred={token:'a'.repeat(64),consulta:'b'.repeat(64)},browser='c'.repeat(64);
+const cred={token:'a'.repeat(64),consulta:'b'.repeat(64)},browser='c'.repeat(64),launch='d'.repeat(64);
 function temp(t){
  const b=fs.realpathSync(os.tmpdir()),d=fs.mkdtempSync(path.join(b,'titan-agente-'));
  t.after(()=>{if(path.dirname(d)===b&&path.basename(d).startsWith('titan-agente-'))fs.rmSync(d,{recursive:true,force:true});});return d;
 }
 test('pasarela real local: Claude propone, ChatGPT consulta, y solo el panel con PIN decide',async t=>{
- const root=temp(t);
- const server=iniciar({root,runCatalog:()=>a.fail('No tocar hardware.'),agentDemo:{pin:'63581',credentials:cred,browserKey:browser,noTokenFile:true}});
+ const root=temp(t);let now=Date.parse('2026-12-20T14:00:00Z'),opened;
+ const server=iniciar({root,clock:()=>now,openBrowser:u=>{opened=u;},runCatalog:()=>a.fail('No tocar hardware.'),agentDemo:{pin:'635819',credentials:cred,browserKey:browser,launchKey:launch,noTokenFile:true}});
  t.after(()=>server.close());if(!server.listening)await once(server,'listening');
  const url='http://127.0.0.1:'+server.address().port;
  const call=async(path,body,headers={})=>{
@@ -20,6 +20,16 @@ test('pasarela real local: Claude propone, ChatGPT consulta, y solo el panel con
  };
  const std=(name,args={},token=cred.token,route='/agente/mcp')=>call(route,{method:'tools/call',params:{name,arguments:args}},{Authorization:'Bearer '+token});
  const panel=(name,args)=>call('/agente/panel-'+name,args,{Origin:url,'X-Session':browser});
+ a.equal(opened,url+'/agente/panel?clave='+launch);
+ const denied=await fetch(url+'/agente/panel');a.equal(denied.status,403);a.doesNotMatch(await denied.text(),new RegExp(browser));
+ a.equal((await panel('list',{})).status,403);
+ a.equal((await fetch(url+'/agente/panel?clave='+'f'.repeat(64))).status,403);
+ const bootstrap=await fetch(opened);a.equal(bootstrap.status,200);
+ a.equal(bootstrap.headers.get('referrer-policy'),'no-referrer');
+ a.equal(bootstrap.headers.get('cache-control'),'no-store');
+ const html=await bootstrap.text();
+ a.match(html,new RegExp(browser));a.doesNotMatch(html,new RegExp(cred.token+'|'+cred.consulta+'|'+launch));
+ const replay=await fetch(opened);a.equal(replay.status,403);a.doesNotMatch(await replay.text(),new RegExp(browser));
  a.equal((await std('estado-conexion',{},'f'.repeat(64))).status,401);
  a.equal((await std('leer-averias',{modulo:'motor'},cred.consulta,'/agente/consulta')).result.modo,'demo');
  a.equal((await std('leer-averias',{modulo:'motor'},cred.token,'/agente/consulta')).status,401);
@@ -30,24 +40,26 @@ test('pasarela real local: Claude propone, ChatGPT consulta, y solo el panel con
  const created=(await std('preparar-plan',{pasos:[{tipo:'borrado-averias',modulo:'motor'},{tipo:'adaptacion',modulo:'motor'}]}));
  a.equal(created.status,200,JSON.stringify(created));const {id}=created.result;
  a.equal(created.result.estado,'propuesto');
- a.equal((await std('aprobar',{id,pin:'63581'})).status,403);
- a.equal((await call('/agente/panel-aprobar',{id,pin:'63581',alcance:'todo'},{Origin:url,'X-Session':cred.token})).status,403);
- a.equal((await panel('aprobar',{id,pin:'1234',alcance:'todo'})).status,403);
- const first=await panel('aprobar',{id,pin:'63581',alcance:'paso'});
+ a.equal((await std('aprobar',{id,pin:'635819'})).status,403);
+ a.equal((await call('/agente/panel-aprobar',{id,pin:'635819',alcance:'todo'},{Origin:url,'X-Session':cred.token})).status,403);
+ const wrong=await panel('aprobar',{id,pin:'123456',alcance:'todo'});a.equal(wrong.status,403);
+ a.equal(wrong.pin.retryAfterMs,60000);
+ a.equal((await panel('aprobar',{id,pin:'635819',alcance:'todo'})).status,429);
+ now=wrong.pin.retryAt;
+ const first=await panel('aprobar',{id,pin:'635819',alcance:'paso'});
  a.equal(first.status,200,JSON.stringify(first));a.equal(first.plan.estado,'pendiente');
  a.equal(first.plan.pasos[0].estado,'verificado');a.equal(first.plan.pasos[1].estado,'pendiente');
- const last=await panel('aprobar',{id,pin:'63581',alcance:'todo'});
+ const last=await panel('aprobar',{id,pin:'635819',alcance:'todo'});
  a.equal(last.plan.estado,'terminado');
  const dir=path.join(root,'copias','Simulación','Motor');
  const captured=fs.readdirSync(dir).find(x=>x.endsWith('.json'));
  a.ok(captured);fs.appendFileSync(path.join(dir,captured),' ');
  const altered=(await std('preparar-plan',{pasos:[{tipo:'adaptacion',modulo:'motor'}]})).result;
- const afterTampering=await panel('aprobar',{id:altered.id,pin:'63581',alcance:'todo'});
+ const afterTampering=await panel('aprobar',{id:altered.id,pin:'635819',alcance:'todo'});
  a.equal(afterTampering.plan.estado,'bloqueado');
  const audit=fs.readFileSync(path.join(root,'registro-local.jsonl'),'utf8');
- a.match(audit,/preparar-plan/);a.doesNotMatch(audit,/63581|1234(?=")|WBAAB123456789012|Bearer/);
- const html=await (await fetch(url+'/agente/panel')).text();
- a.match(html,new RegExp(browser));a.doesNotMatch(html,new RegExp(cred.token+'|'+cred.consulta));
+ a.match(audit,/preparar-plan/);a.doesNotMatch(audit,/635819|123456(?=")|WBAAB123456789012|Bearer/);
+ a.equal((await fetch(url+'/agente/panel')).status,403);
 });
 test('archivo de credenciales local se publica y se retira sin reutilizar las dos credenciales',t=>{
  const root=temp(t),c=issue(),close=publish(32101,c,root);
@@ -62,8 +74,8 @@ test('archivo de credenciales local se publica y se retira sin reutilizar las do
 
 
 test('cliente MCP stdio conversa con TITÁN real en modo demo usando la ACL Windows',async t=>{
- const root=temp(t);
- const server=iniciar({root,runCatalog:()=>a.fail('No tocar hardware.'),agentDemo:{pin:'63581',credentials:cred,localAppData:root}});
+ const root=temp(t);let now=Date.parse('2026-12-20T14:00:00Z'),opened;
+ const server=iniciar({root,clock:()=>now,openBrowser:u=>{opened=u;},runCatalog:()=>a.fail('No tocar hardware.'),agentDemo:{pin:'635819',credentials:cred,localAppData:root}});
  t.after(()=>server.close());if(!server.listening)await once(server,'listening');
  const proc=require('node:child_process').spawn(process.execPath,[path.join(__dirname,'..','escritorio','agente','servidor-mcp.cjs')],
   {env:{...process.env,LOCALAPPDATA:root},windowsHide:true,stdio:['pipe','pipe','pipe']});
@@ -86,4 +98,40 @@ test('cliente MCP stdio conversa con TITÁN real en modo demo usando la ACL Wind
  proc.stdin.end();
  const [code]=await once(proc,'close',{signal:AbortSignal.timeout(6000)});
  a.equal(code,0);
+});
+
+
+test('bloqueo de aprobación: espera exponencial, décimo error terminal y propuestas invalidadas',async t=>{
+ const root=temp(t),start=Date.parse('2026-12-20T14:00:00Z');let clock=start;
+ const server=iniciar({root,clock:()=>clock,runCatalog:()=>a.fail('No tocar hardware.'),agentDemo:{
+  pin:'635819',credentials:cred,browserKey:browser,launchKey:launch,noTokenFile:true}});
+ t.after(()=>server.close());if(!server.listening)await once(server,'listening');
+ const url='http://127.0.0.1:'+server.address().port;
+ a.equal((await fetch(url+'/agente/panel?clave='+launch)).status,200);
+ const post=async(path,data,auth)=>{
+  const r=await fetch(url+path,{method:'POST',headers:{'Content-Type':'application/json',...auth},body:JSON.stringify(data)});
+  return {status:r.status,...await r.json()};
+ };
+ const std=(name,args)=>post('/agente/mcp',{method:'tools/call',params:{name,arguments:args}},{Authorization:'Bearer '+cred.token});
+ const panel=(name,args)=>post('/agente/panel-'+name,args,{Origin:url,'X-Session':browser});
+ const plan=()=>std('preparar-plan',{pasos:[{tipo:'adaptacion',modulo:'motor'}]});
+ const pin=(id,input)=>panel('aprobar',{id,pin:input,alcance:'todo'});
+ for(let i=1;i<=10;i++){
+  const p=await plan();a.equal(p.status,200);
+  const x=await pin(p.result.id,'000000');
+  a.equal(x.pin.fallos,i);
+  if(i<10){
+   a.equal(x.status,403);a.equal(x.pin.retryAfterMs,60000*2**(i-1));
+   const denied=await pin(p.result.id,'635819');
+   a.equal(denied.status,429);a.equal(denied.pin.fallos,i);
+   clock=x.pin.retryAt;
+  }else{
+   a.equal(x.status,423);a.equal(x.pin.permanente,true);
+   const p2=await pin(p.result.id,'635819');a.equal(p2.status,423);
+   const p3=await plan();a.notEqual(p3.status,200);
+   const view=await panel('list',{});
+   a.equal(view.pin.permanente,true);a.ok(view.planes.every(y=>['caducado','bloqueado'].includes(y.estado)));
+   a.equal(view.planes.at(-1).pasos[0].estado,'invalidado');
+  }
+ }
 });

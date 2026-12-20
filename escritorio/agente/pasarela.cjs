@@ -36,8 +36,8 @@ function leerBody(req,max=65536){
   });
  });
 }
-function createAgent({workshop,store,root=path.join(__dirname,'..','..'),pin,clock=Date.now,credentials=issue(),browserKey=issue().token,noTokenFile=false,localAppData}){
- const copies=new Map(), history=[], simulated=new Map(), versionLog=[],capturasSalud=[],virtual=crearVirtual({clock});let bank=null,locked=false,ready=noTokenFile,clearToken=()=>{};
+function createAgent({workshop,store,root=path.join(__dirname,'..','..'),pin,clock=Date.now,credentials=issue(),browserKey=issue().token,launchKey=issue().token,noTokenFile=false,localAppData}){
+ const copies=new Map(), history=[], simulated=new Map(), versionLog=[],capturasSalud=[],virtual=crearVirtual({clock});let bank=null,locked=false,ready=noTokenFile,clearToken=()=>{},panelAbierto=false;
  function log(x){
   const limited=redacted({fecha:new Date(clock()).toISOString(),modo:'demo',...x});
   store.registrar(limited);
@@ -197,20 +197,24 @@ function createAgent({workshop,store,root=path.join(__dirname,'..','..'),pin,clo
   }
  }
  const exactPaths=new Set(['/agente/panel','/agente/mcp','/agente/consulta','/agente/panel-list','/agente/panel-aprobar','/agente/panel-virtual','/agente/panel-responder']);
- function accepts(p){return exactPaths.has(p);}
+ function accepts(p){return exactPaths.has(p)||typeof p==='string'&&p.startsWith('/agente/panel?');}
  const humans=new Set(['/agente/panel-list','/agente/panel-aprobar','/agente/panel-virtual','/agente/panel-responder']);
  async function handle(req,send,host){
   const p=req.url;
   if(!ready||req.socket.remoteAddress!=='127.0.0.1'||req.headers.forwarded||req.headers['x-forwarded-for']||req.headers['x-forwarded-host'])
    return send(403,{error:'Agente solo local e iniciado.'});
-  if(p==='/agente/panel'&&req.method==='GET'){
+  if(p==='/agente/panel'||p.startsWith('/agente/panel?')){
+   if(req.method!=='GET')return send(403,{error:'El lanzador solo puede abrir el panel.'});
+   const supplied=/^\/agente\/panel\?clave=([a-f0-9]{64})$/.exec(p)?.[1];
+   if(panelAbierto||!equal(supplied,launchKey))return send(403,{error:'Abre el panel desde el lanzador de TITÁN. El enlace solo sirve una vez.'});
+   launchKey=null;panelAbierto=true;
    const html=fs.readFileSync(path.join(__dirname,'panel.html'),'utf8').replace('__BROWSER_SESSION__',browserKey);
    return send(200,Buffer.from(html),'text/html; charset=utf-8');
   }
   if(req.method!=='POST')return send(403,{error:'Ruta no permitida.'});
   const human=humans.has(p),chat=p==='/agente/consulta';
   if(human){
-   if(req.headers.origin!=='http://'+host||req.headers.authorization||!equal(req.headers['x-session'],browserKey))return send(403,{error:'Solo puedes aprobar desde el panel local de TITÁN.'});
+   if(!panelAbierto||req.headers.origin!=='http://'+host||req.headers.authorization||!equal(req.headers['x-session'],browserKey))return send(403,{error:'Solo puedes aprobar desde el panel local de TITÁN.'});
   }else{
    const expected=chat?credentials.consulta:credentials.token;
    if(req.headers.origin||req.headers['x-session']||!equal(/^Bearer ([a-f0-9]{64})$/.exec(req.headers.authorization??'')?.[1],expected))return send(401,{error:'Permiso local incorrecto.'});
@@ -221,7 +225,7 @@ function createAgent({workshop,store,root=path.join(__dirname,'..','..'),pin,clo
    const data=await leerBody(req,p==='/agente/panel-virtual'?262144:human?4096:65536);
    if(p==='/agente/panel-list'){
     if(!exact(data,[]))throw err(400,'No se admiten parámetros.');
-    return send(200,{planes:motor.listar(),virtual:resumenVirtual(),casos:virtual.casos(),...diario.panel()});
+    return send(200,{planes:motor.listar(),pin:motor.pinEstado(),virtual:resumenVirtual(),casos:virtual.casos(),...diario.panel()});
    }
    if(p==='/agente/panel-virtual'){
     if(exact(data,['accion','captura'])&&data.accion==='cargar'){virtual.cargar(data.captura);anotarSalud();}
@@ -240,7 +244,7 @@ function createAgent({workshop,store,root=path.join(__dirname,'..','..'),pin,clo
    if(p==='/agente/panel-aprobar'){
     if(!exact(data,['id','pin','alcance'])||!ref(data.id)||typeof data.pin!=='string'||!['todo','paso'].includes(data.alcance))throw err(400,'Aprobación no válida.');
     const {id,pin,alcance}=data;data.pin=null;
-    return send(200,{plan:await motor.aprobar({id,pin,alcance})});
+    return send(200,{plan:await motor.aprobar({id,pin,alcance}),pin:motor.pinEstado()});
    }
    if(!exact(data,['method','params']))throw err(400,'Solicitud MCP no válida.');
    if(data.method==='tools/call'){
@@ -264,11 +268,19 @@ function createAgent({workshop,store,root=path.join(__dirname,'..','..'),pin,clo
    throw err(403,'Operación MCP no permitida.');
   }catch(e){
    if(marker){try{log({...marker,resultado:'rechazado'});}catch{}}
+   if(p==='/agente/panel-aprobar'){
+    const pin=motor.pinEstado(), code=e.code;
+    const validPin=['pin-incorrecto','pin-en-espera','pin-deshabilitado'].includes(code);
+    const status=pin.permanente?423:code==='pin-en-espera'?429:validPin?403:e.status??403;
+    return send(status,{error:pin.permanente?'Aprobaciones anuladas. Reinicia TITÁN y elige un PIN nuevo.':validPin?redactText(e.message):
+     e.status?redactText(e.message):'No se aprobó. Comprueba el PIN, la vigencia y las protecciones.',pin,...(validPin?{code}:{})});
+   }
    const status=Number.isInteger(e.status)&&e.status>=400&&e.status<=599?e.status:human?403:409;
-   return send(status,{error:e.status?redactText(e.message):human?'No se aprobó. Comprueba el PIN, la vigencia y las protecciones.':'No se completó la operación simulada.'});
+   return send(status,{error:e.status?redactText(e.message):human?'No se completó la operación local.':'No se completó la operación simulada.'});
   }finally{locked=false;}
  }
  function start(port){if(!noTokenFile){clearToken=publish(port,credentials,localAppData);ready=true;}}
- return {accepts,handle,start,close:()=>{ready=false;clearToken();}};
+ return {accepts,handle,start,launchPath:()=>ready&&launchKey?'/agente/panel?clave='+launchKey:null,
+  close:()=>{ready=false;launchKey=null;clearToken();}};
 }
 module.exports={createAgent};

@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
 <meta name="titan-browser-session" content="__BROWSER_SESSION__">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; base-uri 'none'">
 <title>TITÁN · Agente de taller</title>
@@ -45,15 +46,16 @@ dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);bord
 <section class="card" id="agente-solicitudes" aria-labelledby="solicitudes-title"><h2 id="solicitudes-title">Planes de simulación</h2>
 <p>Lee los pasos, sus riesgos, la vuelta atrás y el vencimiento. Solo se solicita el PIN al confirmar el alcance de una aprobación.</p>
 <div class="actions"><button type="button" class="primary" id="agente-refrescar">Actualizar lista</button></div>
-<p class="result" id="agente-estado" role="status">Comprobando planes locales.</p><p class="note" id="agente-error" role="alert"></p>
+<p class="result" id="agente-estado" role="status">Comprobando planes locales.</p><p class="note" id="agente-pin-estado" role="status"></p><p class="note" id="agente-error" role="alert"></p>
 <noscript><p class="note">Activa JavaScript para consultar las solicitudes locales.</p></noscript></section>
 <div id="agente-planes" aria-label="Planes del agente"></div></main>
 <dialog id="agente-dialogo" aria-labelledby="agente-confirmacion-titulo">
 <form id="agente-formulario" autocomplete="off">
 <h2 id="agente-confirmacion-titulo">Confirmar simulación</h2>
 <p id="agente-confirmacion-plan"></p><p class="note" id="agente-confirmacion-alcance"></p>
-<label for="agente-pin">PIN de aprobación local (4 a 12 dígitos)</label>
-<input id="agente-pin" type="password" inputmode="numeric" autocomplete="off" spellcheck="false" minlength="4" maxlength="12" pattern="[0-9]{4,12}" required>
+<label for="agente-pin">PIN de aprobación local (6 a 12 dígitos)</label>
+<p class="note" id="agente-pin-espera" role="status"></p>
+<input id="agente-pin" type="password" inputmode="numeric" autocomplete="off" spellcheck="false" minlength="6" maxlength="12" pattern="[0-9]{6,12}" required>
 <p class="note" id="agente-confirmacion-error" role="alert"></p>
 <div class="actions"><button type="button" id="agente-cancelar">Cancelar</button><button type="submit" class="primary" id="agente-enviar">Confirmar aprobación</button></div>
 </form></dialog>

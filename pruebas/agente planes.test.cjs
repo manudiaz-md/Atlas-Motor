@@ -23,15 +23,48 @@ test('propuesta inmutable, validación de pasos cerrada y riesgo de borrado sin 
   a.throws(()=>engine.preparar([x]),/no permitido/);
  a.equal(engine.listar().length,1);
 });
-test('PIN incorrecto se limita tras cinco intentos, sin ejecución ni secreto en historial',async()=>{
+test('PIN incorrecto activa la primera espera y el PIN correcto no borra el acumulado',async()=>{
  const {engine,tiempo,llamadas,registros}=motor(),p=engine.preparar([primer]);
- for(let i=0;i<5;i++)await a.rejects(engine.aprobar({id:p.id,pin:'999999',alcance:'todo'}),{code:'PIN_INCORRECTO'});
- await a.rejects(engine.aprobar({id:p.id,pin:P,alcance:'todo'}),{code:'PIN_LIMITADO'});
+ await a.rejects(engine.aprobar({id:p.id,pin:'999999',alcance:'todo'}),{code:'pin-incorrecto',retryAfterMs:60000});
+ await a.rejects(engine.aprobar({id:p.id,pin:P,alcance:'todo'}),{code:'pin-en-espera',retryAfterMs:60000});
  a.equal(llamadas.length,0);
  tiempo(inicio+60001);
  const out=await engine.aprobar({id:p.id,pin:P,alcance:'todo'});
  a.equal(out.estado,'terminado');a.equal(llamadas.length,1);a.equal(llamadas[0].modo,'demo');
+ a.equal(engine.pinEstado().fallos,1);
  for(const secret of [P,'999999'])a.ok(!JSON.stringify({out,registros}).includes(secret));
+});
+test('nueve esperas se duplican; intentos en espera no cuentan y diez fallos invalidan toda propuesta pendiente',async()=>{
+ const {engine,tiempo,llamadas,registros}=motor(),parcial=engine.preparar([primer,otro]);
+ await engine.aprobar({id:parcial.id,pin:P,alcance:'paso'});
+ let ahora=inicio;
+ for(let i=0;i<9;i++){
+  const espera=60000*2**i,fin=ahora+espera;
+  await a.rejects(engine.aprobar({id:'no-existe',pin:'999999',alcance:'todo'}),
+   {code:'pin-incorrecto',retryAt:fin,retryAfterMs:espera});
+  for(const pin of [P,'999999']){
+   await a.rejects(engine.aprobar({id:'otra',pin,alcance:'paso'}),
+    {code:'pin-en-espera',retryAt:fin,retryAfterMs:espera});
+  }
+  a.deepEqual(engine.pinEstado(),{fallos:i+1,bloqueado:true,permanente:false,retryAt:fin,retryAfterMs:espera});
+  tiempo(fin-1);
+  await a.rejects(engine.aprobar({id:parcial.id,pin:P,alcance:'paso'}),{code:'pin-en-espera',retryAfterMs:1});
+  tiempo(ahora=fin);
+  a.equal(engine.pinEstado().bloqueado,false);
+ }
+ const noAprobada=engine.preparar([primer]),parcialVigente=engine.preparar([primer,otro]);
+ await engine.aprobar({id:parcialVigente.id,pin:P,alcance:'paso'});
+ await a.rejects(engine.aprobar({id:noAprobada.id,pin:'999999',alcance:'todo'}),{code:'pin-deshabilitado',retryAt:null,retryAfterMs:0});
+ a.deepEqual(engine.pinEstado(),{fallos:10,bloqueado:true,permanente:true,retryAt:null,retryAfterMs:0});
+ a.deepEqual(engine.estado(parcialVigente.id).pasos.map(x=>x.estado),['verificado','invalidado']);
+ a.equal(engine.estado(noAprobada.id).estado,'bloqueado');
+ tiempo(ahora+86400000);
+ await a.rejects(engine.aprobar({id:noAprobada.id,pin:P,alcance:'todo'}),{code:'pin-deshabilitado'});
+ await a.rejects(engine.aprobar(null),{code:'pin-deshabilitado'});
+ a.throws(()=>engine.preparar([primer]),{code:'pin-deshabilitado'});
+ a.equal(llamadas.length,2);
+ a.ok(!JSON.stringify({planes:engine.listar(),pin:engine.pinEstado(),registros}).includes(P));
+ a.equal(motor().engine.pinEstado().permanente,false);
 });
 test('TTL de propuesta y de cada paso que siga sin aprobar',async()=>{
  const first=motor(),p=first.engine.preparar([primer]);
@@ -93,6 +126,8 @@ test('cada paso relee condiciones y un fallo de registro evita o detiene ejecuci
 });
 test('sin PIN de inicio no se aprueba; sin ejecutor no se confirma una lectura',async()=>{
  a.throws(()=>crearMotor({pin:P+'\n'}),{code:'PIN_CONFIG'});
+ for(const invalido of ['12345','１２３４５６','1234567890123',123456])a.throws(()=>crearMotor({pin:invalido}),{code:'PIN_CONFIG'});
+ a.doesNotThrow(()=>crearMotor({pin:'000001234567'}));
  const x=crearMotor({readSafety:seguro}),p=x.preparar([primer]);
  await a.rejects(x.aprobar({id:p.id,pin:P,alcance:'todo'}),{code:'PIN_NO_CONFIGURADO'});
  const y=crearMotor({pin:P,readSafety:seguro}),q=y.preparar([primer]);

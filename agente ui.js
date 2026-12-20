@@ -4,6 +4,14 @@
  const root=$('agente-planes'),state=$('agente-estado'),errors=$('agente-error'),refresh=$('agente-refrescar');
  const dialog=$('agente-dialogo'),form=$('agente-formulario'),pin=$('agente-pin'),send=$('agente-enviar'),cancel=$('agente-cancelar'),confirmError=$('agente-confirmacion-error');
  const session=document.querySelector('meta[name="titan-browser-session"]')?.content;
+ // The bootstrap session is already embedded in HTML. Omit the query from
+ // subsequent navigation and history without making a second request.
+ if(window.location?.pathname==='/agente/panel'&&new URLSearchParams(window.location.search).has('clave')){
+  window.history.replaceState(null,'','/agente/panel');
+ }
+ const pinMsg=$('agente-pin-estado'),pinDialogMsg=$('agente-pin-espera');
+ let pinState=null,retryLocal=0,pinTimer=null;
+ const approvalButtons=[];
  const known={
   propuesto:'Propuesto',pendiente:'Pendiente','en-curso':'En curso',terminado:'Terminado',bloqueado:'Bloqueado',caducado:'Caducado',
   verificado:'Verificado',error:'Error'
@@ -71,8 +79,36 @@
   }
   details.append(ol);return details;
  }
+ function pinLocked(){return pinState?.permanente===true||pinState?.bloqueado===true;}
+ function setPinState(v){
+  if(v&&typeof v==='object'&&typeof v.bloqueado==='boolean'&&typeof v.permanente==='boolean'){
+   pinState=v;
+   const now=Date.now();
+   const remaining=Number.isFinite(v.retryAfterMs)?v.retryAfterMs:0;
+   retryLocal=v.bloqueado&&!v.permanente?(remaining>0?now+remaining:Number.isFinite(v.retryAt)?v.retryAt:now):0;
+  }
+  updatePinControls();
+ }
+ function updatePinControls(){
+  clearTimeout(pinTimer);
+  const remaining=Math.max(0,retryLocal-Date.now());
+  const message=pinState?.permanente?'PIN bloqueado. Reinicia TITÁN para volver a intentar.':
+   pinLocked()?(remaining>0?'PIN bloqueado temporalmente. Vuelve a intentarlo en '+Math.ceil(remaining/1000)+' s.':'Comprobando si terminó el bloqueo temporal del PIN.'):
+   pinState?.fallos>0?'Intentos fallidos de PIN: '+pinState.fallos+'.':'';
+  if(pinMsg.textContent!==message)pinMsg.textContent=message;
+  if(pinDialogMsg.textContent!==message)pinDialogMsg.textContent=message;
+  for(const button of approvalButtons)button.disabled=pinLocked()||approving;
+  send.disabled=pin.disabled=pinLocked()||approving;
+  cancel.disabled=approving;
+  if(pinLocked()&&!pinState.permanente){
+   pinTimer=setTimeout(()=>{if(retryLocal>Date.now())updatePinControls();else void reload(false).finally(updatePinControls);},
+    remaining>0?Math.min(1000,remaining):3000);
+  }
+ }
  function render(){
+  approvalButtons.length=0;
   root.replaceChildren();
+  updatePinControls();
   if(!plans.length){state.textContent='No hay planes de simulación para revisar.';return;}
   const ready=plans.filter(allow).length;
   state.textContent=plans.length+(plans.length===1?' plan local':' planes locales')+' · '+ready+(ready===1?' disponible para revisar.':' disponibles para revisar.');
@@ -89,8 +125,11 @@
    const hist=renderHistory(plan);if(hist)card.append(hist);
    if(allow(plan)){
     const controls=n('div');controls.className='actions';
-    controls.append(btn('Aprobar plan simulado',()=>request(plan,'todo'),true),
-     btn('Aprobar solo próximo paso',()=>request(plan,'paso')));
+    const group=[btn('Aprobar plan simulado',()=>request(plan,'todo'),true),
+     btn('Aprobar solo próximo paso',()=>request(plan,'paso'))];
+    for(const button of group)button.disabled=pinLocked()||approving;
+    approvalButtons.push(...group);
+    controls.append(...group);
     card.append(controls);
    }else if(['propuesto','pendiente'].includes(plan.estado)&&!expired(plan)){
     const p=n('p','No hay una aprobación disponible sin próximo paso, riesgos y vuelta atrás documentados.');p.className='note';card.append(p);
@@ -103,11 +142,15 @@
   let response;
   try{
    response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Session':session},
-    body:JSON.stringify(body),cache:'no-store',redirect:'error',credentials:'same-origin'});
+    body:JSON.stringify(body),cache:'no-store',redirect:'error',credentials:'same-origin',referrerPolicy:'no-referrer'});
   }catch{throw Error('No se pudo contactar con el panel local de TITÁN.');}
   let packet;
   try{packet=await response.json();}catch{throw Error('El panel local no devolvió una respuesta válida.');}
-  if(!response.ok)throw Error(text(packet?.error,'TITÁN no pudo completar la solicitud.'));
+  if(!response.ok){
+   const failure=Error(text(packet?.error,'TITÁN no pudo completar la solicitud.'));
+   failure.pin=packet?.pin;failure.code=packet?.code;
+   throw failure;
+  }
   return packet;
  }
  function schedule(){
@@ -123,6 +166,7 @@
   try{
    const data=await call('/agente/panel-list',{});
    if(!Array.isArray(data?.planes))throw Error('La lista local tiene un formato inesperado.');
+   setPinState(data.pin);
    plans=data.planes.filter(p=>p&&p.modo==='demo');
    syncAux(data);
    render();schedule();
@@ -130,6 +174,7 @@
   finally{inFlight=false;refresh.disabled=false;}
  }
  function request(plan,alcance){
+  if(pinLocked()||approving||auxBusy||inFlight)return;
   const latest=plans.find(p=>p.id===plan.id);
   if(!latest||!allow(latest)){render();return;}
   approval={id:latest.id,siguiente:latest.siguiente,alcance};
@@ -145,32 +190,36 @@
  }
  form.addEventListener('submit',async e=>{
   e.preventDefault();if(!approval||approving)return;
+  if(pinLocked()){pin.value='';return;}
   const context=approval,latest=plans.find(p=>p.id===context.id);
   if(!latest||!allow(latest)||latest.siguiente!==context.siguiente){
    confirmError.textContent='El plan ha cambiado o ha vencido. Cancela y actualiza la lista.';
    pin.value='';return;
   }
   const supplied=pin.value;pin.value='';
-  if(!supplied.trim()){confirmError.textContent='Introduce el PIN para confirmar.';pin.focus();return;}
-  approving=true;send.disabled=cancel.disabled=pin.disabled=true;confirmError.textContent='';
+  if(!/^[0-9]{6,12}$/.test(supplied)){confirmError.textContent='Introduce un PIN de 6 a 12 dígitos.';pin.focus();return;}
+  approving=true;updatePinControls();confirmError.textContent='';
   try{
    const data=await call('/agente/panel-aprobar',{id:context.id,pin:supplied,alcance:context.alcance});
    if(data?.plan?.id!==context.id||data.plan.modo!=='demo')throw Error('No se pudo verificar el resultado de la aprobación.');
+   setPinState(data.pin);
    plans=plans.map(p=>p.id===context.id?data.plan:p);
    dialog.close();render();showGuide();schedule();
    state.textContent='Resultado del plan simulado: '+labels(data.plan.estado)+'.';
   }catch(err){
+   setPinState(err?.pin);
    confirmError.textContent=text(err?.message).replaceAll(supplied,'[omitido]');
   }finally{
-   approving=false;send.disabled=cancel.disabled=pin.disabled=false;
-   if(dialog.open)pin.focus();
+   approving=false;updatePinControls();
+   if(dialog.open&&!pin.disabled)pin.focus();
   }
  });
  cancel.addEventListener('click',()=>{if(!approving)dialog.close();});
  dialog.addEventListener('cancel',e=>{if(approving)e.preventDefault();});
  dialog.addEventListener('close',closeClean);
  refresh.addEventListener('click',()=>reload());
- window.addEventListener('pagehide',()=>{pin.value='';clearTimeout(timer);});
+ window.addEventListener('pagehide',()=>{pin.value='';clearTimeout(timer);clearTimeout(pinTimer);});
+ window.addEventListener('pageshow',e=>{if(e.persisted)void reload(false);});
 
  const caseSet=new Set(['vanos','toma-aire','termostato']);
  const virtualInput=$('virtual-json'),virtualFile=$('virtual-archivo'),virtualCase=$('virtual-caso');

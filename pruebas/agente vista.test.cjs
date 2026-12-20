@@ -12,27 +12,30 @@ class Element{
  focus(){}
 }
 const all=e=>[e,...e.children.flatMap(all)];
-function fake(){
+function fake(failure={},initial={},url,clock){
  const ids=new Map(),get=id=>{if(!ids.has(id))ids.set(id,new Element());return ids.get(id)};
- const calls=[],pinClear=[];
+ const calls=[],pinClear=[],history=[];
  const p={id:'ENSAYO-1',modo:'demo',estado:'propuesto',creado:'2000-01-01T10:00:00Z',expira:'2099-12-30T00:00:00Z',siguiente:1,
   pasos:[{indice:1,tipo:'simular',titulo:'Revisión',modulo:'Motor',riesgo:'<literal> Riesgo',rollback:'Volver al estado ficticio',estado:'pendiente',controles:['Verificación']},
   {indice:2,tipo:'simular',titulo:'Confirmación',modulo:'Motor',riesgo:'Confusión de registro',rollback:'Revisar el registro ficticio',estado:'pendiente',controles:[]}],
   historial:[]};
  const cad={...p,id:'VENCIDO',expira:'2000-01-02T10:00:00Z'};
  const nonDemo={...p,id:'NO-MOSTRAR',modo:'fisico'};
+ let pinState=initial;
  const fetch=async(route,opts)=>{
   const body=JSON.parse(opts.body);
   calls.push([route,body]);
   a.equal(opts.headers['X-Session'],'a'.repeat(64));
-  if(route==='/agente/panel-list')return {ok:true,json:async()=>({planes:[p,cad,nonDemo]})};
+  a.equal(opts.referrerPolicy,'no-referrer');
+  if(route==='/agente/panel-list')return {ok:true,json:async()=>({planes:[p,cad,nonDemo],pin:pinState})};
   pinClear.push(get('agente-pin').value);
-  return {ok:false,json:async()=>({error:'PIN no aceptado.'})};
+  pinState=failure.pin??{};
+  return {ok:false,json:async()=>({error:'PIN no aceptado.',...failure})};
  };
  const env={document:{getElementById:get,createElement:()=>new Element(),
-  querySelector:()=>({content:'a'.repeat(64)})},window:{addEventListener(){}},fetch,setTimeout:()=>({local:true}),clearTimeout(){}};
+  querySelector:()=>({content:'a'.repeat(64)})},window:{addEventListener(){},location:url,history:{replaceState(...args){history.push(args)}}},URLSearchParams,Date:clock??Date,fetch,setTimeout:()=>({local:true}),clearTimeout(){}};
  vm.runInNewContext(src,env);
- return {get,calls,pinClear};
+ return {get,calls,pinClear,history};
 }
 test('panel local de simulación no guarda ni precarga el PIN',()=>{
  a.match(html,/<meta name="titan-browser-session" content="__BROWSER_SESSION__">/);
@@ -59,4 +62,38 @@ test('caducidad y modo físico sin botones; aprobar conserva alcance, limpia PIN
  a.equal(get('agente-pin').value,'');
  a.equal(get('agente-confirmacion-error').textContent,'PIN no aceptado.');
  get('agente-cancelar').handlers.click();a.equal(get('agente-dialogo').open,false);
+});
+
+test('PIN con longitud mínima, rebote por demora y clave eliminada de la dirección',async()=>{
+ const lock={fallos:1,bloqueado:true,permanente:false,retryAfterMs:5000,retryAt:5000};
+ class Clock extends Date{static now(){return 100}}
+ const {get,calls,history}=fake({code:'PIN_WAIT',pin:lock},{},{pathname:'/agente/panel',search:'?clave=una-clave'},Clock);
+ await new Promise(resolve=>setImmediate(resolve));
+ a.deepEqual(history,[[null,'','/agente/panel']]);
+ const button=all(get('agente-planes')).find(x=>x.textContent==='Aprobar plan simulado');
+ button.handlers.click();
+ const submit=()=>get('agente-formulario').handlers.submit({preventDefault(){}});
+ get('agente-pin').value='12345';await submit();
+ a.equal(calls.length,1);
+ a.match(get('agente-confirmacion-error').textContent,/6 a 12/);
+ get('agente-pin').value='123456';await submit();
+ a.equal(calls.length,2);
+ a.match(get('agente-confirmacion-error').textContent,/PIN no aceptado/);
+ a.match(get('agente-pin-espera').textContent,/5 s/);
+ a.equal(get('agente-enviar').disabled,true);
+ a.equal(button.disabled,true);
+ get('agente-pin').value='123456';await submit();
+ a.equal(get('agente-pin').value,'');
+ a.equal(calls.length,2);
+});
+test('refrescar no evita un bloqueo permanente confirmado por el servidor',async()=>{
+ const hard={fallos:5,bloqueado:true,permanente:true,retryAfterMs:0};
+ const {get}=fake({},hard);
+ await new Promise(resolve=>setImmediate(resolve));
+ await get('agente-refrescar').handlers.click();
+ a.match(get('agente-pin-estado').textContent,/Reinicia TITÁN/);
+ const button=all(get('agente-planes')).find(x=>x.textContent==='Aprobar plan simulado');
+ a.equal(button.disabled,true);
+ button.handlers.click();
+ a.equal(get('agente-dialogo').open,false);
 });

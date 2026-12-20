@@ -3,20 +3,21 @@ const test=require('node:test'),a=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {once}=require('node:events');
 const iniciar=require('../iniciar.cjs');
-const cred={token:'a'.repeat(64),consulta:'b'.repeat(64)},browser='c'.repeat(64);
+const cred={token:'a'.repeat(64),consulta:'b'.repeat(64)},browser='c'.repeat(64),launch='d'.repeat(64);
 async function fixture(t){
- const b=fs.realpathSync(os.tmpdir()),root=fs.mkdtempSync(path.join(b,'titan-abc-'));
- const server=iniciar({root,runCatalog:()=>a.fail('No tocar hardware.'),agentDemo:{pin:'63581',credentials:cred,browserKey:browser,noTokenFile:true}});
+ const b=fs.realpathSync(os.tmpdir()),root=fs.mkdtempSync(path.join(b,'titan-abc-'));let clock=Date.parse('2026-12-20T14:00:00Z');
+ const server=iniciar({root,clock:()=>clock,runCatalog:()=>a.fail('No tocar hardware.'),agentDemo:{pin:'635819',credentials:cred,browserKey:browser,launchKey:launch,noTokenFile:true}});
  t.after(async()=>{await new Promise(r=>server.close(r));if(path.dirname(root)===b&&path.basename(root).startsWith('titan-abc-'))fs.rmSync(root,{recursive:true,force:true});});
  if(!server.listening)await once(server,'listening');
  const url='http://127.0.0.1:'+server.address().port;
+ a.equal((await fetch(url+'/agente/panel?clave='+launch)).status,200);
  const call=async(path,body,headers={})=>{
   const r=await fetch(url+path,{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(body)});
   return {status:r.status,...await r.json()};
  };
  const std=(name,args={},token=cred.token,route='/agente/mcp')=>call(route,{method:'tools/call',params:{name,arguments:args}},{Authorization:'Bearer '+token});
  const panel=(name,args)=>call('/agente/panel-'+name,args,{Origin:url,'X-Session':browser});
- return {root,std,panel,call,url};
+ return {root,std,panel,call,url,adelantar:t=>{clock=t;}};
 }
 test('A/B: coche virtual solo por el panel, procedencia agregada, y petición con respuesta humana separada',async t=>{
  const {root,std,panel,call,url}=await fixture(t);
@@ -41,24 +42,25 @@ test('A/B: coche virtual solo por el panel, procedencia agregada, y petición co
  a.equal(snapshot.pruebas[0].respuesta,'La captura de prueba aporta correcciones altas.');
  a.equal(snapshot.notas[0].autor,'IA');
  const journal=fs.readFileSync(path.join(root,'expediente agente.jsonl'),'utf8');
- a.doesNotMatch(journal,/WBAAB123456789012|63581/);
+ a.doesNotMatch(journal,/WBAAB123456789012|635819/);
 });
 test('C: una reproducción no autoriza escribir y la vuelta a la versión demo requiere PIN y copia de la sesión',async t=>{
- const {std,panel}=await fixture(t);
+ const {std,panel,adelantar}=await fixture(t);
  a.equal((await std('identificar-modulo',{modulo:'motor'})).status,200);
  await panel('virtual',{accion:'caso',id:'vanos'});
  const fake=(await std('preparar-adaptacion',{modulo:'motor'})).result;
- a.equal((await panel('aprobar',{id:fake.id,pin:'63581',alcance:'todo'})).plan.estado,'bloqueado');
+ a.equal((await panel('aprobar',{id:fake.id,pin:'635819',alcance:'todo'})).plan.estado,'bloqueado');
  await panel('virtual',{accion:'quitar'});
  const p=(await std('preparar-plan',{pasos:[{tipo:'adaptacion',modulo:'motor'},{tipo:'adaptacion',modulo:'motor'}]})).result;
- const done=await panel('aprobar',{id:p.id,pin:'63581',alcance:'todo'});
+ const done=await panel('aprobar',{id:p.id,pin:'635819',alcance:'todo'});
  a.equal(done.plan.estado,'terminado',JSON.stringify(done));
  const v=(await std('versiones')).result.versionesSimuladas.find(x=>x.modulo==='motor'&&x.estado===0);
  a.ok(v);a.equal((await std('preparar-vuelta-atras',{modulo:'cuadro',version:v.id})).status,409);
  const proposal=(await std('preparar-vuelta-atras',{modulo:'motor',version:v.id})).result;
  a.equal(proposal.estado,'propuesto');
- a.equal((await panel('aprobar',{id:proposal.id,pin:'4444',alcance:'todo'})).status,403);
- a.equal((await panel('aprobar',{id:proposal.id,pin:'63581',alcance:'todo'})).plan.estado,'terminado');
+ const error=await panel('aprobar',{id:proposal.id,pin:'444444',alcance:'todo'});a.equal(error.status,403);
+ adelantar(error.pin.retryAt);
+ a.equal((await panel('aprobar',{id:proposal.id,pin:'635819',alcance:'todo'})).plan.estado,'terminado');
  const restored=(await std('versiones')).result.versionesSimuladas.at(-1);
  a.equal(restored.estado,0);a.equal(restored.modulo,'motor');a.equal(restored.origen,'simulado');
 });
