@@ -28,7 +28,12 @@ test('el informe reúne cada módulo secuencialmente y solo opera en lectura', a
       active--;
       if (x.modulo === 'cuadro') throw Error('El módulo no responde.');
       if (x.accion === 'identificar')
-        return { ...x, identidad: { ID_SW_NR: '1000' }, variante: 'MS43' };
+        return {
+          ...x,
+          identidad: { ID_SW_NR: '1000' },
+          variante: 'MS43',
+          copia: { sha256: 'a'.repeat(64) },
+        };
       if (x.accion === 'leer-averias') return { ...x, averias: [] };
       return { ...x, lectura: [{ etiqueta: 'Régimen', valor: 800, unidad: 'rpm' }] };
     },
@@ -83,4 +88,42 @@ test('no atribuye a otro módulo averías ni canales con procedencia distinta', 
   assert.equal(r.modulos[1].averias, undefined);
   assert.equal(r.modulos[1].datosVivos, undefined);
   assert.match(r.modulos[1].motivo, /no corresponde a este módulo/);
+});
+
+test('un módulo que responde sin copia no se cuenta como leído completo', async () => {
+  const r = await recogerVehiculo({
+    catalogo: [{ id: 'motor', acciones: actions }],
+    ejecutar: async (x) =>
+      x.accion === 'identificar'
+        ? { ...x, identidad: { ID_SW_NR: '1000' } }
+        : x.accion === 'leer-averias'
+          ? { ...x, averias: [] }
+          : { ...x, lectura: [] },
+  });
+  assert.equal(r.modulos[0].estado, 'parcial');
+  assert.match(r.modulos[0].motivo, /sin copia comprobada/);
+});
+test('en Luces la recogida física simulada en prueba solo llama a averías y no inventa IDENT', async () => {
+  const llamadas = [];
+  const r = await recogerVehiculo({
+    modo: 'fisico',
+    confirmado: true,
+    catalogo: [{ id: 'luces', acciones: [{ id: 'leer-averias', fisico: true }] }],
+    ejecutar: async (x) => {
+      llamadas.push(x.accion);
+      return {
+        ...x,
+        variante: 'LSZ_2',
+        averias: [],
+        estadoLectura: 'verificada en el coche',
+        copia: { sha256: 'f'.repeat(64) },
+      };
+    },
+  });
+  assert.deepEqual(llamadas, ['leer-averias']);
+  assert.deepEqual(r.modulos[0].averias, []);
+  assert.equal(r.modulos[0].identificacion.variante, 'LSZ_2');
+  assert.equal(r.modulos[0].estado, 'parcial');
+  assert.match(r.modulos[0].motivo, /Identificación pendiente de ficha/);
+  assert.ok(r.modulos[0].copia.verificada);
 });

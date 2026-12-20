@@ -96,16 +96,17 @@ test('informe de vehículo en HTML y PDF protege sesión y no expone bastidor ni
   assert.match(html, /Datos simulados/);
   assert.match(html, /Número de pieza: [0-9]/);
   const [principal, anexo] = html.split('<section class="tecnica">');
-  assert.match(principal, /SGBD resuelto: LSZ/);
+  assert.match(principal, /Referencia de diagnóstico: LSZ/);
   assert.match(principal, /Fabricación: semana 24 de 2001/);
   assert.match(principal, /Fabricación: semana 37 de 2001/);
   assert.match(principal, /Software: 17/);
   assert.match(principal, /Software: 32/);
-  assert.match(principal, /SGBD resuelto: ZKE5\b/);
-  assert.match(principal, /Variante del módulo \(ID_VARIANTE\): ZKE5_LOW_LIN/);
-  assert.match(principal, /Perfil de GM5: Básico con LIN/);
-  assert.match(principal, /LIN: Presente según ID_VARIANTE/);
-  assert.match(principal, /Índice de codificación \(ID_COD_INDEX\):/);
+  assert.match(principal, /Referencia de diagnóstico: ZKE5\b/);
+  assert.match(principal, /Tipo de módulo: básico, con LIN/);
+  assert.match(principal, /Índice de codificación: 01/);
+  assert.doesNotMatch(principal, /Origen de la variante|ID_VARIANTE|ID_COD_INDEX|Presente según/);
+  assert.match(anexo, /ID_VARIANTE: ZKE5_LOW_LIN/);
+  assert.match(anexo, /ID_COD_INDEX: 01/);
   assert.match(principal, /Último borrado de averías: semana 5 de 2024 · simulación/);
   assert.match(principal, /Tensión de batería: 13,8 V · DME/);
   assert.match(
@@ -128,6 +129,39 @@ test('informe de vehículo en HTML y PDF protege sesión y no expone bastidor ni
       m[2],
     ]),
   );
+  const leidos = [...secciones.entries()].filter(([, dato]) =>
+    /Estado: (?:Respondió|Respuesta parcial)/.test(dato),
+  );
+  assert.equal(leidos.length, 6);
+  for (const [nombre, bloque] of leidos)
+    assert.match(bloque, /Copia comprobada \(SHA-256\): [a-f0-9]{64}/, nombre);
+  const luces = secciones.get('Luces · LSZ');
+  assert.match(luces, /Lectura de averías: sin confirmar en el coche/);
+  assert.match(luces, /Sin averías registradas/);
+  const huella = /Copia comprobada \(SHA-256\): ([a-f0-9]{64})/.exec(luces)[1];
+  const { createHash } = require('node:crypto');
+  const copias = fs
+    .readdirSync(path.join(root, 'copias'), { recursive: true })
+    .filter((rel) => rel.endsWith('.json'))
+    .map((rel) => fs.readFileSync(path.join(root, 'copias', rel)));
+  const copiaLsz = copias.find(
+    (bytes) => createHash('sha256').update(bytes).digest('hex') === huella,
+  );
+  assert.ok(copiaLsz, 'La huella de Luces tiene que corresponder a una copia real guardada');
+  const datosLsz = JSON.parse(copiaLsz);
+  assert.equal(datosLsz.modulo, 'luces');
+  assert.equal(datosLsz.modo, 'demo');
+  assert.ok(datosLsz.datos.identificacion.length);
+  assert.ok(datosLsz.datos.averias.length);
+  const repetir = await post('/taller/accion', {
+    modo: 'demo',
+    destino: 'coche',
+    modulo: 'luces',
+    accion: 'leer-averias',
+  });
+  assert.equal(repetir.status, 200);
+  assert.equal((await repetir.json()).copia.cambios, 'Sin cambios.');
+  assert.doesNotMatch(principal, /falta confirmar ALL_BLOCKS/);
   for (const nombre of ['Cuadro', 'Frenos DSC MK60', 'Climatización IHKA']) {
     assert.ok(secciones.has(nombre), nombre);
     assert.match(secciones.get(nombre), /Sin averías registradas/);

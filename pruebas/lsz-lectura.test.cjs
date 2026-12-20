@@ -52,7 +52,14 @@ function wk(runLsz) {
     catalog: modules,
     runLsz,
     runCatalog: () => assert.fail('Fuera del grupo LSZ'),
-    store: { registrar() {} },
+    store: {
+      registrar() {},
+      guardarCopia: () => ({
+        archivo: 'copias/Luces/copia de prueba.json',
+        sha256: 'a'.repeat(64),
+      }),
+      verificarCopia: ({ ref }) => Boolean(ref),
+    },
   });
 }
 test('LSZ: reintenta solo si el ECU devuelve JOB_STATUS no aceptado y para en la primera lectura válida', async () => {
@@ -73,6 +80,7 @@ test('LSZ: reintenta solo si el ECU devuelve JOB_STATUS no aceptado y para en la
     ],
   );
   assert.equal(res.averias[0].codigo, '10');
+  assert.match(res.copia.sha256, /^[a-f0-9]{64}$/);
 });
 test('LSZ: enlace, seguridad, variante ajena, contadores ambiguos y trabajos extra no se reintentan', async () => {
   for (const r of [

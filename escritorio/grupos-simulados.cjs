@@ -48,8 +48,7 @@ function crearResolutorSimulado(elecciones = { d_00d0: 'LSZ', d_zke_gm: 'ZKE5' }
 
 async function leerGrupoSimulado({ modulo, accion, modo, resolver, varianteAnterior }) {
   if (modo !== 'demo' || !esGrupoSimulado(modulo?.id)) return null;
-  if (accion !== 'identificar' && !(modulo.id === 'confort' && accion === 'leer-averias'))
-    return null;
+  if (!['identificar', 'leer-averias'].includes(accion)) return null;
   const g = grupos[modulo.id],
     archivo = g.nombre + '.grp';
   if (
@@ -83,6 +82,22 @@ async function leerGrupoSimulado({ modulo, accion, modo, resolver, varianteAnter
       ID_DATUM_JAHR: ficha.ano,
       ...(ficha.equipo ? { ID_VARIANTE: ficha.equipo } : {}),
     });
+  } else if (modulo.id === 'luces') {
+    // Muestras deliberadamente distintas: cero en LSZ y una avería en LSZ_2.
+    const unFallo = variante === 'LSZ_2';
+    rows[1].campos.F_ZAHL = '0';
+    for (let i = 1; i <= 8; i++)
+      rows[1].campos['F_ZAHL_BLOCK_' + i] = unFallo && i === 5 ? '1' : '0';
+    if (unFallo)
+      rows.push({
+        set: 2,
+        campos: {
+          F_ORT_NR: '10',
+          F_ORT_TEXT: 'Lampe: Leitungsunterbrechung',
+          F_HFK: '3',
+          F_ART1_TEXT: 'sporadisch',
+        },
+      });
   } else {
     // Solo datos ficticios. La semana/año corresponde al último borrado registrado,
     // no a la fecha de aparición de cada fallo ni a cuándo se ejecutó esta lectura.

@@ -204,10 +204,14 @@ test('informe de GM5 y LSZ conserva identificación, procedencia y semana sin af
   const informes = instancia(t);
   const r = informes.vehiculo(entrada);
   const html = informes.leer(r.html).toString('utf8');
-  for(const texto of ['Datos simulados', 'SGBD resuelto: LSZ', 'SGBD resuelto: ZKE5',
-    'resolución por grupo simulada', 'Variante del módulo (ID_VARIANTE): ZKE5_HIGH',
-    'Índice de codificación (ID_COD_INDEX): 05', 'Índice de codificación (ID_COD_INDEX): 03',
-    'Perfil de GM5: Confort','LIN: No consta en la lectura',
+  const [principal, anexo] = html.split('<section class="tecnica">');
+  assert.match(anexo, /origenVariante: resolución por grupo simulada/);
+  assert.match(anexo, /ID_VARIANTE: ZKE5_HIGH/);
+  assert.match(anexo, /ID_COD_INDEX: 05/);
+  assert.doesNotMatch(principal, /ID_VARIANTE|ID_COD_INDEX|origenVariante/);
+  for(const texto of ['Datos simulados', 'Referencia de diagnóstico: LSZ', 'Referencia de diagnóstico: ZKE5',
+    'Índice de codificación: 05', 'Índice de codificación: 03',
+    'Tipo de módulo: confort',
     'Último borrado de averías: semana 53 de 2020 · simulación.']){
     assert.ok(html.includes(texto),texto);
   }
@@ -218,6 +222,6 @@ test('informe de GM5 y LSZ conserva identificación, procedencia y semana sin af
   const invalid = informes.leer(informes.vehiculo(entrada).html).toString('utf8');
   assert.match(invalid,/Último borrado de averías: no consta una fecha válida/);
   assert.doesNotMatch(invalid,/semana 53 de 2021/);
-  assert.match(invalid,/Perfil de GM5: Básico con LIN/);
-  assert.match(invalid,/LIN: Presente según ID_VARIANTE/);
+  assert.match(invalid,/Tipo de módulo: básico, con LIN/);
+  assert.doesNotMatch(invalid,/Presente según ID_VARIANTE/);
 });
