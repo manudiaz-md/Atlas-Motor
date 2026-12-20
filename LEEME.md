@@ -82,3 +82,4 @@ Los ejemplos están en `ejemplos/`. Usar alias corto, no VIN ni matrícula. `lei
 En la nube: `node --test pruebas/prueba.cjs` (23 pruebas, DOM y lienzo simulados); `PYTHONPATH=herramientas python3 -m unittest discover -s pruebas` (10 pruebas de archivos). No se ha verificado en Windows, con vehículos o con un navegador gráfico real. Revisiones y links: [auditoría inicial](docs/AUDITORIA.md).
 
 - [Ampliación de Rev 6 a ocho módulos E46](docs/ampliacion-e46-rev6.md): inventario, fichas pendientes y ensayos sin hardware.
+- [Preparación de codificación E46](docs/codificacion/fase-3-e46.md): lectura de trazas, evidencia DATEN y comparación sin escritura.

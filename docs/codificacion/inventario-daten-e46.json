@@ -1,0 +1,1018 @@
+{
+  "version": 1,
+  "origen": "Instalación local en DESKTOP-OU8CJH9; evidencia estática, sin coche ni escritura.",
+  "huella": {
+    "algoritmo": "SHA-256",
+    "normalizacion": "JSON UTF-8 de tripletas [nombre, bytes, SHA-256] ordenadas por nombre ordinal; sin marcas de tiempo ni rutas."
+  },
+  "ncs": {
+    "ruta": "C:\\NCSEXPER\\DATEN\\E46",
+    "recuento": 153,
+    "hashes": 152,
+    "sha256": "F1A6F4577497D1D82CC1AFFF96F01863A650B272B76765D6CC71DF8BC72C03AE",
+    "archivos": [
+      {
+        "nombre": "ALC_DS2.C04",
+        "bytes": 6265,
+        "sha256": "0699AE4D2F9D7F513A66A941D96B6A993947053DC7C3B28E955C46F58BB6D2B9"
+      },
+      {
+        "nombre": "ALC_DS2.C05",
+        "bytes": 10924,
+        "sha256": "74E2D23B6CDD74F45CF42D8D0ED42EF9B69E80CA88B702E3E0DDFCAB97DC8B5C"
+      },
+      {
+        "nombre": "ALC_DS2.C06",
+        "bytes": 13008,
+        "sha256": "2C06B78A97AF545A0140DC77C1F5D529988F33886CE025AC36832B9EC13838BD"
+      },
+      {
+        "nombre": "ALC_KWP.C07",
+        "bytes": 18894,
+        "sha256": "47CFE76E8336C9935EB57F7AE25FB516C654A234D5E3493DE323B836AD6F0E22"
+      },
+      {
+        "nombre": "BIT.C01",
+        "bytes": 1709,
+        "sha256": "4D90700501EA65BC91389189886643B363ED9D4D18570455811A8A1BD1BEFAEE"
+      },
+      {
+        "nombre": "BR_REF.DAT",
+        "bytes": 898,
+        "sha256": "27C010E0CC22506EC31E9E7111A4A1FEE25AB51D7BEEEDB00310727842205567"
+      },
+      {
+        "nombre": "BTM_E46.C01",
+        "bytes": 1640,
+        "sha256": "F598D4D2764ACA514B4B3AD81108FA73B136591B5B3BFFC9BD4F8A5AC8AD307B"
+      },
+      {
+        "nombre": "CVM2E.C03",
+        "bytes": 6829,
+        "sha256": "3D3A267B8A2568E05E9B6D37C8B844EE9D2B64C69BD34943D8CB94D6097DF965"
+      },
+      {
+        "nombre": "CVM_e46.C04",
+        "bytes": 5938,
+        "sha256": "6E7FA026E3B4D959C11185030A71DE5F29270F5913D3316CDABAF6A174E737B8"
+      },
+      {
+        "nombre": "DSC5_7.C13",
+        "bytes": 1451,
+        "sha256": "BDA900958EB8D1170C6156571FE6AD975126139311BC0A3D764281550FAC47C9"
+      },
+      {
+        "nombre": "DSC5_7.C16",
+        "bytes": 1490,
+        "sha256": "BAF5777F2515E4EC0D9F58FBAD36164253C04916BE73D432B0D869163E4833C1"
+      },
+      {
+        "nombre": "DSC5_7.C17",
+        "bytes": 1562,
+        "sha256": "4B3D7237473628EAA12DECFD582226D55112BD698551B908BC61FFE2F2C70614"
+      },
+      {
+        "nombre": "DSC5_7.C19",
+        "bytes": 1600,
+        "sha256": "35A5246F53968FA2D8EADA8C58431D6E9900CF4924D1FEFB3A5AB2A38C0CC339"
+      },
+      {
+        "nombre": "E46AEDOC.000",
+        "bytes": 199883,
+        "sha256": "08D879B3430066B8D23FC6AF9DC1E563A957867EBA691637FFC3E500F3D81C81"
+      },
+      {
+        "nombre": "E46AT.000",
+        "bytes": 140635,
+        "sha256": "C725BF5C6EAC313DCD51DF1FE64ED418F6650BFD0AF36735D3BE175BBE8B70C9"
+      },
+      {
+        "nombre": "E46AT.K00",
+        "bytes": 14604,
+        "sha256": "EE5D412B8E4607143C98789E25820B818F836573E9393C6CC0DE95587172199F"
+      },
+      {
+        "nombre": "E46AT.M00",
+        "bytes": 5817,
+        "sha256": "7E446C057B8F73A700D71125717381C0BB2A2441AD49ED2999193A58BC18888E"
+      },
+      {
+        "nombre": "E46AT.ZUS",
+        "bytes": 22449,
+        "sha256": "AEDB404D0BB4E540BDAC75A81E3E5AFFA8FCFCF63EAB763D26D8428ED4587755"
+      },
+      {
+        "nombre": "E46AUSBL.H00",
+        "bytes": 59,
+        "sha256": "D642592BD06CF8ECF83061B1400D42988E24E14548052508F6492C8F7823E836"
+      },
+      {
+        "nombre": "E46CVT.000",
+        "bytes": 90368,
+        "sha256": "41F595E5286AD48DF508E536D09252EA87899CC14E11889713493F0945E462B1"
+      },
+      {
+        "nombre": "E46SGET.000",
+        "bytes": 8113,
+        "sha256": "0DEF780102E0234F4B2AE62F8B6F6F9E12CC02DB5EE833C19A4AFE33BA36F853"
+      },
+      {
+        "nombre": "E46SGFAM.DAT",
+        "bytes": 2282,
+        "sha256": "9E0802405244E695BF0C7DA8CBC03A23A38573B431DF20583B56660D3528E2E2"
+      },
+      {
+        "nombre": "E46SGVT.000",
+        "bytes": 4358,
+        "sha256": "FD5BFE563FD295AFC635299B5052072D975813D2542D57CA367BE6EF835863FD"
+      },
+      {
+        "nombre": "E46ZCSUT.000",
+        "bytes": 3299,
+        "sha256": "583A9FEAF84E23A3883E899F81EB72365DC1987BF9246FFDA522833E7ED89EE5"
+      },
+      {
+        "nombre": "E46ZST.000",
+        "bytes": 83955,
+        "sha256": "091E9BE545B9380E12C580C5A28BCE54B130DD064B2732704334FE3E3BB1CFBC"
+      },
+      {
+        "nombre": "E46ZST.K00",
+        "bytes": 19444,
+        "sha256": "395E1F0777B43AF4534BEDCEC7299BEE1BC8B28BD1DD197A7ECEB43DFE29F290"
+      },
+      {
+        "nombre": "E46ZST.M00",
+        "bytes": 22514,
+        "sha256": "281EC639B442A134122772D05827B0A6F1C482583CEDA5BCA6ABF11A6525F145"
+      },
+      {
+        "nombre": "E46_CONF.BAP",
+        "bytes": 1338,
+        "sha256": "BC220E5FA9CE7C4A6D262B2A5A219CE0A0863A58868EC8AA2314384638BE25BC"
+      },
+      {
+        "nombre": "EK924.C10",
+        "bytes": 1358,
+        "sha256": "EFDB9AF83336779DA07E44581D420A8DB1609DAA3CEEF9D70184C1F7631CD8C3"
+      },
+      {
+        "nombre": "EK924.C11",
+        "bytes": 1393,
+        "sha256": "FFA7E3BEB657D1652A5416B5358672EB1588862FBF07EBB04B276DBC6DFA6A6A"
+      },
+      {
+        "nombre": "EK924.C12",
+        "bytes": 1393,
+        "sha256": "182202F2F340836D62C8CCB6922E6F90D33DE8F9C4923E748F3A47273868E2A4"
+      },
+      {
+        "nombre": "EKB945.C0C",
+        "bytes": 1394,
+        "sha256": "798D1054CDC81C02C1C19AC020B3809133E0DDE02E276F8BFBD68C875F79E75D"
+      },
+      {
+        "nombre": "EKP_DS2.C01",
+        "bytes": 2548,
+        "sha256": "762168ADEF25973C8E6F22821C8DF8B40E893DCDFA66D3D3E363619B893420A2"
+      },
+      {
+        "nombre": "EKV946.C0A",
+        "bytes": 1507,
+        "sha256": "30D5189F3BA868CA70CE8094F6C4681532568A86EB0BD4CC277F1C442735FE24"
+      },
+      {
+        "nombre": "FGR2.C05",
+        "bytes": 2777,
+        "sha256": "69CF92C1BACB7AFF2B024B3B4C8EB33A8A293C4BB03004FEE14C002C8A6C893D"
+      },
+      {
+        "nombre": "FTM_E46.C01",
+        "bytes": 1647,
+        "sha256": "7CA09CEE2C29DA66317B96C01A46314FBCD6F03211A5D4A59AC2D4C8EC4ACD61"
+      },
+      {
+        "nombre": "GM5.C01",
+        "bytes": 4966,
+        "sha256": "970D59DA2CA9D5FDB5F52EC0CFE8A323C82836144FE8E75B1954A6CC5D0A8B8C"
+      },
+      {
+        "nombre": "GM5.C02",
+        "bytes": 5289,
+        "sha256": "FB61F0BDB13285EDE2CB14752AA2DD72CD3AD33091BE8CEE77C33E8FD5AE8E96"
+      },
+      {
+        "nombre": "GM5.C04",
+        "bytes": 11172,
+        "sha256": "12B65912C72A8AE6BAFCB44D73F7F9E94D6EBE5249CA7B6B35715B9AAFE965C5"
+      },
+      {
+        "nombre": "GM5.C05",
+        "bytes": 12120,
+        "sha256": "E6BC13EB88A63195CC408857D219FE93FA37C50C0E5B4737D99B00E128723B85"
+      },
+      {
+        "nombre": "GM5.C06",
+        "bytes": 11962,
+        "sha256": "6C3617151D06B79EF17812AE69767183BDFED57778C43A809E5AC30836DA31B4"
+      },
+      {
+        "nombre": "GT.C01",
+        "bytes": 1390,
+        "sha256": "5D0D6C4AA0357B60789332B8770B94394FDB25065214EF7B93FEB038612BF317"
+      },
+      {
+        "nombre": "GT.C02",
+        "bytes": 1785,
+        "sha256": "6BE6D6353C620623CB197F5CF7B3EDF3D545719518DDBDC4D9DA272327C160B6"
+      },
+      {
+        "nombre": "GT.C03",
+        "bytes": 1803,
+        "sha256": "C3A40909E5E997DA6AFD45D57256A24C11DE0EB3A7F46FACBCC231A2820B485C"
+      },
+      {
+        "nombre": "GT.C04",
+        "bytes": 1886,
+        "sha256": "CA4CF5EC7DB1FA774EE4344891C400A4F0D07CF5C8BECE6224491301E8EAE28A"
+      },
+      {
+        "nombre": "GT.C05",
+        "bytes": 1933,
+        "sha256": "FCE58798545C34519C1BCDD0960B1816767F381E5B86B81F279D7F2D6DB27354"
+      },
+      {
+        "nombre": "GT.C06",
+        "bytes": 2474,
+        "sha256": "212D07360DD4F6EE0A0A73C22893A0B12E71DA8F2DF3A6A7A4B256D102E0E7B0"
+      },
+      {
+        "nombre": "GT.C07",
+        "bytes": 2552,
+        "sha256": "5414CA60CA4E51042C35F627708FA94D901D2C0ED894ADDE09197BFF319FE2E2"
+      },
+      {
+        "nombre": "GT.C08",
+        "bytes": 2591,
+        "sha256": "FE876746530E2E51327753F615E06E39D97769417BF903C8B7E50E2E12D1FAA8"
+      },
+      {
+        "nombre": "IHKR_E46.C01",
+        "bytes": 3123,
+        "sha256": "25727AEB5EFD23F603BD67E47B55719AF3067934159B0F7098EC1405312F41BB"
+      },
+      {
+        "nombre": "IHKR_E46.C12",
+        "bytes": 3288,
+        "sha256": "B79D893F87BFF3167BAF3BDC59697445FB876B7EA45E9F97464A6CDEA96F3FC0"
+      },
+      {
+        "nombre": "IHKR_E46.C13",
+        "bytes": 3399,
+        "sha256": "95761E4EB454E31AE643D18F33D706DE19A0D3695D7CE6801AB70D51D794AF37"
+      },
+      {
+        "nombre": "IHKR_E46.C14",
+        "bytes": 3471,
+        "sha256": "45BD89ADB15CB30DEDCB58A5240DAF668967205612B57C1EE4DBA9AAD17CAB05"
+      },
+      {
+        "nombre": "IHK_E46.C01",
+        "bytes": 4147,
+        "sha256": "5E3EA6CD21D357A1BB1DEC03D63D0D697846640EF199E41612386DC9C22874CB"
+      },
+      {
+        "nombre": "IHK_E46.C02",
+        "bytes": 5014,
+        "sha256": "80123275EB7335E94EFA1C91BD7E2269CC2354CF0422BE4DE0A6F5D6FA7649F7"
+      },
+      {
+        "nombre": "IHK_E46.C03",
+        "bytes": 4788,
+        "sha256": "15C5E4877685BCAEFDCA133EA75719B8BE8BAD50E906A39B033C6479247F8E00"
+      },
+      {
+        "nombre": "IHK_E46.C14",
+        "bytes": 4820,
+        "sha256": "734BD8CF15F46003702DA27941B91805EDAEAE37E610C4869BAE56FD40F0F248"
+      },
+      {
+        "nombre": "IHK_E46.C15",
+        "bytes": 4820,
+        "sha256": "2FDD0D878FA77C2D2CCC01EF69B8382E5513DBD4BABE74AD8B8CE9B1368E8C5D"
+      },
+      {
+        "nombre": "IHK_E46.C16",
+        "bytes": 4863,
+        "sha256": "21E8C03C87CB35B7565C08E6DEC6281183E0EB4333E5B8289080A10A551BA66E"
+      },
+      {
+        "nombre": "IHK_E46.C17",
+        "bytes": 4863,
+        "sha256": "CE5A0198F929034F71F5D756DB230D798BCA5A5B0D057F5F6B93E5607E2493AF"
+      },
+      {
+        "nombre": "ITT_DSC3.C05",
+        "bytes": 2196,
+        "sha256": "446552545F0102853208E9D7AE0275DAB75C93F8D4B7784B7DD906A330800098"
+      },
+      {
+        "nombre": "ITT_DSC3.C06",
+        "bytes": 2307,
+        "sha256": "4402A33E23629321FEC4B8BF6B454FC0AF40E8C239E0256027620AB561BBBA78"
+      },
+      {
+        "nombre": "ITT_DSC3.C07",
+        "bytes": 2367,
+        "sha256": "D39FC9076D5928D97A4102E341EC45245992DA86CB2C412EC5B7FD3F9A228F5E"
+      },
+      {
+        "nombre": "ITT_DSC3.C08",
+        "bytes": 2259,
+        "sha256": "5459DBF0F7BB02049C180E2F5E680582C5D044E1B9AF281325E3FAD17319CD76"
+      },
+      {
+        "nombre": "ITT_DSC3.C09",
+        "bytes": 2367,
+        "sha256": "3AAE6A94F31080EDF954BBCF32297196D8BBB413763ECDED89E65FED01C21E0B"
+      },
+      {
+        "nombre": "KMBE46M3.C20",
+        "bytes": 9022,
+        "sha256": "9161666FAB6575BF1C9570818C3C6A9893E3AA22CE108C4068864AE673752AC0"
+      },
+      {
+        "nombre": "KMBE46M3.C21",
+        "bytes": 9021,
+        "sha256": "CDCC6760CD5E82B1B664869D207688597D1E94F8EB1D07BAD076805FFEDBD99C"
+      },
+      {
+        "nombre": "KMBE46M3.C22",
+        "bytes": 9070,
+        "sha256": "6237BDBEC2936D2029D6CEFEF3F028D8D2E5D0ECD396D63FC31AE03150863A55"
+      },
+      {
+        "nombre": "KMBE46M3.C23",
+        "bytes": 8719,
+        "sha256": "06834D8733C1FC198785DAEDBC19E3242DD1E50C8B6AE3DB6AFE9844CA2F166E"
+      },
+      {
+        "nombre": "KMBE46M3.C24",
+        "bytes": 8789,
+        "sha256": "57142398139F67D009A2F0681FE8384174AB51C8937AA77D818210E56A848254"
+      },
+      {
+        "nombre": "KMB_E46.C02",
+        "bytes": 10586,
+        "sha256": "0C8F55B7DA86EFB2F9AD1DE312EE43F620673C2E42A55EE0CA2F4128A308ACA2"
+      },
+      {
+        "nombre": "KMB_E46.C03",
+        "bytes": 13434,
+        "sha256": "9C4EDF6B2CE082A7338CFB6BAFDF35449A08E9E01A29DA824DB2E17B3D83D07F"
+      },
+      {
+        "nombre": "KMB_E46.C04",
+        "bytes": 16029,
+        "sha256": "EFC4CDFF5BB2F95B484BC2C27C626847C303D2F572BA48C33E44D76BA8F2D40D"
+      },
+      {
+        "nombre": "KMB_E46.C05",
+        "bytes": 16017,
+        "sha256": "272F850C3D92584F2F1BF7C5621BFE7101E2ADB841E825F25532753DFA441595"
+      },
+      {
+        "nombre": "KMB_E46.C06",
+        "bytes": 17261,
+        "sha256": "C67E41A35F450C2E4C66EF06322E88427E701D75ABD8B58A30406F356B7B31F4"
+      },
+      {
+        "nombre": "KMB_E46.C07",
+        "bytes": 14181,
+        "sha256": "EBC6A2543EBB2919EA6FFB1E671EA5BCE2C113C5A0399DC2658A63FC67CAE9DA"
+      },
+      {
+        "nombre": "KMB_E46.C08",
+        "bytes": 14899,
+        "sha256": "A6196CA3831CD8AFA00B0F9A6414307628A37C8B1C9A3292318B98942E5E7F0C"
+      },
+      {
+        "nombre": "LADEN.BAT",
+        "bytes": 25522,
+        "sha256": "33EAD200E61DED5BBBA4D6F132B0F446893160CDDEF5D6D47F53B06D3ADD18EE"
+      },
+      {
+        "nombre": "LSZ.C26",
+        "bytes": 7277,
+        "sha256": "43020BFA80EFCB8AAC9A0A28823AE72834958D55CBA0E42E07D866FCFEC6A2A8"
+      },
+      {
+        "nombre": "LSZ.C27",
+        "bytes": 8696,
+        "sha256": "1C4136F6C585E3167BBF356812CDD34425DE0DE7FFA6B4B1FA7E39214A6B5DC1"
+      },
+      {
+        "nombre": "LSZ.C28",
+        "bytes": 7617,
+        "sha256": "7EE10E034198E5672F437084C3FEA8D12DDBAE1DCA44285E9DF47E3FE190B7A6"
+      },
+      {
+        "nombre": "LSZ.C29",
+        "bytes": 8775,
+        "sha256": "63935758CF81715F37041B88ECCDC1AE0D9FDA7E59AF3C46C0A61CAF2BE021C8"
+      },
+      {
+        "nombre": "LSZ.C31",
+        "bytes": 13452,
+        "sha256": "BEA5A2F7357EE25E565ADB57C2809D83F3A71CFB2A2C7FADD411F67620F9183F"
+      },
+      {
+        "nombre": "LSZ.C32",
+        "bytes": 13928,
+        "sha256": "27F6CBE0CE3D02BFD7AB4706B315790E8D092DCF6E4C2C26A74D18450AF917AC"
+      },
+      {
+        "nombre": "LSZ.C34",
+        "bytes": 15945,
+        "sha256": "299ECAB42F7B6AB6683B024CBBA6A3A3C681B4F7532EBD60C5D41EEF0B7DC9E2"
+      },
+      {
+        "nombre": "LSZ.C35",
+        "bytes": 15928,
+        "sha256": "FF446369743151BBE89545699427018D891C9E412B9C5C48C5052AC85D1DBA01"
+      },
+      {
+        "nombre": "LSZ.C36",
+        "bytes": 16660,
+        "sha256": "9EF88B35E264489DDD2EE854DB1FF7B040EADF514C3334A0450E7971B132993B"
+      },
+      {
+        "nombre": "LSZ.C37",
+        "bytes": 16163,
+        "sha256": "C9FC7ED12B17876DA5A7E0D60D4FDDD3BA3C78DC0B70BECBFC7841A08787C976"
+      },
+      {
+        "nombre": "LWS5.C01",
+        "bytes": 3331,
+        "sha256": "9F8DF5E4E34817C5B5077BA207864A9143C518A72489E5680FBD9AF28F23ACE0"
+      },
+      {
+        "nombre": "MIR.C01",
+        "bytes": 1821,
+        "sha256": "3481871C3558007C1E918EF5BA137B01864BEBB43B9683EBC4517A1E17CD0078"
+      },
+      {
+        "nombre": "MK20E_I.C02",
+        "bytes": 2060,
+        "sha256": "470036D6E4C574A94AE9C1AEBD075115847B55E9210AB714F06A6159F4B10D1E"
+      },
+      {
+        "nombre": "MK20E_I.C03",
+        "bytes": 2000,
+        "sha256": "196AE9128258927ECFCCF9F730069C257FF1608268FD977DD57FA4DEF2C8F758"
+      },
+      {
+        "nombre": "MK20E_I.C04",
+        "bytes": 2012,
+        "sha256": "B4B8EF10B33B0E78D66597AB9FFDCC86C76224C04F439009E3D28775079B4169"
+      },
+      {
+        "nombre": "MK20E_I.C05",
+        "bytes": 2008,
+        "sha256": "0C7BE86ABFFD50F7F703662F474F3DDDEF2A629897001B64AE5F042CEF2BEBA1"
+      },
+      {
+        "nombre": "MK60.C01",
+        "bytes": 2782,
+        "sha256": "E527FCAA48F99F0E25F3620DC89F8C70B04A4AFCA647192853677B70D2542C77"
+      },
+      {
+        "nombre": "MK60.C03",
+        "bytes": 2890,
+        "sha256": "71FBAEAF1D64F51A887627B4084B5A2AE51522C43CF6F44A0EA59EF7CAF81663"
+      },
+      {
+        "nombre": "MK60.C04",
+        "bytes": 2991,
+        "sha256": "53FC4B692DFA2FACBF7ADB9EFEC35FD916DF5E3EE248C843BFF932490769D163"
+      },
+      {
+        "nombre": "MK60.C05",
+        "bytes": 2991,
+        "sha256": "02B2AE192C6C627DCC53DC959840EED88E518A3AB223F543C01FE8E5EFF04763"
+      },
+      {
+        "nombre": "MK60.C06",
+        "bytes": 2488,
+        "sha256": "CF1FF92EEF934CB3EF02A0A8BD57EDB198E2CFF18701A021C0691F1082B8F122"
+      },
+      {
+        "nombre": "MK60.C09",
+        "bytes": 2974,
+        "sha256": "788FB8C44FFDCD758F0E1990120D22E6173AE06863A89D93144070D6A7227F6D"
+      },
+      {
+        "nombre": "MK60.C10",
+        "bytes": 2986,
+        "sha256": "63813F473FC020E2F01572556265AECDA8753A195A66F63BDEEC24BA0B0282D6"
+      },
+      {
+        "nombre": "MK60.C12",
+        "bytes": 3037,
+        "sha256": "643549CA353709EF0D5F47D80B523384D6FD7AC71E46256CF0EFE8F77664EBBA"
+      },
+      {
+        "nombre": "MK60.C13",
+        "bytes": 3056,
+        "sha256": "3408E835F9960AAF026B86265214744000E5CCD6DE3770E52422ED9879D2F295"
+      },
+      {
+        "nombre": "MRS2.C07",
+        "bytes": 6913,
+        "sha256": "651F93F51175F1835117A7132E6868DEF951A217450DA7A2F910A0D6D912BA2D"
+      },
+      {
+        "nombre": "MRS3.C31",
+        "bytes": 6368,
+        "sha256": "C0617222E674003031D9095EFB720425D78215C16B2550AF07DEFD8A739DBEC1"
+      },
+      {
+        "nombre": "MRS4_16.C29",
+        "bytes": 9589,
+        "sha256": "749A187DFCB01A14A12B807D781344899DB2B92863548B086A4B63C13C4B9E99"
+      },
+      {
+        "nombre": "MRS4_16.C32",
+        "bytes": 9617,
+        "sha256": "B00F28142628E9D3F1E96086AD3F5DF75CBE7A4F6DFD5A6673027E572FA5B46A"
+      },
+      {
+        "nombre": "PDC.C01",
+        "bytes": 4253,
+        "sha256": "BC19919D46334CDAE23709872DFDD7A29B184EC608FF1B000864DFD9CD6D7028"
+      },
+      {
+        "nombre": "PDC.C02",
+        "bytes": 4253,
+        "sha256": "16758E6FAB691359E91B2DC109B88F85D6C2D7DC1687918D032BA8867A00E9FC"
+      },
+      {
+        "nombre": "PDC.C03",
+        "bytes": 7672,
+        "sha256": "278A8A3FFE4AF064E3BDD0FA69E36AC7D55289493061B272111416661D9D0779"
+      },
+      {
+        "nombre": "RA_CD43.C01",
+        "bytes": 1701,
+        "sha256": "E6FC36131BCE856934A587DCC8035DE97E3C827DE69E9590B3E284F6207ECFA8"
+      },
+      {
+        "nombre": "RA_NG.C01",
+        "bytes": 2092,
+        "sha256": "B7377E367EED3EA5C46CFC4D0F0F557CA5C77E3515988A6625E24D384023E63F"
+      },
+      {
+        "nombre": "RA_NG.C02",
+        "bytes": 1973,
+        "sha256": "259E7821ED780D54B64EE247039BE08CE6DE2B71F570AC58549338A7A5A473DD"
+      },
+      {
+        "nombre": "RDC.C01",
+        "bytes": 1421,
+        "sha256": "84E36174BDB8A14AB63103992A5067285A09702E2A440542621C6D7D4A836C44"
+      },
+      {
+        "nombre": "RLS.C02",
+        "bytes": 1649,
+        "sha256": "4EA43767BE2CEF279846EE36FE3D230E9712C399347A99A4291D8EF493A8DB55"
+      },
+      {
+        "nombre": "SELECT.ASC",
+        "bytes": 791,
+        "sha256": "DFB530D238B7D84CCB86AD97C8D1946C7EC6C98210605559194E01BA5FDE0CF8"
+      },
+      {
+        "nombre": "SELECT.DAT",
+        "bytes": 1004,
+        "sha256": "8C903210939F62AB724B7D5ABCA604FA38D12CED3AD75B607E2BEEA375182E95"
+      },
+      {
+        "nombre": "SHD.C01",
+        "bytes": 1758,
+        "sha256": "1B9AA8677850A3CA94C798F7A17F173EE4D1FB59D24F1398BBBFCE8C9900AAFF"
+      },
+      {
+        "nombre": "SHD.C02",
+        "bytes": 1815,
+        "sha256": "416ED4FA787E4EFCD9660A6E7A532C24605EC83FC7B81B15D292B5863482A7C7"
+      },
+      {
+        "nombre": "SHD.C03",
+        "bytes": 1869,
+        "sha256": "A2807B2C7E6E70252D0901F872E17E300373D62828225477DDAF9CED2B147D73"
+      },
+      {
+        "nombre": "SHD.C04",
+        "bytes": 1827,
+        "sha256": "BE89B6E3B61936BFDF6C9C8B62BFE0835FB375BF9430072DEC88605A4ADF9968"
+      },
+      {
+        "nombre": "SMCDS_LI.C04",
+        "bytes": 10659,
+        "sha256": "89C6E963182EF372061052CAE4006E8C60325554FFC68DEC244983C9A99FB9F4"
+      },
+      {
+        "nombre": "SMCDS_LI.C06",
+        "bytes": 11813,
+        "sha256": "D24F4D57D4E91C2285E7982324CB9BAA6A84B2F66E5FED8B4660A9AD2F845A56"
+      },
+      {
+        "nombre": "SMCDS_LI.C07",
+        "bytes": 14145,
+        "sha256": "92FFDE57D72C2357883A19DBBC79251FA1435284EB6107042AC6642D74544000"
+      },
+      {
+        "nombre": "SMCDS_RE.C04",
+        "bytes": 10689,
+        "sha256": "4F26596A1A9B6AE01C588DA2433C48020EF0EDE8BBA4E0A6BF694DA52C22FFD4"
+      },
+      {
+        "nombre": "SMCDS_RE.C06",
+        "bytes": 11830,
+        "sha256": "06BFB26720DEE165F15BF28731EA5D7D6F3C7A1908F05788C7E066D4DD1BF1FD"
+      },
+      {
+        "nombre": "SMCDS_RE.C07",
+        "bytes": 14187,
+        "sha256": "E4317632F854666470168C8DFF446405461D7944E53AAFDAB154A1C02DECACD7"
+      },
+      {
+        "nombre": "SM_E46.C01",
+        "bytes": 1328,
+        "sha256": "6A4877A4A9C8FCEA12E7C19B6437B86A2127882DBC152DF12E7322B56E24A6AE"
+      },
+      {
+        "nombre": "SWTASW06.dat",
+        "bytes": 4355,
+        "sha256": "6862062012B6C24AC2283CA2B3F88AB2F66DB3A00BF11F05515205EE277BC996"
+      },
+      {
+        "nombre": "SWTFSW06.dat",
+        "bytes": 54635,
+        "sha256": "572873487E0C8F9DF2AAEEC61C553E711FDE66FC4C45D04BFA2B08F471C4DEC8"
+      },
+      {
+        "nombre": "SWTPSW06.dat",
+        "bytes": 23054,
+        "sha256": "614B858F0750DF12FE43974BA5AE56011C5D25D92B34494032B08590211642EA"
+      },
+      {
+        "nombre": "TCU_IBUS.C01",
+        "bytes": 3083,
+        "sha256": "923D15B297E06FC03BA90DFEAD84FF19D00EC54C6EC45F68B8EFDA866970CDF4"
+      },
+      {
+        "nombre": "TCU_IBUS.C02",
+        "bytes": 3294,
+        "sha256": "8EF3862AA3C6BBE1513E8B1508EF09663347DB5399CDAB2225CC65D4636A80FC"
+      },
+      {
+        "nombre": "TCU_IBUS.C03",
+        "bytes": 3230,
+        "sha256": "449FB377828C73B0BEE096D820207BF9CB252B54AE803496E345924D0A54969A"
+      },
+      {
+        "nombre": "TCU_IBUS.C04",
+        "bytes": 4614,
+        "sha256": "154BD363EC76C9AA6052FCE7363739BE2010E3F58B66C90AAB4CB6CC22360D74"
+      },
+      {
+        "nombre": "TCU_IBUS.C05",
+        "bytes": 4904,
+        "sha256": "9C1BFE2FB6C22658B867BF964FDEE4CC09584BDDF4D27CFB2140515457EE6670"
+      },
+      {
+        "nombre": "TCU_IBUS.C06",
+        "bytes": 4636,
+        "sha256": "68A0DF5C050BACA246660E09858A3A8F468029B5F48B3E9116282492412F6196"
+      },
+      {
+        "nombre": "TCU_IBUS.C07",
+        "bytes": 5107,
+        "sha256": "6DD569DA577EF04DC0E4885B9EF1AB6166728231A4906D3545425C26071974B9"
+      },
+      {
+        "nombre": "TEL.C02",
+        "bytes": 1899,
+        "sha256": "44897EB6BC8C587158586232F934EE5857DB811344299FFA8905F0CB8A1C065C"
+      },
+      {
+        "nombre": "TEL_US.C01",
+        "bytes": 1697,
+        "sha256": "F03CFC9C607CFFC7D7097869A0C95A07906C26EB27F9697DD03C11463A8602B3"
+      },
+      {
+        "nombre": "TV2.C02",
+        "bytes": 1411,
+        "sha256": "287206C781C1F5837B294796736714A39A88BF5CB2FE6D9989BDEF48106325DD"
+      },
+      {
+        "nombre": "TV2.C03",
+        "bytes": 1527,
+        "sha256": "2809BB6A84AF4F2D240307EC61CA93C12CA89BE644308DBB00055D3DFF9B16E0"
+      },
+      {
+        "nombre": "UEB2.C01",
+        "bytes": 1422,
+        "sha256": "91579A0E1D2D9845C0C822A366EF7CB2CB0B15C1088668E3B385D48A9880CB79"
+      },
+      {
+        "nombre": "ULF.C01",
+        "bytes": 10155,
+        "sha256": "754C9FFD67F77DBEB5C9EC0A12FB95D18497323B09733D6D475E0AFA86297B53"
+      },
+      {
+        "nombre": "ULF.C02",
+        "bytes": 15079,
+        "sha256": "2AFB61AA7BCC5D2CF27368A582C6120D6CE5FED1525BFA82F10114FA5C86E2D1"
+      },
+      {
+        "nombre": "ULF.C03",
+        "bytes": 16339,
+        "sha256": "7D9AF5F6513D6FB089C83E0192A4692B0E0BE4FBCD02D4536F85F35CEDC26BC9"
+      },
+      {
+        "nombre": "ULF.C04",
+        "bytes": 3714,
+        "sha256": "55443EAD8FE8A25CE784591C7AA8438EC9664BE1958328389955EFECE64F55A5"
+      },
+      {
+        "nombre": "ULF.C05",
+        "bytes": 3798,
+        "sha256": "915221CD0E5D2BE47BFF84C9B10811CCE4F79A04C306791C5FE1D13CBABD7F0A"
+      },
+      {
+        "nombre": "ULF.C06",
+        "bytes": 4207,
+        "sha256": "20018F7C1BE8C93DB3E28F96E93B4A9A554DA6791395F4D2ACC221B77B603924"
+      },
+      {
+        "nombre": "VARIABLE.ASC",
+        "bytes": 516,
+        "sha256": "09519558A5EC081B5A7C8B47B6EDEBDB4620C841E51D3F382870E57F40EB5831"
+      },
+      {
+        "nombre": "VARIABLE.DAT",
+        "bytes": 1035,
+        "sha256": "2F2915B8BA967E2267D32E225AA870CE3E625731D314E5B88E241BB33382B4BA"
+      },
+      {
+        "nombre": "ZHZ.C01",
+        "bytes": 1258,
+        "sha256": "C8808A52CEC2F4CB54F18A0B33A28E56D0995A4D3786B29AF3D85391F5D47E14"
+      }
+    ],
+    "omitidos": [
+      {
+        "nombre": "EWS.C81",
+        "motivo": "Archivo de seguridad excluido, sin abrir ni hashear."
+      }
+    ],
+    "modulos": {
+      "gm5": {
+        "nombre": "Confort GM5",
+        "archivos": [
+          "GM5.C01",
+          "GM5.C02",
+          "GM5.C04",
+          "GM5.C05",
+          "GM5.C06"
+        ],
+        "familiasPlano": [
+          "GM5"
+        ]
+      },
+      "lsz": {
+        "nombre": "Luces LSZ",
+        "archivos": [
+          "LSZ.C26",
+          "LSZ.C27",
+          "LSZ.C28",
+          "LSZ.C29",
+          "LSZ.C31",
+          "LSZ.C32",
+          "LSZ.C34",
+          "LSZ.C35",
+          "LSZ.C36",
+          "LSZ.C37"
+        ],
+        "familiasPlano": [
+          "ALSZ",
+          "LSZ"
+        ]
+      },
+      "dsc": {
+        "nombre": "Frenos DSC MK60",
+        "archivos": [
+          "MK60.C01",
+          "MK60.C03",
+          "MK60.C04",
+          "MK60.C05",
+          "MK60.C06",
+          "MK60.C09",
+          "MK60.C10",
+          "MK60.C12",
+          "MK60.C13"
+        ],
+        "familiasPlano": [
+          "MK60"
+        ]
+      },
+      "cuadro": {
+        "nombre": "Cuadro E46",
+        "archivos": [
+          "KMBE46M3.C20",
+          "KMBE46M3.C21",
+          "KMBE46M3.C22",
+          "KMBE46M3.C23",
+          "KMBE46M3.C24",
+          "KMB_E46.C02",
+          "KMB_E46.C03",
+          "KMB_E46.C04",
+          "KMB_E46.C05",
+          "KMB_E46.C06",
+          "KMB_E46.C07",
+          "KMB_E46.C08"
+        ],
+        "familiasPlano": [
+          "AKMB"
+        ]
+      },
+      "clima": {
+        "nombre": "Climatización IHKA",
+        "archivos": [
+          "IHKR_E46.C01",
+          "IHKR_E46.C12",
+          "IHKR_E46.C13",
+          "IHKR_E46.C14",
+          "IHK_E46.C01",
+          "IHK_E46.C02",
+          "IHK_E46.C03",
+          "IHK_E46.C14",
+          "IHK_E46.C15",
+          "IHK_E46.C16",
+          "IHK_E46.C17"
+        ],
+        "familiasPlano": []
+      },
+      "airbag": {
+        "nombre": "Airbag MRS (solo inventario)",
+        "archivos": [
+          "MRS2.C07",
+          "MRS3.C31",
+          "MRS4_16.C29",
+          "MRS4_16.C32"
+        ],
+        "familiasPlano": []
+      },
+      "motor": {
+        "nombre": "Motor MS42/MS43",
+        "archivos": [],
+        "familiasPlano": []
+      }
+    },
+    "tablasTexto": [
+      {
+        "nombre": "E46SGFAM.DAT",
+        "formato": "texto plano compatible con Windows-1252; tokens de familias permitidos",
+        "familias": [
+          "AKMB",
+          "ALSZ",
+          "GM5",
+          "LSZ",
+          "MK60"
+        ]
+      }
+    ],
+    "opciones": {
+      "estado": "no obtenidas",
+      "motivo": "No se extraen opciones ni parámetros de formatos no documentados como texto plano.",
+      "formatoObservado": [
+        {
+          "nombre": "GM5.C01",
+          "contieneBytesDeControl": true
+        },
+        {
+          "nombre": "IHK_E46.C01",
+          "contieneBytesDeControl": true
+        },
+        {
+          "nombre": "KMB_E46.C02",
+          "contieneBytesDeControl": true
+        },
+        {
+          "nombre": "LSZ.C26",
+          "contieneBytesDeControl": true
+        },
+        {
+          "nombre": "MK60.C01",
+          "contieneBytesDeControl": true
+        },
+        {
+          "nombre": "SWTASW06.dat",
+          "contieneBytesDeControl": true
+        },
+        {
+          "nombre": "SWTFSW06.dat",
+          "contieneBytesDeControl": true
+        },
+        {
+          "nombre": "SWTPSW06.dat",
+          "contieneBytesDeControl": true
+        }
+      ]
+    },
+    "alcance": "Solo la carpeta instalada DATEN/E46, archivos regulares; no perfiles, trabajos, trazas, datos de vehículo ni fuentes de seguridad."
+  },
+  "winKfp": {
+    "ruta": "C:\\EC-APPS\\NFS\\DATA",
+    "fuentes": [
+      {
+        "carpeta": ".",
+        "recuento": 0,
+        "archivosGenerales": []
+      },
+      {
+        "carpeta": "DEVELOP",
+        "recuento": 1,
+        "archivosGenerales": []
+      },
+      {
+        "carpeta": "GDATEN",
+        "recuento": 9,
+        "archivosGenerales": [
+          {
+            "nombre": "HWNR.DA2",
+            "bytes": 436318,
+            "sha256": "135A80C2969A2CFF37A176E926CCE7644D331F060B7D0A87E4508CA32A8C0799"
+          },
+          {
+            "nombre": "INFO.GER",
+            "bytes": 87446,
+            "sha256": "4D0EC617785D4068F6D5C44092DEF207B97D859101C9D073D54314FE2F5C7513"
+          },
+          {
+            "nombre": "KFCONF10.DA2",
+            "bytes": 138141,
+            "sha256": "27F8071CB30EF963AA490184DFB57BA99D76530FF9DE3221F30F21E61C59EDA5"
+          },
+          {
+            "nombre": "NPV.DAT",
+            "bytes": 4357,
+            "sha256": "2F305210A61E1F8B425D1C9ED5212BA6FD98F74907407888ACBA830BE9B02485"
+          },
+          {
+            "nombre": "PRGIFSEL.DAT",
+            "bytes": 3888,
+            "sha256": "45C343B3E66D18261195F12F523FBA7F99F4F1376BF3E1F66A70D906935DAC19"
+          },
+          {
+            "nombre": "SGIDC.as2",
+            "bytes": 83054,
+            "sha256": "626B494364105FD61B87AAA9CD7A93CA250B88C99D15344B59E03AC3331E869F"
+          },
+          {
+            "nombre": "SGIDD.as2",
+            "bytes": 17847,
+            "sha256": "89EFCDFDB1F3C271CEB8EDC00FEF90BB7AD70CB003E8D0B00C02C3BB3CBEF8CC"
+          },
+          {
+            "nombre": "Swtconf0.dat",
+            "bytes": 699,
+            "sha256": "FFDFA340416EA2ED442E69E73024EB29155FA1664F2C514562CB0F017EF34713"
+          },
+          {
+            "nombre": "historie.bsu",
+            "bytes": 28380,
+            "sha256": "9E8F3D7A8E599BCD74730F0B7C995B81CCA1795A94AE3FADD05792EA0C68E006"
+          }
+        ],
+        "sha256": "4F48625C44A7F590E0B105FAFF694C3F3646ACE394DFC09417C0E81D923AF19F"
+      },
+      {
+        "carpeta": "KONV",
+        "recuento": 1,
+        "archivosGenerales": []
+      }
+    ],
+    "ficherosDatos": [],
+    "indices": [],
+    "alcance": "DATA y sus subcarpetas de primer nivel no temporales. Los .0PA/.0DA y sus posibles índices solo se listan por nombre y tamaño; no se abren.",
+    "estadoSoftware": "Sin correlación comprobada entre IDENT de la DME y versión de caja automática o manual."
+  },
+  "limites": [
+    "No confirma variante física, funciones, valores ni codificación aplicada.",
+    "No se abrieron trazas, perfiles ni archivos de inmovilizador; no se descifraron o descompilaron binarios.",
+    "No se calcula codificación de fábrica ni se deduce software manual/automático con este inventario."
+  ]
+}
