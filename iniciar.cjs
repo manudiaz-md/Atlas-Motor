@@ -26,6 +26,21 @@ function start(){
   if(busy)return send(409,{error:'Operación en curso'});
   busy=true;
   try{
+   const demos={'/demo/ident':-1,'/demo/fallos/0':0,'/demo/fallos/1':1,'/demo/fallos/3':3};
+   if(Object.hasOwn(demos,req.url)){
+    const count=demos[req.url],job=count<0?'IDENT':'FS_LESEN';
+    const {unit,simulate}=require('./escritorio/policy.cjs');
+    const sample={job,unit,origin:'sintetico',JOB_STATUS:'SIM_OK',exit:0,error:0,complete:true};
+    if(count<0)sample.identity={ID_BMW_NR:'1234567',ID_HW_NR:1,ID_SW_NR:'0100',ID_COD_INDEX:'02',ID_DIAG_INDEX:'03'};
+    else{
+     sample.F_ANZ_NR=count;
+     sample.faults=Array.from({length:count},(_,i)=>({F_ORT_NR:17+i,F_ORT_TEXT:'Fallo ficticio '+(i+1),F_HFK:i+2,
+      F_ART1_TEXT:i%2?'Permanente':'Intermitente',F_VORHANDEN:i%2}));
+    }
+    const example=simulate(job,sample);
+    return example?send(200,example):send(500,{error:'Ejemplo simulado inválido.'});
+   }
+
    if(req.url==='/estado'){
     const [c,ok]=await Promise.all([require('./escritorio/cables.cjs')(),bridge.check()]);
     return send(200,{pa:c.pa!=null,k:c.k===0,ok});
