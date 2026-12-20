@@ -77,3 +77,51 @@ test('informes consecutivos conservan ambos y no inventan módulos', t => {
   assert.doesNotMatch(informes.leer(b.html).toString(), /Frenos DSC/);
   informes.leer(b.pdf);
 });
+
+test('historial compara el último informe del mismo origen y no atribuye copias no verificadas', t => {
+  const informes = instancia(t);
+  const a = 'a'.repeat(64), b = 'b'.repeat(64), c = 'c'.repeat(64), d = 'd'.repeat(64);
+  const base = [
+    {id:'motor',nombre:'Motor',estado:'ok',averias:[],copia:{sha256:a,verificada:true}},
+    {id:'cuadro',nombre:'Cuadro',estado:'parcial',copia:{sha256:c}},
+    {id:'clima',nombre:'Clima',estado:'ok',averias:[]}
+  ];
+  const prev = informes.vehiculo({origen:'simulado',modulos:base});
+  const prox = informes.vehiculo({origen:'demo',modulos:[
+    {id:'motor',nombre:'Motor',estado:'parcial',averias:[{codigo:'1',texto:'Sporadisch',presente:false},{codigo:'2'}],copia:{sha256:b,verificada:true}},
+    {id:'cuadro',nombre:'Cuadro',estado:'parcial',copia:{sha256:d,verificada:true}},
+    {id:'dsc',nombre:'DSC',estado:'no comprobado'}
+  ]});
+  const fisico = informes.vehiculo({origen:'fisico',modulos:base});
+  const tercero = informes.vehiculo({origen:'demo',modulos:base});
+  const leer = n => informes.leer(n.html).toString('utf8');
+  assert.match(leer(prox), new RegExp('Referencia local: ' + prev.html.replace('.','\\.')));
+  for (const x of ['respuesta: Respondió a Respuesta parcial','averías registradas: 0 a 2','huella de copia verificada: '+a+' a '+b,
+    'DSC: no figuraba','clima: no figura']) assert.ok(leer(prox).includes(x),x);
+  assert.doesNotMatch(leer(prox), new RegExp(c+' a '+d));
+  assert.doesNotMatch(leer(fisico), /Referencia local:/);
+  assert.ok(leer(tercero).includes('Referencia local: ' + prox.html));
+  assert.match(comprobarPdf(informes.leer(prox.pdf)), /Respuesta parcial/);
+  const metadata = JSON.parse(Buffer.from(/<!-- TITAN-HISTORIAL-1 [a-f0-9]{64} ([^ ]+) -->$/.exec(leer(prox))[1], 'base64').toString('utf8'));
+  assert.deepEqual(metadata, { origen:'demo', modulos:[
+    {id:'motor',estado:'Respuesta parcial',averias:2,sha256:b},
+    {id:'cuadro',estado:'Respuesta parcial',averias:null,sha256:d},
+    {id:'dsc',estado:'No comprobado',averias:null,sha256:null}
+  ]});
+});
+test('historial rechaza informes ajenos, alterados, renombrados y sin origen claro', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'Titan historial '));
+  t.after(() => fs.rmSync(root,{recursive:true,force:true}));
+  let minuto = 40;
+  const informes = crearInformes({ root, clock:() => new Date(2026,11,20,20,minuto).getTime() });
+  const entrada = {origen:'demo',modulos:[{id:'motor',estado:'ok',averias:[]}]};
+  const real = informes.vehiculo(entrada);
+  const archivo = path.join(root, real.html);
+  const original = fs.readFileSync(archivo,'utf8');
+  fs.writeFileSync(archivo, original.replace('INFORME LOCAL','INFORME ALTERADO'));
+  fs.writeFileSync(path.join(root,real.html.replace('2040','2041')),original);
+  const sinOrigen = informes.vehiculo({modulos:entrada.modulos});
+  assert.doesNotMatch(informes.leer(sinOrigen.html).toString(), /TITAN-HISTORIAL-1/);
+  minuto = 42;
+  assert.doesNotMatch(informes.leer(informes.vehiculo(entrada).html).toString(), /Referencia local:/);
+});

@@ -1,6 +1,7 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
+const { createHash } = require('node:crypto');
 const TITULOS = { vehiculo: 'Informe del vehículo', conexion: 'Informe de conexión' };
 const NOMBRE_SEGURO = /^\d{4}-\d{2}-\d{2} \d{4} Informe (?:del vehículo|de conexión)(?: \((?:[2-9]|[1-9]\d+)\))?\.(?:html|pdf)$/;
 const CLAVE_PRIVADA = /(?:\b(?:vin|bastidor|chassis|chasis|fahrgestell(?:nummer)?|fg[_ -]?(?:nr|nummer)|fgstnr)\b|ID_FG_NR)/i;
@@ -67,7 +68,75 @@ function mostrarAveria(entrada) {
     'Frecuencia: ' + mostrar(x.frecuencia ?? x.F_HFK)
   ];
 }
-function prepararVehiculo(entrada, ahora) {
+const VEHICULO_HTML = /^(\d{4}-\d{2}-\d{2} \d{4}) Informe del vehículo(?: \((?:[2-9]|[1-9]\d+)\))?\.html$/;
+const ID_MODULO = /^(?=[a-z0-9-]{1,32}$)[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+const ESTADOS = new Set(['Respondió', 'Respuesta parcial', 'Sin respuesta', 'No comprobado']);
+const SHA = /^[a-f0-9]{64}$/;
+function origenComparable(val) {
+  const x = limpiar(val).toLowerCase();
+  if (['demo', 'simulado', 'simulacion', 'sintetico'].includes(x)) return 'demo';
+  return x === 'fisico' || x === 'físico' ? 'fisico' : null;
+}
+function moduloComparable(m) {
+  if (typeof m.id !== 'string' || !ID_MODULO.test(m.id) || limpiar(m.id) !== m.id) return null;
+  const copia = objeto(m.copia);
+  const huella = typeof copia.sha256 === 'string' ? copia.sha256.toLowerCase() : '';
+  const respuesta = estado(m.estado);
+  return { id: m.id, estado: respuesta, averias: Array.isArray(m.averias) && m.averias.length <= 120
+    && (m.averias.length > 0 || respuesta === 'Respondió') ? m.averias.length : null,
+    sha256: copia.verificada === true && SHA.test(huella) ? huella : null };
+}
+function metaVehiculo(entrada) {
+  const origen = origenComparable(objeto(entrada).origen);
+  if (!origen) return null;
+  const modulos = lista(entrada.modulos).map(objeto).map(moduloComparable).filter(Boolean);
+  return modulos.length && new Set(modulos.map(m => m.id)).size === modulos.length ? { origen, modulos } : null;
+}
+const resumenSha = bytes => createHash('sha256').update(bytes).digest('hex');
+function hashInforme(nombre, cuerpo, carga) {
+  return resumenSha(Buffer.from(nombre + '\n' + carga + '\n' + cuerpo, 'utf8'));
+}
+function htmlConMeta(nombre, cuerpo, meta) {
+  if (!meta) return cuerpo;
+  const carga = Buffer.from(JSON.stringify(meta), 'utf8').toString('base64');
+  return cuerpo + '\n<!-- TITAN-HISTORIAL-1 ' + hashInforme(nombre, cuerpo, carga) + ' ' + carga + ' -->';
+}
+function interpretarMeta(nombre, cuerpo) {
+  const match = /\n<!-- TITAN-HISTORIAL-1 ([a-f0-9]{64}) ([A-Za-z0-9+/=]{1,24000}) -->$/.exec(cuerpo);
+  if (!match || hashInforme(nombre, cuerpo.slice(0, match.index), match[2]) !== match[1]) return null;
+  try {
+    const m = JSON.parse(Buffer.from(match[2], 'base64').toString('utf8'));
+    if (!m || Object.keys(m).join() !== 'origen,modulos' || !['demo','fisico'].includes(m.origen)
+        || !Array.isArray(m.modulos) || !m.modulos.length || m.modulos.length > 120 || !m.modulos.every(row =>
+          row && Object.keys(row).join() === 'id,estado,averias,sha256'
+          && typeof row.id === 'string' && ID_MODULO.test(row.id) && limpiar(row.id) === row.id
+          && ESTADOS.has(row.estado) && (row.averias === null || (Number.isSafeInteger(row.averias) && row.averias >= 0 && row.averias <= 120))
+          && (row.sha256 === null || (typeof row.sha256 === 'string' && SHA.test(row.sha256))))
+        || new Set(m.modulos.map(r => r.id)).size !== m.modulos.length) return null;
+    return m;
+  } catch { return null; }
+}
+function comparacion(actual, anterior, entrada) {
+  if (!actual || !anterior) return [];
+  const prev = new Map(anterior.meta.modulos.map(m => [m.id, m]));
+  const nombres = new Map(lista(entrada.modulos).map(objeto).map(m => [m.id, limpiar(m.nombre) || m.id]));
+  const lineas = [];
+  for (const m of actual.modulos) {
+    const p = prev.get(m.id);
+    const nombre = nombres.get(m.id);
+    if (!p) { lineas.push(nombre + ': no figuraba en el informe anterior.'); continue; }
+    const dif = [];
+    if (p.estado !== m.estado) dif.push('respuesta: ' + p.estado + ' a ' + m.estado);
+    if (p.averias !== m.averias && p.averias !== null && m.averias !== null) dif.push('averías registradas: ' + p.averias + ' a ' + m.averias);
+    if (p.sha256 && m.sha256 && p.sha256 !== m.sha256) dif.push('huella de copia verificada: ' + p.sha256 + ' a ' + m.sha256);
+    if (dif.length) lineas.push(nombre + ' · ' + dif.join(' · '));
+    prev.delete(m.id);
+  }
+  for (const id of prev.keys()) lineas.push(id + ': no figura en el informe actual.');
+  return ['Referencia local: ' + anterior.nombre, ...(lineas.length ? lineas : ['Sin cambios confirmados entre los campos comparables.'])];
+}
+
+function prepararVehiculo(entrada, ahora, cambiosPrevios = []) {
   const { modulos, motor, codificacion, historial, lecturaIA, origen } = objeto(entrada);
   const doc = crearDocumento('vehiculo', notaOrigen(origen), ahora);
   const ms = lista(modulos).map(objeto);
@@ -115,7 +184,7 @@ function prepararVehiculo(entrada, ahora) {
   const hd = objeto(historial);
   seccion(doc, 'Historial', [
     'Versiones de BIN y codificación:', ...(datos(hd.versiones).length ? datos(hd.versiones) : [SIN_DATOS]),
-    'Cambios desde el informe anterior:', ...(datos(hd.cambios).length ? datos(hd.cambios) : [SIN_DATOS])
+    'Cambios desde el informe anterior:', ...(cambiosPrevios.length ? cambiosPrevios : datos(hd.cambios).length ? datos(hd.cambios) : [SIN_DATOS])
   ]);
   if (limpiar(lecturaIA)) seccion(doc, 'Lectura de la IA', ['Interpretación orientativa, independiente de los datos leídos.', limpiar(lecturaIA)]);
   return doc;
@@ -223,17 +292,19 @@ function crearInformes({ root = path.join(__dirname, '..', 'informes'), clock = 
     const st = fs.lstatSync(carpeta);
     if (!st.isDirectory() || st.isSymbolicLink()) throw new Error('Carpeta de informes no válida.');
   }
-  function guardar(preparar, entrada) {
+  function guardar(preparar, entrada, meta = null) {
     const ahora = new Date(clock());
     if (!Number.isFinite(ahora.getTime())) throw new Error('Fecha de informe no válida.');
-    const doc = preparar(entrada, ahora);
-    const htmlBytes = Buffer.from(html(doc), 'utf8'), pdfBytes = pdf(doc);
+    const anterior = meta ? buscarAnterior(meta.origen, marca(ahora)) : null;
+    const doc = preparar(entrada, ahora, comparacion(meta, anterior, entrada));
+    const cuerpoHtml = html(doc), pdfBytes = pdf(doc);
     fs.mkdirSync(carpeta, { recursive: true });
     comprobarCarpeta();
     for (let n = 1; n <= 999; n++) {
       const base = marca(ahora) + ' ' + doc.titulo + (n === 1 ? '' : ' (' + n + ')');
       const nombres = { html: base + '.html', pdf: base + '.pdf' };
       const a = path.join(carpeta, nombres.html), b = path.join(carpeta, nombres.pdf);
+      const htmlBytes = Buffer.from(htmlConMeta(nombres.html, cuerpoHtml, meta), 'utf8');
       const abiertos = [];
       let error;
       try {
@@ -250,19 +321,36 @@ function crearInformes({ root = path.join(__dirname, '..', 'informes'), clock = 
     }
     throw new Error('Demasiados informes con el mismo minuto.');
   }
-  function leer(nombre) {
+  function leer(nombre, maxBytes = Infinity) {
     if (typeof nombre !== 'string' || !NOMBRE_SEGURO.test(nombre)) throw new Error('Nombre de informe no permitido.');
     comprobarCarpeta();
     const archivo = path.join(carpeta, nombre);
     const st = fs.lstatSync(archivo);
-    if (!st.isFile() || st.isSymbolicLink()) throw new Error('Archivo de informe no válido.');
+    if (!st.isFile() || st.isSymbolicLink() || st.size > maxBytes) throw new Error('Archivo de informe no válido.');
     const fd = fs.openSync(archivo, 'r');
     try {
       const abierto = fs.fstatSync(fd);
-      if (abierto.dev !== st.dev || abierto.ino !== st.ino || !abierto.isFile()) throw new Error('El archivo cambió antes de abrirse.');
+      if (abierto.dev !== st.dev || abierto.ino !== st.ino || !abierto.isFile() || abierto.size > maxBytes) throw new Error('El archivo cambió antes de abrirse.');
       return fs.readFileSync(fd);
     } finally { fs.closeSync(fd); }
   }
-  return Object.freeze({ vehiculo: e => guardar(prepararVehiculo, e), conexion: e => guardar(prepararConexion, e), leer });
+  function buscarAnterior(origen, marcaActual) {
+    let nombres;
+    try {
+      comprobarCarpeta();
+      nombres = fs.readdirSync(carpeta, { withFileTypes: true })
+        .filter(d => d.isFile()).map(d => d.name).filter(n => VEHICULO_HTML.test(n) && n.slice(0, 15) <= marcaActual)
+        .sort((a, b) => b.slice(0, 15).localeCompare(a.slice(0, 15)) ||
+          Number(/\((\d+)\)\.html$/.exec(b)?.[1] ?? 1) - Number(/\((\d+)\)\.html$/.exec(a)?.[1] ?? 1));
+    } catch { return null; }
+    for (const nombre of nombres.slice(0, 80)) {
+      try {
+        const meta = interpretarMeta(nombre, leer(nombre, 4 * 1024 * 1024).toString('utf8'));
+        if (meta?.origen === origen) return { nombre, meta };
+      } catch { /* informe ajeno, incompleto o ilegible: no es evidencia */ }
+    }
+    return null;
+  }
+  return Object.freeze({ vehiculo: e => guardar(prepararVehiculo, e, metaVehiculo(e)), conexion: e => guardar(prepararConexion, e), leer: nombre => leer(nombre) });
 }
 module.exports = { crearInformes };
