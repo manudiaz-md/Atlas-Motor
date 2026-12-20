@@ -3,6 +3,13 @@ const { randomUUID } = require('node:crypto');
 const volt = require('./voltaje.cjs');
 const gl = require('./glosario-de.json');
 const { demoActions, demoJob } = require('./simulacion-rev6.cjs');
+const {
+  leerGrupoSimulado,
+  crearResolutorSimulado,
+  esGrupoSimulado,
+  metaAveriasGrupo,
+} = require('./grupos-simulados.cjs');
+const lsz = require('./lsz-lectura.cjs');
 const { matchPolicy, isWrite, unimplementedPhysical } = require('./seguridad-e46.cjs');
 const SEP = 'traducción orientativa';
 const terms = Object.entries(gl.terminos).sort((a, b) => b[0].length - a[0].length);
@@ -117,14 +124,17 @@ function identity(data) {
     refuse('La respuesta no contiene una identificación BMW inequívoca.', 502);
   return Object.fromEntries(Object.entries(rows[0].campos).filter(([k]) => k.startsWith('ID_')));
 }
-function faults(data) {
+function faults(data, sinContador = false) {
   const counts = data.rows
     .filter((r) => Object.hasOwn(r.campos, 'F_ANZ_NR'))
     .map((r) => r.campos.F_ANZ_NR);
   const entries = data.rows
     .filter((r) => Object.hasOwn(r.campos, 'F_ORT_NR'))
     .sort((a, b) => a.set - b.set);
-  if (!counts.length || counts.some((c) => !decimal(c, 3) || Number(c) !== entries.length))
+  if (
+    (!sinContador && !counts.length) ||
+    counts.some((c) => !decimal(c, 3) || Number(c) !== entries.length)
+  )
     refuse('El contador de averías no coincide con los resultados.', 502);
   return entries.map(({ campos: f }) => {
     if (!decimal(f.F_ORT_NR, 5) || typeof f.F_ORT_TEXT !== 'string' || !f.F_ORT_TEXT.trim())
@@ -235,7 +245,14 @@ function readings(data, fields) {
     };
   });
 }
-function makeWorkshop({ catalog, runCatalog, store, clock = Date.now }) {
+function makeWorkshop({
+  catalog,
+  runCatalog,
+  store,
+  clock = Date.now,
+  resolverGrupoSimulado = crearResolutorSimulado(),
+  runLsz = require('./ediabas-rev6.cjs').runLsz,
+}) {
   const sesion = randomUUID(),
     states = new Map();
   let busy = false;
@@ -270,7 +287,20 @@ function makeWorkshop({ catalog, runCatalog, store, clock = Date.now }) {
     store.registrar({ ...base, resultado: 'inicio' });
     let result;
     try {
-      result = r.modo === 'demo' ? synthetic(m, a, s, clock()) : await runCatalog(m.id, a.id);
+      result =
+        r.modo === 'demo'
+          ? esGrupoSimulado(m.id)
+            ? await leerGrupoSimulado({
+                modulo: m,
+                accion: a.id,
+                modo: r.modo,
+                resolver: resolverGrupoSimulado,
+                varianteAnterior: s.variante,
+              })
+            : synthetic(m, a, s, clock())
+          : await runCatalog(m.id, a.id);
+      if (r.modo === 'demo' && esGrupoSimulado(m.id) && !result)
+        refuse('No se pudo resolver una variante autorizada del grupo simulado.', 502);
       if (r.modo === 'fisico' && (result?.origin === 'sintetico' || result?.unit !== m.sgbd))
         refuse('El módulo de la respuesta no coincide con el catálogo.', 502);
       result = payload(job, result);
@@ -331,8 +361,19 @@ function makeWorkshop({ catalog, runCatalog, store, clock = Date.now }) {
         typeof accion !== 'string'
       )
         refuse('Módulo o modo no permitido.', 400);
+      const lecturaLsz =
+        modo === 'fisico' && destino === 'coche' && lsz.esLecturaLsz(modulo, accion);
+      if (modo === 'fisico' && esGrupoSimulado(modulo) && !lecturaLsz)
+        refuse(
+          'Este módulo solo está habilitado para lectura simulada (salvo la lectura LSZ autorizada).',
+          403,
+        );
       const m = catalog[modulo],
-        list = modo === 'demo' ? demoActions(modulo) : m.acciones;
+        list = lecturaLsz
+          ? { 'leer-averias': { id: 'leer-averias', tipo: 'lectura', trabajo: 'FS_LESEN' } }
+          : modo === 'demo'
+            ? demoActions(modulo)
+            : m.acciones;
       if (accion === volt.accionTensionDme)
         refuse('La tensión de la DME se comprueba por la ruta dedicada.', 400);
       if (!Object.hasOwn(list, accion) && !recordingIds.has(accion))
@@ -376,12 +417,69 @@ function makeWorkshop({ catalog, runCatalog, store, clock = Date.now }) {
       busy = true;
       const answer = { modo, modulo, accion };
       try {
+        if (lecturaLsz) {
+          const conf = m.grupo;
+          if (
+            conf?.archivo !== lsz.grupo + '.grp' ||
+            conf.sha256 !== lsz.huellaGrupo ||
+            !lsz.variantes.every((v) =>
+              m.variantes.some((x) => x.sgbd === v && x.sha256 === lsz.huellaVariante(v)),
+            )
+          )
+            refuse('Huellas del grupo y descripciones LSZ pendientes.', 403);
+          const intentosAllBlocks = [];
+          const inicio = Date.now();
+          for (const valor of lsz.valoresAllBlocks) {
+            if (Date.now() - inicio >= 24000) break;
+            const audit = {
+              fecha: stamp(),
+              modo,
+              modulo,
+              trabajo: 'FS_LESEN',
+              destino,
+              argumento: valor,
+            };
+            store.registrar({ ...audit, resultado: 'inicio' });
+            let data, fallo, averias;
+            try {
+              data = await runLsz(valor);
+              fallo = lsz.estadoFallo(data);
+              if (!fallo) {
+                payload('FS_LESEN', data);
+                averias = faults(data, true);
+              }
+            } catch {
+              fallo = { error: 'Resultado LSZ no verificable.', retry: false };
+            }
+            if (!fallo) {
+              intentosAllBlocks.push({ valor, estado: 'correcto', error: null });
+              const variante = lsz.varianteRespuesta(data);
+              store.registrar({ ...audit, resultado: 'lectura verificada', variante });
+              return {
+                ...answer,
+                averias,
+                variante,
+                grupo: lsz.grupo,
+                origenVariante: 'resolución por grupo EDIABAS',
+                estadoLectura: 'verificada en el coche',
+                intentosAllBlocks,
+              };
+            }
+            intentosAllBlocks.push({ valor, estado: 'error', error: fallo.error });
+            store.registrar({ ...audit, resultado: fallo.error });
+            if (!fallo.retry) break;
+          }
+          throw Object.assign(new WorkshopError('No se confirmó la lectura LSZ.', 502), {
+            estadoLectura: 'sin confirmar en el coche',
+            intentosAllBlocks,
+          });
+        }
         if (accion === 'identificar') {
           const d = await execute(m, a, r, s),
             id = identity(d);
           const variant =
             modo === 'demo'
-              ? m.sgbd || m.id
+              ? d.resolvedVariant || m.sgbd || m.id
               : d.resolvedVariant ||
                 (d.variantSource === 'sgbd-fijo' &&
                 (d.reportedVariant == null || d.reportedVariant === m.sgbd)
@@ -408,7 +506,12 @@ function makeWorkshop({ catalog, runCatalog, store, clock = Date.now }) {
               valor,
             })),
             origenVariante:
-              modo === 'demo' ? 'simulación' : 'SGBD fijado; resolución por grupo pendiente',
+              d.variantSource === 'grupo-simulado'
+                ? 'resolución por grupo simulada'
+                : modo === 'demo'
+                  ? 'simulación'
+                  : 'SGBD fijado; resolución por grupo pendiente',
+            ...(d.variantSource === 'grupo-simulado' ? { grupo: d.grupo } : {}),
           };
           if (
             Object.hasOwn(list, 'leer-averias') &&
@@ -418,7 +521,11 @@ function makeWorkshop({ catalog, runCatalog, store, clock = Date.now }) {
           ) {
             s.copia = null;
             const f = await execute(m, list['leer-averias'], r, s),
-              parsed = faults(f);
+              parsed = faults(f, f.variantSource === 'grupo-simulado');
+            if (f.variantSource === 'grupo-simulado') {
+              const meta = metaAveriasGrupo(f);
+              if (meta) result.metaAverias = meta;
+            }
             const datos = {
               identificacion: d.rows,
               averias: f.rows,
@@ -446,13 +553,21 @@ function makeWorkshop({ catalog, runCatalog, store, clock = Date.now }) {
           }
           return { ...result, copia: s.copia };
         }
-        if (accion === 'leer-averias')
+        if (accion === 'leer-averias') {
+          const datos = await execute(m, a, r, s);
+          const deGrupo = datos.variantSource === 'grupo-simulado';
+          const meta = deGrupo ? metaAveriasGrupo(datos) : null;
           return {
             ...answer,
-            variante: s.variante ?? m.sgbd,
-            averias: faults(await execute(m, a, r, s)),
+            variante: datos.resolvedVariant ?? s.variante ?? m.sgbd,
+            averias: faults(datos, deGrupo),
+            ...(deGrupo
+              ? { origenVariante: 'resolución por grupo simulada', grupo: datos.grupo }
+              : {}),
+            ...(meta ? { metaAverias: meta } : {}),
             copia: s.copia,
           };
+        }
         if (accion === 'iniciar-csv') {
           if (s.samples) refuse('Ya hay una grabación abierta.');
           s.samples = [];

@@ -31,3 +31,77 @@ Guarda las exportaciones oficiales Job-Info en una sola carpeta, con el nombre e
 ```
 
 La salida JSON separa el estado de cada candidato de las fichas que se pudieron preparar. Una huella distinta, un PRG ausente o la falta de una exportación no generan ficha. Si se aporta MS430DS0, debe coincidir con las referencias de IDENT y FS_LESEN. El lote recopila trabajos de diagnóstico reconocidos (en EWS, solo identificación y lectura de averías); no activa acciones, no reescribe las fichas anteriores y no lee archivos de grupo para resolver variantes. Las fichas individuales se incorporan a `docs/fichas/` tras revisión. El que un trabajo figure en una ficha no demuestra compatibilidad física ni autoriza una escritura.
+
+## Luces LSZ y confort GM5: fichas parciales
+
+Las fichas [LSZ](LSZ.json), [LSZ_2](LSZ_2.json), [ZKE5](ZKE5.json) y
+[ZKE5_S12](ZKE5_S12.json) contienen los metadatos de IDENT y
+FS_LESEN y la huella SHA-256 de cada PRG. Se consultaron con las
+operaciones virtuales de apiNET32, con Simulation=1 verificado y
+una copia local del OBD.sim instalado. No contienen software BMW ni
+respuestas del coche. Los campos de bastidor y datos binarios se omitieron.
+
+| Módulo | Archivo de grupo fijado en el catálogo | SGBD admitidos |
+| --- | --- | --- |
+| Luces LSZ | d_00d0.grp | LSZ, LSZ_2 |
+| Confort GM5 | d_zke_gm.grp | ZKE5, ZKE5_S12 |
+
+IDENT no declara argumentos en ninguna de las cuatro variantes. En
+GM5, FS_LESEN no tiene argumentos declarados y expone la semana y el
+año del último borrado. En LSZ, FS_LESEN declara ALL_BLOCKS como
+cadena, pero los metadatos no dicen qué valor admite ni si es optativo.
+### ALL_BLOCKS en el módulo de luces
+
+La [referencia de errores BMW EDIABAS](https://obdrus.ru/f/error.pdf#page=20)
+define IFH-0026 (código 36) como un fallo del simulador de la ECU, posible
+si falta un archivo o si su formato o contenido no se puede interpretar.
+El [manual BMW del simulador, § 6 y § 8.2](https://manualzz.com/doc/7160699/bmw-ecu-simulator-user-manual)
+aclara que no es un rechazo de un argumento por el SGBD.
+
+LSZ.IPO, del menú E46, no ofreció una cadena visible que confirmara el
+parámetro, y no había LSZ.IPS local. En la primera prueba, sin SIM de
+módulo, las dos variantes devolvieron IFH-0026. Se repitió en procesos
+aislados de apiNET32 de 32 bits con Simulation=1 y las rutas temporales
+verificadas, OBD.sim de fábrica sin modificar y archivos SIM mínimos de
+LSZ y LSZ_2 que no contenían ninguna respuesta de ECU. No se modificó
+ningún INI instalado ni se conectó el coche.
+
+| Argumento | LSZ | LSZ_2 |
+| --- | --- | --- |
+| XYZ | Llegó al transporte simulado | Llegó al transporte simulado |
+| ja | Llegó al transporte simulado | Llegó al transporte simulado |
+| nein | Llegó al transporte simulado | Llegó al transporte simulado |
+| 1 | Llegó al transporte simulado | Llegó al transporte simulado |
+| 0 | Llegó al transporte simulado | Llegó al transporte simulado |
+| Vacío | Llegó al transporte simulado | Llegó al transporte simulado |
+
+Todos los ensayos abrieron la interfaz y llegaron a un envío propio de
+FS_LESEN, diferente del control IDENT. Cada uno devolvió IFH-0009
+(código 19, sin respuesta de la ECU simulada), sin JOB_STATUS del trabajo.
+No se observó un rechazo de argumento. El primer envío fue idéntico con
+los seis valores en cada variante. No sabemos si ALL_BLOCKS cambia el
+comportamiento después de recibir una respuesta ni qué valor envía INPA.
+
+Según el criterio de llegada al transporte, el orden para ensayar en
+coche es: vacío, XYZ, ja, nein, 1, 0. La lectura de averías LSZ queda
+sin confirmar en el coche hasta una respuesta coherente del grupo fijo.
+No se habilita ninguna escritura.
+### Resolución por grupo en simulación
+
+Se pasó el nombre de grupo (sin ruta ni extensión) a EDIABAS apiNET32
+con IDENT y sin argumentos: d_zke_gm para confort y d_00d0 para luces.
+Se comprobaron los dos GRP y los cuatro PRG con sus huellas fijadas en el
+catálogo, en procesos separados con Simulation=1 y OBD.sim oficial sin
+modificar. En ambos grupos, la ejecución acabó con IFH-0026 (código 36,
+API state=3), sin VARIANTE, ID_VARIANTE ni JOB_STATUS. Por tanto la
+instalación no aportó una resolución nativa en esa simulación.
+
+La demostración de TITÁN usa respuestas de grupo ficticias y marcadas
+como tales. La interfaz distingue el SGBD devuelto del equipamiento de
+GM5: ID_VARIANTE distingue básico (ZKE5_LOW) y confort (ZKE5_HIGH), con
+LIN indicado en ZKE5_LOW_LIN y ZKE5_HIGH_LIN. GM5 permanece en modo
+simulado. La única operación física nueva autorizada es la lectura de
+averías de LSZ por el grupo fijado d_00d0, marcada como sin confirmar
+en el coche hasta una respuesta coherente. No se ofrece la identificación
+física de LSZ como orden independiente ni se añade ninguna escritura.
+Las pruebas de simulación no verifican qué variante lleva el 330Ci.

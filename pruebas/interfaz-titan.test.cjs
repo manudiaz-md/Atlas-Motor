@@ -165,3 +165,131 @@ test('Inicio ofrece el informe local y no presenta una tensión declarada como v
   assert.match(css, /@media \(min-width: 900px\)\s*\{[\s\S]+?block-size: 100dvh/);
   assert.match(css, /.dashboard-grid \{[\s\S]+?align-items: stretch/);
 });
+
+test('LSZ y GM5 separan resolución, variante y evidencia de borrado sin inferir LIN', () => {
+  const script = read('app/rev6-ui.js');
+  const start = script.indexOf('function semanaBorrado(');
+  const end = script.indexOf('function report(s, r)', start);
+  const { identidadVisible, borradoVisible } = require('node:vm').runInNewContext(
+    script.slice(start, end) + ';({identidadVisible,borradoVisible})',
+    { fmt: (x) => String(x) },
+  );
+  for (const [variante, perfil] of [
+    ['ZKE5_LOW', 'básico (ZKE5_LOW)'],
+    ['ZKE5_HIGH', 'confort (ZKE5_HIGH)'],
+    ['ZKE5_LOW_LIN', 'básico, con LIN (ZKE5_LOW_LIN)'],
+    ['ZKE5_HIGH_LIN', 'confort, con LIN (ZKE5_HIGH_LIN)'],
+    ['OTRA', 'No determinado'],
+  ]) {
+    const campos = Object.fromEntries(
+      identidadVisible('confort', {
+        identidad: [
+          { clave: 'ID_VARIANTE', valor: variante },
+          { clave: 'ID_COD_INDEX', valor: '05' },
+          { clave: 'ID_SW_NR', valor: '18' },
+          { clave: 'ID_DATUM_KW', valor: '32' },
+          { clave: 'ID_DATUM_JAHR', valor: '2020' },
+          { clave: 'ID_OTRO', etiqueta: 'ID_OTRO', valor: 'No mostrar' },
+        ],
+        variante: 'ZKE5',
+        origenVariante: 'resolución por grupo simulada',
+      }),
+    );
+    assert.equal(campos['Referencia de diagnóstico'], 'ZKE5');
+    assert.equal(campos['Índice de codificación'], '05');
+    assert.equal(campos['Versión de software'], '18');
+    assert.equal(campos.Fabricación, 'semana 32 de 2020');
+    assert.equal(campos['Tipo de módulo'], perfil);
+    assert.doesNotMatch(Object.keys(campos).join(' '), /ID_|SGBD|LIN|Origen/);
+    assert.ok(!Object.values(campos).includes('No mostrar'));
+  }
+  const lsz = Object.fromEntries(
+    identidadVisible('luces', { variante: 'LSZ', identidad: { ID_COD_INDEX: '03' } }),
+  );
+  assert.deepEqual(lsz, { 'Referencia de diagnóstico': 'LSZ', 'Índice de codificación': '03' });
+  assert.doesNotMatch(script, /Software sin leer|padStart\(2, '0'\)|MÓDULO '\s*\+/);
+  assert.match(script, /borradoResumen\.textContent = texto/);
+  assert.equal(
+    borradoVisible({ semana: '04', ano: 2020 }, 'demo'),
+    'Último borrado de averías: semana 4 de 2020 · simulación.',
+  );
+  for (const meta of [
+    undefined,
+    { semana: 0, ano: 2020 },
+    { semana: 53, ano: 2021 },
+    { semana: 4, ano: 9999 },
+    { semana: 4, ano: 20 },
+  ]) {
+    assert.equal(
+      borradoVisible(meta, 'demo'),
+      'Último borrado de averías: no consta una fecha válida.',
+    );
+  }
+});
+
+test('LSZ solo confirma respuestas físicas verificadas y lista intentos sin exponer texto BMW', () => {
+  const script = read('app/rev6-ui.js');
+  const start = script.indexOf('const lszSinConfirmar');
+  const end = script.indexOf('async function post', start);
+  class Element {
+    constructor(tag, text, className) {
+      this.tag = tag;
+      this.textContent = text ?? '';
+      this.className = className ?? '';
+      this.children = [];
+    }
+    append(...items) {
+      this.children.push(...items);
+    }
+    replaceChildren(...items) {
+      this.children = items;
+    }
+  }
+  const ops = require('node:vm').runInNewContext(
+    script.slice(start, end) + ';({lecturaLszVerificada,pintarPruebaLsz,intentosLsz})',
+    { node: (tag, text, className) => new Element(tag, text, className) },
+  );
+  const actual = {
+    modo: 'fisico',
+    modulo: 'luces',
+    accion: 'leer-averias',
+    grupo: 'd_00d0',
+    variante: 'LSZ_2',
+    origenVariante: 'resolución por grupo EDIABAS',
+    estadoLectura: 'verificada en el coche',
+    averias: [],
+  };
+  assert.equal(ops.lecturaLszVerificada(actual, 'fisico', 'coche'), true);
+  assert.equal(ops.lecturaLszVerificada(actual, 'fisico', 'banco'), false);
+  assert.equal(ops.lecturaLszVerificada(actual, 'demo', 'coche'), false);
+  for (const falso of [
+    { ...actual, modo: 'demo' },
+    { ...actual, origenVariante: 'resolución por grupo simulada' },
+    { ...actual, variante: 'ZKE5' },
+    { ...actual, estadoLectura: 'sin confirmar en el coche' },
+    { ...actual, averias: null },
+    { ...actual, grupo: 'd_zke_gm' },
+  ])
+    assert.equal(ops.lecturaLszVerificada(falso, 'fisico', 'coche'), false);
+  const estado = new Element('span'),
+    resultado = new Element('div');
+  const ui = { lsz: { estado, resultado } };
+  ops.pintarPruebaLsz(ui);
+  assert.match(estado.textContent, /sin confirmar en el coche/);
+  assert.equal(resultado.hidden, true);
+  const tries = [
+    { valor: '', estado: 'error', error: 'IFH-0026 BMW Fehlermeldung' },
+    { valor: 'XYZ', estado: 'error', error: 'JOB_STATUS: Unbekannt' },
+    { valor: 'ja', estado: 'correcto', error: null },
+    { valor: 'opción libre', estado: 'error', error: 'cadena no autorizada' },
+  ];
+  ops.pintarPruebaLsz(ui, ops.intentosLsz(tries), false, 'LSZ_2');
+  const content = JSON.stringify(resultado);
+  assert.match(content, /vacío: error \(IFH-0026\)/);
+  assert.match(content, /XYZ: error \(estado de trabajo no válido\)/);
+  assert.match(content, /ja: correcto/);
+  assert.doesNotMatch(content, /Fehlermeldung|Unbekannt|opción libre/);
+  assert.match(estado.textContent, /sin confirmar en el coche/);
+  ops.pintarPruebaLsz(ui, tries, true, 'LSZ_2');
+  assert.match(estado.textContent, /verificada en el coche/);
+});

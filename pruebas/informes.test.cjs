@@ -170,3 +170,54 @@ test('proveniencia de la tensión en informe: solo DME o manual, sin duplicados 
   const n = informes.vehiculo({ origen: 'demo', modulos, tension: { valor: 12.2, origen: 'otro' } });
   assert.doesNotMatch(informes.leer(n.html).toString('utf8'), /Tensión de batería:/);
 });
+
+
+test('informe de GM5 y LSZ conserva identificación, procedencia y semana sin afirmar LIN', async t => {
+  const {recogerVehiculo} = require('../escritorio/recoger-vehiculo.cjs');
+  const catalogo = ['luces','confort'].map(id=>({
+    id,nombre:id === 'luces' ? 'Luces LSZ' : 'Confort GM5',
+    acciones: [{id:'identificar'},{id:'leer-averias'}],
+  }));
+  const requests = [];
+  const entrada = await recogerVehiculo({
+    catalogo,
+    ejecutar: async req => {
+      requests.push(req);
+      const base = {modulo:req.modulo,modo:req.modo,accion:req.accion};
+      if(req.accion === 'identificar'){
+        return {...base, variante:req.modulo==='luces'?'LSZ':'ZKE5',
+          origenVariante:'resolución por grupo simulada',
+          identidad:req.modulo==='luces'?{ID_COD_INDEX:'03'}:[
+            {clave:'ID_COD_INDEX',valor:'05'},
+            {clave:'ID_VARIANTE',valor:'ZKE5_HIGH'},
+            {clave:'ID_FG_NR',valor:'OCULTAR123'},
+          ],
+        };
+      }
+      return {...base, averias:[],metaAverias:{semana:'53',ano:'2020'}};
+    },
+  });
+  assert.equal(requests.length,4);
+  assert.ok(requests.every(x=>x.modo==='demo'&&!x.confirmado));
+  assert.equal(entrada.modulos[1].identificacion.ID_FG_NR,undefined);
+  assert.equal(entrada.modulos[0].metaAverias,undefined);
+  const informes = instancia(t);
+  const r = informes.vehiculo(entrada);
+  const html = informes.leer(r.html).toString('utf8');
+  for(const texto of ['Datos simulados', 'SGBD resuelto: LSZ', 'SGBD resuelto: ZKE5',
+    'resolución por grupo simulada', 'Variante del módulo (ID_VARIANTE): ZKE5_HIGH',
+    'Índice de codificación (ID_COD_INDEX): 05', 'Índice de codificación (ID_COD_INDEX): 03',
+    'Perfil de GM5: Confort','LIN: No consta en la lectura',
+    'Último borrado de averías: semana 53 de 2020 · simulación.']){
+    assert.ok(html.includes(texto),texto);
+  }
+  assert.doesNotMatch(html,/OCULTAR123|LIN: Presente/);
+  assert.match(comprobarPdf(informes.leer(r.pdf)), /semana 53 de 2020/);
+  entrada.modulos[1].identificacion.ID_VARIANTE = 'ZKE5_LOW_LIN';
+  entrada.modulos[1].metaAverias = {semana:53,ano:2021};
+  const invalid = informes.leer(informes.vehiculo(entrada).html).toString('utf8');
+  assert.match(invalid,/Último borrado de averías: no consta una fecha válida/);
+  assert.doesNotMatch(invalid,/semana 53 de 2021/);
+  assert.match(invalid,/Perfil de GM5: Básico con LIN/);
+  assert.match(invalid,/LIN: Presente según ID_VARIANTE/);
+});

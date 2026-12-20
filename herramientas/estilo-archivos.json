@@ -20,8 +20,10 @@
   "escritorio/ediabas-rev6.cjs",
   "escritorio/ensayos-e46.cjs",
   "escritorio/estilo.css",
+  "escritorio/grupos-simulados.cjs",
   "escritorio/informes.cjs",
   "escritorio/inpa.cjs",
+  "escritorio/lsz-lectura.cjs",
   "escritorio/ms43.cjs",
   "escritorio/obd.cjs",
   "escritorio/policy.cjs",
@@ -63,8 +65,11 @@
   "paginas/testo.js",
   "paginas/trazas-ncs.js",
   "pruebas/estilo-offline.test.cjs",
+  "pruebas/fichas-lsz-gm5.test.cjs",
+  "pruebas/grupos-simulados.test.cjs",
   "pruebas/informes-http.test.cjs",
   "pruebas/interfaz-titan.test.cjs",
+  "pruebas/lsz-lectura.test.cjs",
   "pruebas/primeros-pasos.test.cjs",
   "pruebas/recoger-vehiculo.test.cjs"
 ]

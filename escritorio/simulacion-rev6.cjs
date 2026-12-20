@@ -1,5 +1,6 @@
 'use strict';
 // Guion local de prueba independiente. No contiene trabajos del PRG, SGBD, argumentos ni huellas.
+const { esGrupoSimulado } = require('./grupos-simulados.cjs');
 const common = {
   identificar: { nombre: 'Identificación de ejemplo', tipo: 'lectura' },
   'leer-averias': { nombre: 'Averías de ejemplo', tipo: 'lectura' },
@@ -19,6 +20,10 @@ const options = {
   clima: {},
 };
 function demoActions(moduleId) {
+  if (esGrupoSimulado(moduleId)) {
+    const ids = moduleId === 'confort' ? ['identificar', 'leer-averias'] : ['identificar'];
+    return Object.fromEntries(ids.map((id) => [id, { ...common[id], id }]));
+  }
   if (!Object.hasOwn(options, moduleId)) return {};
   return Object.fromEntries(
     Object.entries({ ...common, ...options[moduleId] }).map(([id, a]) => [id, { ...a, id }]),

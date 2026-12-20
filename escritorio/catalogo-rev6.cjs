@@ -2,6 +2,8 @@
 const config = require('./config.cjs');
 const source = require('./catalogo-e46.json');
 const pending = require('./fichas-pendientes-e46.json');
+const { demoActions } = require('./simulacion-rev6.cjs');
+const { esGrupoSimulado } = require('./grupos-simulados.cjs');
 const catalog = {
   version: source.version,
   modulos: Object.fromEntries(
@@ -120,19 +122,49 @@ function publicCatalog() {
           !x.id.startsWith('senal-') &&
           !['lectura de codificación', 'lectura de memoria'].includes(x.tipo),
       )
-      .map(({ id, nombre, tipo, explicacion }) => ({ id, nombre, tipo, explicacion })),
+      .map(({ id, nombre, tipo, explicacion }) => ({ id, nombre, tipo, explicacion }))
+      .concat(
+        esGrupoSimulado(m.id)
+          ? Object.values(demoActions(m.id)).map((a) => ({
+              ...a,
+              demo: true,
+              fisico: false,
+              soloSimulacion: true,
+              explicacion: 'Lectura de ejemplo. No se conecta al coche.',
+            }))
+          : [],
+        m.id === 'luces'
+          ? [
+              {
+                id: 'leer-averias',
+                nombre: 'Leer averías LSZ',
+                tipo: 'lectura',
+                demo: false,
+                fisico: true,
+                soloSimulacion: false,
+                estadoLectura: 'sin confirmar en el coche',
+                explicacion:
+                  'Solo lectura por el grupo LSZ. Los valores ALL_BLOCKS siguen sin confirmar en el coche.',
+              },
+            ]
+          : [],
+      ),
     candidatas: m.variantes.map(({ sgbd }) => ({
       sgbd,
       nota:
         sgbd === m.sgbd
           ? 'SGBD fijo del catálogo actual; no es una resolución automática.'
-          : 'PRG local; pendiente de ficha y de identificar físicamente la variante.',
+          : esGrupoSimulado(m.id)
+            ? 'Ficha local de lectura; variante del vehículo aún sin comprobar.'
+            : 'PRG local; pendiente de ficha y de identificar físicamente la variante.',
     })),
     ...(m.grupo
       ? {
           grupo: {
             archivo: m.grupo.archivo,
-            nota: 'Grupo local; falta confirmar un trabajo informativo de resolución de variante.',
+            nota: esGrupoSimulado(m.id)
+              ? 'Grupo local. La demostración usa respuestas simuladas, no una resolución del vehículo.'
+              : 'Grupo local; falta confirmar un trabajo informativo de resolución de variante.',
           },
         }
       : {}),

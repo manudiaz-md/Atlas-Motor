@@ -115,6 +115,64 @@ function appendDL(place, pairs) {
   }
   place.append(dl);
 }
+const lszSinConfirmar = 'sin confirmar en el coche';
+const lszVerificada = 'verificada en el coche';
+const lszOpciones = new Set(['', 'XYZ', 'ja', 'nein', '1', '0']);
+function intentosLsz(payload) {
+  if (!Array.isArray(payload)) return [];
+  return payload.slice(0, 6).flatMap((run) => {
+    if (!lszOpciones.has(run?.valor) || !['correcto', 'error'].includes(run?.estado)) return [];
+    const detail = typeof run.error === 'string' ? run.error : '';
+    const error =
+      detail.match(/\b[A-Z]{2,5}-\d{4}\b/)?.[0] ??
+      (/\bJOB_STATUS\b/.test(detail) || detail === 'estado de trabajo no válido'
+        ? 'estado de trabajo no válido'
+        : null);
+    return [{ valor: run.valor, estado: run.estado, error }];
+  });
+}
+function lecturaLszVerificada(data, modo, destino) {
+  return (
+    modo === 'fisico' &&
+    destino === 'coche' &&
+    data?.modo === 'fisico' &&
+    data.modulo === 'luces' &&
+    data.accion === 'leer-averias' &&
+    data.estadoLectura === lszVerificada &&
+    data.grupo === 'd_00d0' &&
+    data.origenVariante === 'resolución por grupo EDIABAS' &&
+    ['LSZ', 'LSZ_2'].includes(data.variante) &&
+    Array.isArray(data.averias)
+  );
+}
+function pintarPruebaLsz(s, intentos = [], verificada = false, variante, fallo) {
+  const block = s.lsz;
+  if (!block) return;
+  const nombre = verificada ? lszVerificada : lszSinConfirmar;
+  block.estado.textContent = 'Lectura de averías: ' + nombre;
+  block.estado.className = 'chip ' + (verificada ? 'ok' : 'warning');
+  block.resultado.replaceChildren();
+  block.resultado.hidden = !intentos?.length && !variante && !fallo;
+  if (['LSZ', 'LSZ_2'].includes(variante))
+    block.resultado.append(node('p', 'Referencia de diagnóstico: ' + variante + '.', 'muted'));
+  if (fallo) block.resultado.append(node('p', fallo, 'note'));
+  const registros = intentosLsz(intentos);
+  if (!registros.length) return;
+  block.resultado.append(node('strong', 'Intentos de lectura'));
+  const lista = node('ul');
+  for (const { valor, estado, error } of registros) {
+    const etiqueta = valor === '' ? 'vacío' : valor;
+    lista.append(
+      node(
+        'li',
+        etiqueta +
+          ': ' +
+          (estado === 'correcto' ? 'correcto' : error ? 'error (' + error + ')' : 'error'),
+      ),
+    );
+  }
+  block.resultado.append(lista);
+}
 async function post(route, body) {
   const headers = { 'X-Session': key };
   if (body) headers['Content-Type'] = 'application/json';
@@ -130,7 +188,12 @@ async function post(route, body) {
     throw Error('Respuesta local no disponible.');
   }
   if (!resp.ok) {
-    throw Error(asText(data?.error) || 'No se completó la operación.');
+    const error = Error(asText(data?.error) || 'No se completó la operación.');
+    if (route === '/taller/accion' && body?.modulo === 'luces' && body.accion === 'leer-averias') {
+      error.intentosAllBlocks = intentosLsz(data?.intentosAllBlocks);
+      error.variante = ['LSZ', 'LSZ_2'].includes(data?.variante) ? data.variante : null;
+    }
+    throw error;
   }
   return data;
 }
@@ -148,7 +211,11 @@ function payload(s, id, confirmed) {
   };
 }
 function errText(e) {
-  return asText(e?.message) || 'Operación no disponible.';
+  const mensaje = asText(e?.message)
+    .replace(/\bALL_BLOCKS\b/gi, 'parámetro de lectura')
+    .replace(/\bFS_LESEN\b/gi, 'la lectura de averías')
+    .replace(/\bIDENT\b/gi, 'la identificación');
+  return etiquetaPublica(mensaje) || 'Operación no disponible.';
 }
 const { faultStatus, faultDescription, faultCode, faultFrequency, sortFaults } =
   globalThis.titanAverias;
@@ -210,7 +277,8 @@ function refresh(s) {
       (writesAction(definition) && !s.copia) ||
       (currentMode() === 'fisico' && (definition?.nivel === 4 || definition?.nivelMaximo === 4));
     b.disabled = busy || !available;
-    if (definition?.explicacion) b.title = definition.explicacion;
+    const tip = etiquetaPublica(definition?.explicacion);
+    if (tip) b.title = tip;
     else b.removeAttribute('title');
   }
   const canLive = allowedInView(s, 'datos-vivo');
@@ -225,16 +293,97 @@ function lock(flag) {
   for (const s of states.values()) refresh(s);
   syncHeader();
 }
+function semanaBorrado(meta, ahora = new Date()) {
+  const kw = String(meta?.semana ?? '');
+  const jy = String(meta?.ano ?? '');
+  if (!/^\d{1,2}$/.test(kw) || !/^\d{4}$/.test(jy)) return null;
+  const semana = Number(kw),
+    ano = Number(jy);
+  if (semana < 1 || semana > 53 || ano < 1990 || ano > ahora.getFullYear()) return null;
+  if (semana === 53) {
+    const dia = new Date(Date.UTC(ano, 0, 1)).getUTCDay();
+    const bisiesto = ano % 4 === 0 && (ano % 100 !== 0 || ano % 400 === 0);
+    if (dia !== 4 && !(dia === 3 && bisiesto)) return null;
+  }
+  return { semana, ano };
+}
+const camposIdentificacion = Object.freeze({
+  ID_BMW_NR: 'Referencia BMW',
+  ID_HW_NR: 'Versión de hardware',
+  ID_SW_NR: 'Versión de software',
+  ID_COD_INDEX: 'Índice de codificación',
+  ID_DIAG_INDEX: 'Índice de diagnóstico',
+  ID_BUS_INDEX: 'Índice de bus',
+  ID_LIEF_NR: 'Número de proveedor',
+  ID_AI_NR: 'Índice de modificación',
+});
+const etiquetaTecnica =
+  /\b(?:(?:ID|JOB|F|STATUS|SIM|FS)_[A-Z0-9_]+|ALL_BLOCKS|SGBD)\b|(?:\.prg|\.grp)\b|resoluci[oó]n por grupo/i;
+function etiquetaPublica(x) {
+  const name = asText(x);
+  return etiquetaTecnica.test(name) ? '' : name;
+}
+function camposIdent(r) {
+  const data = r?.identidad;
+  if (!data || typeof data !== 'object') return new Map();
+  const items = Array.isArray(data) ? data.map((x) => [x?.clave, x?.valor]) : Object.entries(data);
+  return new Map(
+    items.filter(
+      ([, v]) =>
+        (typeof v === 'string' && v.trim().length > 0) ||
+        (typeof v === 'number' && Number.isFinite(v)),
+    ),
+  );
+}
+function perfilGm5(valor) {
+  const v = typeof valor === 'string' ? valor.trim().toUpperCase() : '';
+  const nombre = {
+    ZKE5_LOW: 'básico',
+    ZKE5_HIGH: 'confort',
+    ZKE5_LOW_LIN: 'básico, con LIN',
+    ZKE5_HIGH_LIN: 'confort, con LIN',
+  }[v];
+  return nombre ? nombre + ' (' + v + ')' : 'No determinado';
+}
+function identidadVisible(id, r) {
+  const campos = camposIdent(r);
+  const values = [];
+  if (r.variante && /^(?:[A-Z0-9_]{2,32})$/i.test(r.variante))
+    values.push(['Referencia de diagnóstico', fmt(r.variante)]);
+  for (const [clave, etiqueta] of Object.entries(camposIdentificacion)) {
+    if (campos.has(clave)) values.push([etiqueta, fmt(campos.get(clave))]);
+  }
+  const fecha = semanaBorrado({
+    semana: campos.get('ID_DATUM_KW'),
+    ano: campos.get('ID_DATUM_JAHR'),
+  });
+  if (fecha) values.push(['Fabricación', 'semana ' + fecha.semana + ' de ' + fecha.ano]);
+  if (id === 'confort') values.push(['Tipo de módulo', perfilGm5(campos.get('ID_VARIANTE'))]);
+  return values;
+}
+function borradoVisible(meta, modo) {
+  const date = semanaBorrado(meta);
+  if (!date) return 'Último borrado de averías: no consta una fecha válida.';
+  return (
+    'Último borrado de averías: semana ' +
+    date.semana +
+    ' de ' +
+    date.ano +
+    (modo === 'demo' ? ' · simulación.' : '.')
+  );
+}
 function report(s, r) {
   lastRead = new Date();
   if (r.identidad) s.identRead = true;
-  if (s.moduleChips && r.variante) {
-    s.moduleChips.variant.textContent = 'Variante ' + fmt(r.variante);
+  if (s.moduleChips && r.variante && /^[A-Z0-9_]{2,32}$/i.test(r.variante)) {
+    s.moduleChips.variant.textContent = 'Referencia de diagnóstico: ' + fmt(r.variante);
     s.moduleChips.variant.className = 'chip';
-    const version = Array.isArray(r.identidad)
-      ? r.identidad.find((x) => x.clave === 'ID_SW_NR')?.valor
-      : r.identidad?.ID_SW_NR;
-    if (version != null) s.moduleChips.software.textContent = 'Software ' + fmt(version);
+  }
+  if (s.moduleChips && r.identidad) {
+    const version = camposIdent(r).get('ID_SW_NR');
+    s.moduleChips.software.hidden = version == null;
+    s.moduleChips.software.textContent = version == null ? '' : 'Software: ' + fmt(version);
+    s.moduleChips.software.className = 'chip';
   }
   if (s.moduleChips && r.copia) {
     s.moduleChips.copy.textContent = 'Copia de la sesión guardada';
@@ -245,12 +394,7 @@ function report(s, r) {
   if (Array.isArray(r.lectura)) s.latestLive = r.lectura;
   if (r.identidad && typeof r.identidad === 'object') {
     s.ident.replaceChildren();
-    const values = Array.isArray(r.identidad)
-      ? r.identidad.map((x) => [x.etiqueta ?? x.clave ?? 'Campo', fmt(x.valor)])
-      : Object.entries(r.identidad).map(([k, v]) => [k, fmt(v)]);
-    if (r.variante) values.unshift(['Variante', fmt(r.variante)]);
-    if (r.origenVariante)
-      values.splice(r.variante ? 1 : 0, 0, ['Origen de la variante', fmt(r.origenVariante)]);
+    const values = identidadVisible(s.item.id, r);
     if (values.length) appendDL(s.ident, values);
   }
   if (r.copia) {
@@ -270,7 +414,14 @@ function report(s, r) {
         ),
       );
   }
-  if (Array.isArray(r.averias)) renderFaults(s.faults, r.averias);
+  if (Array.isArray(r.averias)) {
+    renderFaults(s.faults, r.averias);
+    if (s.item.id === 'confort') {
+      const texto = borradoVisible(r.metaAverias, r.modo);
+      s.faults.prepend(node('p', texto, 'field'));
+      if (s.borradoResumen) s.borradoResumen.textContent = texto;
+    }
+  }
   if (Array.isArray(r.antes) || Array.isArray(r.despues)) {
     const a = node('div'),
       b = node('div');
@@ -283,7 +434,7 @@ function report(s, r) {
     appendDL(
       s.live,
       r.lectura.map((x) => [
-        fmt(x.etiqueta ?? x.clave),
+        etiquetaPublica(x.etiqueta) || 'Canal de datos',
         fmt(x.valor) + (x.unidad ? ' ' + x.unidad : ''),
       ]),
     );
@@ -304,7 +455,8 @@ function report(s, r) {
       'Archivo guardado: ' +
       fmt(r.archivo) +
       (r.despuesArchivo ? ' · Después: ' + fmt(r.despuesArchivo) : '');
-  if (r.mensaje && r.modo === 'fisico') s.notice.textContent = r.mensaje;
+  const mensaje = etiquetaPublica(r.mensaje);
+  if (mensaje && r.modo === 'fisico') s.notice.textContent = mensaje;
 }
 async function action(s, id, confirmed = false) {
   if (busy) return false;
@@ -315,6 +467,14 @@ async function action(s, id, confirmed = false) {
   if (currentMode() === 'fisico' && !agreedPhysical) {
     s.notice.textContent = 'Confirma la conexión física antes de continuar.';
     return false;
+  }
+  const lszRead = s.item.id === 'luces' && id === 'leer-averias';
+  const solicitud = payload(s, id, confirmed);
+  if (lszRead) {
+    s.result.textContent = '';
+    s.latestFaults = null;
+    renderFaults(s.faults, null);
+    pintarPruebaLsz(s);
   }
   lock(true);
   s.reading = true;
@@ -327,7 +487,17 @@ async function action(s, id, confirmed = false) {
       );
   s.notice.textContent = '';
   try {
-    const r = await post('/taller/accion', payload(s, id, confirmed));
+    const r = await post('/taller/accion', solicitud);
+    if (lszRead) {
+      const comprobada = lecturaLszVerificada(r, solicitud.modo, solicitud.destino);
+      if (solicitud.modo === 'fisico' && !comprobada) {
+        const fallo = Error('El módulo no devolvió una lectura física verificable.');
+        fallo.intentosAllBlocks = intentosLsz(r?.intentosAllBlocks);
+        fallo.variante = r?.variante;
+        throw fallo;
+      }
+      pintarPruebaLsz(s, r.intentosAllBlocks, comprobada, r.variante);
+    }
     report(s, r);
     if (id === 'iniciar-csv') {
       s.recording = true;
@@ -347,6 +517,7 @@ async function action(s, id, confirmed = false) {
     return true;
   } catch (e) {
     s.notice.textContent = errText(e);
+    if (lszRead) pintarPruebaLsz(s, e.intentosAllBlocks, false, e.variante, errText(e));
     return false;
   } finally {
     clearTimeout(taskTimer);
@@ -426,13 +597,14 @@ function moduleTabs(section, s, groups, grid, line, evidence, evidenceAvailable)
   section.prepend(breadcrumb);
   const chips = node('div', null, 'actions module-chips');
   const copy = node('span', 'Sin copia de la sesión', 'chip unread');
-  const variant = node('span', 'Variante sin leer', 'chip unread');
-  const software = node('span', 'Software sin leer', 'chip unread');
+  const variant = node('span', 'Referencia de diagnóstico sin leer', 'chip unread');
+  const software = node('span', '', 'chip');
+  software.hidden = true;
   chips.append(
     variant,
     software,
     copy,
-    node('span', s.item.banco ? 'Banco disponible' : 'Sin pieza de banco conocida', 'chip'),
+    node('span', s.item.banco ? 'Banco disponible' : 'Sin módulo de banco', 'chip'),
   );
   s.moduleChips = { variant, software, copy };
   section.querySelector('h2').after(chips);
@@ -484,8 +656,17 @@ function moduleTabs(section, s, groups, grid, line, evidence, evidenceAvailable)
   const read = s.controls.get('leer-averias'),
     del = s.controls.get('borrar-averias');
   if (read) {
-    read.textContent = 'Leer de nuevo';
+    read.textContent = s.item.id === 'luces' ? 'Leer averías' : 'Leer de nuevo';
     actions.append(read);
+    if (s.item.id === 'luces') {
+      const estado = node('span');
+      estado.setAttribute('role', 'status');
+      const resultado = node('div', null, 'field');
+      resultado.setAttribute('aria-live', 'polite');
+      s.lsz = { estado, resultado };
+      pintarPruebaLsz(s);
+      actions.append(estado);
+    }
   }
   if (del) {
     del.textContent = 'Borrar averías';
@@ -497,6 +678,7 @@ function moduleTabs(section, s, groups, grid, line, evidence, evidenceAvailable)
     a.append(
       node('p', 'TITÁN guarda las averías antes de borrar, y vuelve a leerla después.', 'muted'),
     );
+  if (s.lsz) a.append(s.lsz.resultado);
   a.append(s.faults.parentElement);
   if (evidenceAvailable) v.append(line, evidence);
   v.append(s.live.parentElement);
@@ -523,14 +705,14 @@ function moduleTabs(section, s, groups, grid, line, evidence, evidenceAvailable)
   select(0);
 }
 
-function makeSection(item, index) {
+function makeSection(item) {
   const section = node('section');
   section.id = item.id;
   section.tabIndex = -1;
   const title = node('h2', item.nombre);
   title.id = 'titulo-' + item.id;
   section.setAttribute('aria-labelledby', title.id);
-  section.append(node('span', 'MÓDULO ' + String(index + 1).padStart(2, '0'), 'kicker'), title);
+  section.append(title);
   const groups = node('div', null, 'job-groups'),
     note = node('p', '', 'note result'),
     result = node('p', '', 'good result'),
@@ -576,6 +758,10 @@ function makeSection(item, index) {
     result,
     every,
   };
+  if (item.id === 'confort') {
+    s.borradoResumen = node('p', 'Último borrado de averías: sin datos en esta sesión.', 'muted');
+    info.after(s.borradoResumen);
+  }
   for (const [group, label] of actionGroups) {
     const actions = item.acciones.filter((a) => belongs(a) === group);
     if (!actions.length) continue;
@@ -602,8 +788,8 @@ function makeSection(item, index) {
   if (item.pendientes?.length) {
     const ul = node('ul');
     for (const p of item.pendientes) {
-      const title = asText(p.nombre ?? p.titulo ?? p.id) || 'Trabajo sin ficha';
-      const why = asText(p.falta ?? p.explicacion ?? p.nota);
+      const title = etiquetaPublica(p.nombre ?? p.titulo ?? p.id) || 'Trabajo sin ficha';
+      const why = etiquetaPublica(p.falta ?? p.explicacion ?? p.nota);
       ul.append(node('li', title + (why ? ' · ' + why : '')));
     }
     pendientes.append(node('summary', item.pendientes.length + ' funciones esperan ficha'), ul);
@@ -627,10 +813,10 @@ function makeSection(item, index) {
     const details = node('details', null, 'candidate-list'),
       ul = node('ul');
     details.append(
-      node('summary', 'Candidatas del inventario · sin resolver'),
+      node('summary', 'Referencias candidatas del inventario'),
       node(
         'p',
-        'La variante del módulo no se selecciona automáticamente. Una referencia candidata no acredita compatibilidad ni autoriza ejecutar trabajos.',
+        'Estas referencias no confirman qué módulo lleva el coche ni permiten ejecutar trabajos.',
       ),
     );
     for (const c of item.candidatas) {
@@ -640,7 +826,7 @@ function makeSection(item, index) {
           : [c?.sgbd ?? c?.prg ?? c?.id ?? c?.archivo, c?.nombre]
               .filter((v) => asText(v))
               .join(' · ');
-      const note = asText(c?.nota ?? c?.evidencia ?? c?.falta ?? c?.estado);
+      const note = etiquetaPublica(c?.nota ?? c?.evidencia ?? c?.falta ?? c?.estado);
       if (name) ul.append(node('li', name + (note ? ' — ' + note : '')));
     }
     if (ul.children.length) {
@@ -661,17 +847,14 @@ function makeSection(item, index) {
   refresh(s);
 }
 const catalogById = new Map(catalog.map((item) => [item.id, item]));
-modules.forEach(([id, nombre], index) => {
+modules.forEach(([id, nombre]) => {
   const item = catalogById.get(id);
-  makeSection(
-    {
-      ...item,
-      id,
-      nombre: item?.nombre || nombre,
-      acciones: Array.isArray(item?.acciones) ? item.acciones : [],
-    },
-    index,
-  );
+  makeSection({
+    ...item,
+    id,
+    nombre: item?.nombre || nombre,
+    acciones: Array.isArray(item?.acciones) ? item.acciones : [],
+  });
 });
 function resetView() {
   lastRead = null;
@@ -682,8 +865,9 @@ function resetView() {
     s.latestFaults = null;
     s.latestLive = null;
     if (s.moduleChips) {
-      s.moduleChips.variant.textContent = 'Variante sin leer';
-      s.moduleChips.software.textContent = 'Software sin leer';
+      s.moduleChips.variant.textContent = 'Referencia de diagnóstico sin leer';
+      s.moduleChips.software.textContent = '';
+      s.moduleChips.software.hidden = true;
       s.moduleChips.copy.textContent = 'Sin copia de la sesión';
       for (const chip of Object.values(s.moduleChips)) chip.className = 'chip unread';
     }
@@ -692,7 +876,10 @@ function resetView() {
     s.recording = false;
     s.copy.replaceChildren(node('p', 'Aún no hay copia guardada.'));
     s.ident.replaceChildren(node('p', 'Aún sin identificar.'));
+    if (s.borradoResumen)
+      s.borradoResumen.textContent = 'Último borrado de averías: sin datos en esta sesión.';
     renderFaults(s.faults, null);
+    if (s.lsz) pintarPruebaLsz(s);
     s.live.replaceChildren(node('p', 'Aún no hay muestras.'));
     for (const n of [s.result, s.notice, s.capture]) n.textContent = '';
     refresh(s);

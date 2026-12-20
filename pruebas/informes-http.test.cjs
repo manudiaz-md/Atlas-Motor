@@ -96,10 +96,21 @@ test('informe de vehículo en HTML y PDF protege sesión y no expone bastidor ni
   assert.match(html, /Datos simulados/);
   assert.match(html, /Número de pieza: [0-9]/);
   const [principal, anexo] = html.split('<section class="tecnica">');
+  assert.match(principal, /SGBD resuelto: LSZ/);
+  assert.match(principal, /Fabricación: semana 24 de 2001/);
+  assert.match(principal, /Fabricación: semana 37 de 2001/);
+  assert.match(principal, /Software: 17/);
+  assert.match(principal, /Software: 32/);
+  assert.match(principal, /SGBD resuelto: ZKE5\b/);
+  assert.match(principal, /Variante del módulo \(ID_VARIANTE\): ZKE5_LOW_LIN/);
+  assert.match(principal, /Perfil de GM5: Básico con LIN/);
+  assert.match(principal, /LIN: Presente según ID_VARIANTE/);
+  assert.match(principal, /Índice de codificación \(ID_COD_INDEX\):/);
+  assert.match(principal, /Último borrado de averías: semana 5 de 2024 · simulación/);
   assert.match(principal, /Tensión de batería: 13,8 V · DME/);
   assert.match(
     principal,
-    /2 averías en Motor \(1 estática, 1 intermitente\) · 4 de 8 módulos leídos · 4 sin respuesta/,
+    /2 averías en Motor \(1 estática, 1 intermitente\) · 1 avería en Confort · GM5\/ZKE5 \(1 intermitente\) · 4 de 8 módulos leídos · 2 lecturas parciales · 2 sin respuesta/,
   );
   assert.match(
     principal,

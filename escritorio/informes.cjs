@@ -10,6 +10,7 @@ const {
   faultFrequency,
 } = require('../app/averias-taller.js');
 const { textoTension } = require('./primeros-pasos.cjs');
+const { semanaBorrado, perfilGm5, linGm5 } = require('./recoger-vehiculo.cjs');
 const TITULOS = { vehiculo: 'Informe del vehículo', conexion: 'Informe de conexión' };
 const NOMBRE_SEGURO =
   /^\d{4}-\d{2}-\d{2} \d{4} Informe (?:del vehículo|de conexión)(?: \((?:[2-9]|[1-9]\d+)\))?\.(?:html|pdf)$/;
@@ -100,13 +101,29 @@ function crearDocumento(tipo, tituloNota, ahora) {
 function seccion(doc, titulo, lineas) {
   doc.secciones.push({ titulo, lineas: lineas.length ? lineas : [SIN_DATOS] });
 }
-function detalles(x) {
+function detalles(x, modulo, ahora) {
   const d = objeto(x);
+  const especial = ['luces', 'confort'].includes(modulo);
+  const fecha = semanaBorrado({ semana: d.ID_DATUM_KW, ano: d.ID_DATUM_JAHR }, ahora);
   return [
-    ['Variante', d.variante ?? d.VARIANTE],
+    [especial ? 'SGBD resuelto' : 'Variante', d.variante ?? d.VARIANTE],
+    ...(especial
+      ? [
+          ['Origen de la variante', d.origenVariante],
+          ['Variante del módulo (ID_VARIANTE)', d.ID_VARIANTE],
+          ['Índice de codificación (ID_COD_INDEX)', d.ID_COD_INDEX],
+        ]
+      : []),
+    ...(modulo === 'confort'
+      ? [
+          ['Perfil de GM5', perfilGm5(d.ID_VARIANTE)],
+          ['LIN', linGm5(d.ID_VARIANTE)],
+        ]
+      : []),
     ['Número de pieza', d.numeroPieza ?? d.numeroBMW ?? d.ID_BMW_NR],
     ['Hardware', d.hardware ?? d.numeroHW ?? d.ID_HW_NR],
     ['Software', d.software ?? d.numeroSW ?? d.ID_SW_NR],
+    ...(fecha ? [['Fabricación', 'semana ' + fecha.semana + ' de ' + fecha.ano]] : []),
   ].flatMap(([k, v]) => (limpiar(v) ? [k + ': ' + limpiar(v)] : []));
 }
 const VEHICULO_HTML =
@@ -251,7 +268,20 @@ function prepararVehiculo(entrada, ahora, cambiosPrevios = []) {
 
     const averias = sortFaults(lista(m.averias));
     const partes = new Map();
-    const lineas = ['Estado: ' + situacion, ...detalles(m.identificacion ?? m.ident)];
+    const lineas = ['Estado: ' + situacion, ...detalles(m.identificacion ?? m.ident, m.id)];
+    if (m.id === 'confort' && Array.isArray(m.averias)) {
+      const fechaBorrado = semanaBorrado(m.metaAverias, ahora);
+      lineas.push(
+        'Último borrado de averías: ' +
+          (fechaBorrado
+            ? 'semana ' +
+              fechaBorrado.semana +
+              ' de ' +
+              fechaBorrado.ano +
+              (origenComparable(origen) === 'demo' ? ' · simulación.' : '.')
+            : 'no consta una fecha válida.'),
+      );
+    }
     const copia = objeto(m.copia);
     if (
       copia.verificada === true &&
