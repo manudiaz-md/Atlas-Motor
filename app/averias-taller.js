@@ -27,6 +27,7 @@
   }
   const workshopParts = [
     [/lambdasonde|sonda lambda/i, 'Sonda lambda'],
+    [/zentralverriegelung|cierre centralizado/i, 'Cierre centralizado'],
     [/luftmassenmesser|caudal[ií]metro/i, 'Caudalímetro'],
     [/nockenwelle|[aá]rbol de levas/i, 'Árbol de levas'],
     [/kurbelwelle|cig[uü]e[nñ]al/i, 'Cigüeñal'],

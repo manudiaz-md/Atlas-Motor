@@ -164,7 +164,8 @@
           "offsets": [
             62986,
             64419
-          ]
+          ],
+          "estado": "Ficha estática LSZ.json; módulo real sin probar"
         },
         {
           "sgbd": "LSZ_2",
@@ -172,7 +173,8 @@
           "offsets": [
             62995,
             63045
-          ]
+          ],
+          "estado": "Ficha estática LSZ_2.json; módulo real sin probar"
         }
       ],
       "grupos": [
@@ -200,7 +202,8 @@
           "offsets": [
             53935,
             89034
-          ]
+          ],
+          "estado": "Ficha estática ZKE5.json; módulo real sin probar"
         },
         {
           "sgbd": "ZKE5_S12",
@@ -208,7 +211,8 @@
           "offsets": [
             53941,
             89040
-          ]
+          ],
+          "estado": "Ficha estática ZKE5_S12.json; módulo real sin probar"
         }
       ],
       "grupos": [
@@ -350,5 +354,11 @@
       "sha256": "CEDF156210FBE13CF7155457D1EC0017464FEAD3EF425A661EEF483711F3EF6F",
       "nota": "Archivos presentes; no figuran como candidatos en el IPO del E46 correspondiente."
     }
+  ],
+  "fichasMetadatosVirtualesConfirmadas": [
+    "LSZ.json",
+    "LSZ_2.json",
+    "ZKE5.json",
+    "ZKE5_S12.json"
   ]
 }

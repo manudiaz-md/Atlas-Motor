@@ -58,7 +58,7 @@ test('la ruta de ensayo en bucle local jamás usa el puente ni el taller físico
  a.equal(called,0);
 });
 
-test('menú de ocho módulos, candidatos con huella y acciones solo en el SGBD con ficha',()=>{
+test('menú de ocho módulos, candidatos con huella y acciones físicas solo en el SGBD con ficha',()=>{
  const fs=require('node:fs'),path=require('node:path');
  const {modules,publicCatalog,physicalAction}=require('../escritorio/catalogo-rev6.cjs');
  const inv=require('../docs/fichas/inventario-ampliado.json');
@@ -68,7 +68,9 @@ test('menú de ocho módulos, candidatos con huella y acciones solo en el SGBD c
  for(const m of publicCatalog()){
   for(const candidate of inv.modulos[m.id].variantes)a.match(candidate.sha256,/^[A-F0-9]{64}$/);
   if(m.id!=='motor'){
-   a.equal(m.acciones.length,0);a.ok(m.pendientes.length);
+   const permitidas = { luces: ['identificar'], confort: ['identificar','leer-averias'] }[m.id] || [];
+   a.deepEqual(m.acciones.map(x=>x.id),permitidas);a.ok(m.pendientes.length);
+   a.ok(m.acciones.every(x=>x.demo===true && x.soloSimulacion===true && x.fisico===false));
    a.throws(()=>physicalAction(m.id,'identificar'),/pendiente de ficha|no admitido/);
   }
  }

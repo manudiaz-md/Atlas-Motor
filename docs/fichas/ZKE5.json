@@ -1,0 +1,152 @@
+{
+  "sgbd": "ZKE5",
+  "archivo": "ZKE5.prg",
+  "sha256": "6572A20805D2DD1C07D8B367FEDFF62109CDFBE438F2C98610CD572701118E94",
+  "fuente": "EDIABAS apiNET32 virtual metadata",
+  "cobertura": "parcial",
+  "trabajos": [
+    {
+      "nombre": "IDENT",
+      "comentario": "Ident-Daten fuer Grundmodul V",
+      "argumentos": [],
+      "resultados": [
+        {
+          "nombre": "JOB_STATUS",
+          "tipo": "string",
+          "comentario": "OKAY, wenn fehlerfrei\ntable JobResult STATUS_TEXT"
+        },
+        {
+          "nombre": "ID_BMW_NR",
+          "tipo": "string",
+          "comentario": "BMW-Teilenummer"
+        },
+        {
+          "nombre": "ID_HW_NR",
+          "tipo": "int",
+          "comentario": "BMW-Hardwarenummer"
+        },
+        {
+          "nombre": "ID_COD_INDEX",
+          "tipo": "int",
+          "comentario": "Codier-Index"
+        },
+        {
+          "nombre": "ID_DIAG_INDEX",
+          "tipo": "int",
+          "comentario": "Diagnose-Index"
+        },
+        {
+          "nombre": "ID_BUS_INDEX",
+          "tipo": "int",
+          "comentario": "Bus-Index"
+        },
+        {
+          "nombre": "ID_DATUM_KW",
+          "tipo": "int",
+          "comentario": "Herstelldatum KW"
+        },
+        {
+          "nombre": "ID_DATUM_JAHR",
+          "tipo": "int",
+          "comentario": "Herstelldatum Jahr"
+        },
+        {
+          "nombre": "ID_LIEF_NR",
+          "tipo": "int",
+          "comentario": "Lieferanten-Nummer"
+        },
+        {
+          "nombre": "ID_LIEF_TEXT",
+          "tipo": "string",
+          "comentario": "Lieferanten-Text\ntable Lieferanten LIEF_TEXT"
+        },
+        {
+          "nombre": "ID_SW_NR",
+          "tipo": "int",
+          "comentario": "Softwarenummer"
+        },
+        {
+          "nombre": "ID_VARIANTE",
+          "tipo": "string",
+          "comentario": "Variante des Grundmoduls: ZKE5_LOW, ZKE5_HIGH, ZKE5_LOW_LIN, ZKE5_HIGH_LIN, ZKE?"
+        }
+      ],
+      "resultadosOmitidos": 1
+    },
+    {
+      "nombre": "FS_LESEN",
+      "comentario": "Fehlerspeicher lesen\nLow-Konzept nach Lastenheft Codierung/Diagnose\nSonderfall: Loeschdatum (KW/Jahr) integriert !",
+      "argumentos": [],
+      "resultados": [
+        {
+          "nombre": "JOB_STATUS",
+          "tipo": "string",
+          "comentario": "OKAY, wenn fehlerfrei\ntable JobResult STATUS_TEXT"
+        },
+        {
+          "nombre": "F_ORT_NR",
+          "tipo": "int",
+          "comentario": "Index fuer Fehlerort\nmomentan identisch Fehlerbyte"
+        },
+        {
+          "nombre": "F_ORT_TEXT",
+          "tipo": "string",
+          "comentario": "Fehlerort als Text\ntable FOrtTexte ORTTEXT"
+        },
+        {
+          "nombre": "F_HFK",
+          "tipo": "int",
+          "comentario": "Fehlerhaeufigkeit\nBereich: 0 - 31"
+        },
+        {
+          "nombre": "F_ART_ANZ",
+          "tipo": "int",
+          "comentario": "Anzahl der Fehlerarten\nBereich: immer 1"
+        },
+        {
+          "nombre": "F_UW_ANZ",
+          "tipo": "int",
+          "comentario": "Anzahl der Umweltbedingungen\nBereich: immer 0"
+        },
+        {
+          "nombre": "F_ART1_NR",
+          "tipo": "int",
+          "comentario": "1. (einzige) Fehlerart\nBereich: 0, 1"
+        },
+        {
+          "nombre": "F_ART1_TEXT",
+          "tipo": "string",
+          "comentario": "1. (einzige) Fehlerart als Text\ntable FArtTexte ARTTEXT"
+        },
+        {
+          "nombre": "F_LOESCHDATUM_KW",
+          "tipo": "int",
+          "comentario": "Loeschdatum des Fehlerspeichers (KW)"
+        },
+        {
+          "nombre": "F_LOESCHDATUM_JAHR",
+          "tipo": "int",
+          "comentario": "Loeschdatum des Fehlerspeichers (Jahr)"
+        }
+      ],
+      "resultadosOmitidos": 3
+    }
+  ],
+  "evidencia": {
+    "metodo": "EDIABAS virtual metadata",
+    "verificado": [
+      "Simulation=1",
+      "EcuPath temporal",
+      "SimulationPath temporal"
+    ],
+    "simulador": "OBD.sim (instalado OEM)",
+    "sha256Simulador": "650FC47E66DA43D2D9ECFECDB5FE1B28B53E518E4385BF8FC7950E11A2F31E36",
+    "ejecutados": [
+      "_JOBS",
+      "_ARGUMENTS",
+      "_RESULTS",
+      "_JOBCOMMENTS"
+    ],
+    "alcance": "Cabeceras; no valor runtime, ni lectura física. Excluye binarios y campos privados."
+  }
+}

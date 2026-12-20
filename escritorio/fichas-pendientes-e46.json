@@ -181,8 +181,8 @@
   "luces": [
     {
       "tipo": "lectura",
-      "nombre": "Identificar luces y leer averías",
-      "falta": "Faltan selección de variante LSZ y fichas Job-Info para las dos operaciones."
+      "nombre": "Leer averías de luces",
+      "falta": "Las fichas LSZ y LSZ_2 declaran ALL_BLOCKS, sin valores ni carácter opcional documentados. No se ofrece la lectura."
     },
     {
       "tipo": "borrar averías",
@@ -213,8 +213,8 @@
   "confort": [
     {
       "tipo": "lectura",
-      "nombre": "Identificar confort y leer averías",
-      "falta": "Faltan identificación de variante ZKE5 y fichas Job-Info."
+      "nombre": "Diagnóstico físico de confort",
+      "falta": "IDENT y FS_LESEN tienen ficha para ZKE5 y ZKE5_S12 y se ofrecen solo en simulación. No se ha comprobado el módulo real."
     },
     {
       "tipo": "borrar averías",

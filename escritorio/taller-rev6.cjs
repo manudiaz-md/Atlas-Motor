@@ -3,6 +3,12 @@ const { randomUUID } = require('node:crypto');
 const volt = require('./voltaje.cjs');
 const gl = require('./glosario-de.json');
 const { demoActions, demoJob } = require('./simulacion-rev6.cjs');
+const {
+  leerGrupoSimulado,
+  crearResolutorSimulado,
+  esGrupoSimulado,
+  metaAveriasGrupo,
+} = require('./grupos-simulados.cjs');
 const { matchPolicy, isWrite, unimplementedPhysical } = require('./seguridad-e46.cjs');
 const SEP = 'traducción orientativa';
 const terms = Object.entries(gl.terminos).sort((a, b) => b[0].length - a[0].length);
@@ -117,14 +123,17 @@ function identity(data) {
     refuse('La respuesta no contiene una identificación BMW inequívoca.', 502);
   return Object.fromEntries(Object.entries(rows[0].campos).filter(([k]) => k.startsWith('ID_')));
 }
-function faults(data) {
+function faults(data, sinContador = false) {
   const counts = data.rows
     .filter((r) => Object.hasOwn(r.campos, 'F_ANZ_NR'))
     .map((r) => r.campos.F_ANZ_NR);
   const entries = data.rows
     .filter((r) => Object.hasOwn(r.campos, 'F_ORT_NR'))
     .sort((a, b) => a.set - b.set);
-  if (!counts.length || counts.some((c) => !decimal(c, 3) || Number(c) !== entries.length))
+  if (
+    (!sinContador && !counts.length) ||
+    counts.some((c) => !decimal(c, 3) || Number(c) !== entries.length)
+  )
     refuse('El contador de averías no coincide con los resultados.', 502);
   return entries.map(({ campos: f }) => {
     if (!decimal(f.F_ORT_NR, 5) || typeof f.F_ORT_TEXT !== 'string' || !f.F_ORT_TEXT.trim())
@@ -235,7 +244,13 @@ function readings(data, fields) {
     };
   });
 }
-function makeWorkshop({ catalog, runCatalog, store, clock = Date.now }) {
+function makeWorkshop({
+  catalog,
+  runCatalog,
+  store,
+  clock = Date.now,
+  resolverGrupoSimulado = crearResolutorSimulado(),
+}) {
   const sesion = randomUUID(),
     states = new Map();
   let busy = false;
@@ -270,7 +285,20 @@ function makeWorkshop({ catalog, runCatalog, store, clock = Date.now }) {
     store.registrar({ ...base, resultado: 'inicio' });
     let result;
     try {
-      result = r.modo === 'demo' ? synthetic(m, a, s, clock()) : await runCatalog(m.id, a.id);
+      result =
+        r.modo === 'demo'
+          ? esGrupoSimulado(m.id)
+            ? await leerGrupoSimulado({
+                modulo: m,
+                accion: a.id,
+                modo: r.modo,
+                resolver: resolverGrupoSimulado,
+                varianteAnterior: s.variante,
+              })
+            : synthetic(m, a, s, clock())
+          : await runCatalog(m.id, a.id);
+      if (r.modo === 'demo' && esGrupoSimulado(m.id) && !result)
+        refuse('No se pudo resolver una variante autorizada del grupo simulado.', 502);
       if (r.modo === 'fisico' && (result?.origin === 'sintetico' || result?.unit !== m.sgbd))
         refuse('El módulo de la respuesta no coincide con el catálogo.', 502);
       result = payload(job, result);
@@ -331,6 +359,8 @@ function makeWorkshop({ catalog, runCatalog, store, clock = Date.now }) {
         typeof accion !== 'string'
       )
         refuse('Módulo o modo no permitido.', 400);
+      if (modo === 'fisico' && esGrupoSimulado(modulo))
+        refuse('Este módulo solo está habilitado para lectura simulada.', 403);
       const m = catalog[modulo],
         list = modo === 'demo' ? demoActions(modulo) : m.acciones;
       if (accion === volt.accionTensionDme)
@@ -381,7 +411,7 @@ function makeWorkshop({ catalog, runCatalog, store, clock = Date.now }) {
             id = identity(d);
           const variant =
             modo === 'demo'
-              ? m.sgbd || m.id
+              ? d.resolvedVariant || m.sgbd || m.id
               : d.resolvedVariant ||
                 (d.variantSource === 'sgbd-fijo' &&
                 (d.reportedVariant == null || d.reportedVariant === m.sgbd)
@@ -408,7 +438,12 @@ function makeWorkshop({ catalog, runCatalog, store, clock = Date.now }) {
               valor,
             })),
             origenVariante:
-              modo === 'demo' ? 'simulación' : 'SGBD fijado; resolución por grupo pendiente',
+              d.variantSource === 'grupo-simulado'
+                ? 'resolución por grupo simulada'
+                : modo === 'demo'
+                  ? 'simulación'
+                  : 'SGBD fijado; resolución por grupo pendiente',
+            ...(d.variantSource === 'grupo-simulado' ? { grupo: d.grupo } : {}),
           };
           if (
             Object.hasOwn(list, 'leer-averias') &&
@@ -418,7 +453,11 @@ function makeWorkshop({ catalog, runCatalog, store, clock = Date.now }) {
           ) {
             s.copia = null;
             const f = await execute(m, list['leer-averias'], r, s),
-              parsed = faults(f);
+              parsed = faults(f, f.variantSource === 'grupo-simulado');
+            if (f.variantSource === 'grupo-simulado') {
+              const meta = metaAveriasGrupo(f);
+              if (meta) result.metaAverias = meta;
+            }
             const datos = {
               identificacion: d.rows,
               averias: f.rows,
@@ -446,13 +485,21 @@ function makeWorkshop({ catalog, runCatalog, store, clock = Date.now }) {
           }
           return { ...result, copia: s.copia };
         }
-        if (accion === 'leer-averias')
+        if (accion === 'leer-averias') {
+          const datos = await execute(m, a, r, s);
+          const deGrupo = datos.variantSource === 'grupo-simulado';
+          const meta = deGrupo ? metaAveriasGrupo(datos) : null;
           return {
             ...answer,
-            variante: s.variante ?? m.sgbd,
-            averias: faults(await execute(m, a, r, s)),
+            variante: datos.resolvedVariant ?? s.variante ?? m.sgbd,
+            averias: faults(datos, deGrupo),
+            ...(deGrupo
+              ? { origenVariante: 'resolución por grupo simulada', grupo: datos.grupo }
+              : {}),
+            ...(meta ? { metaAverias: meta } : {}),
             copia: s.copia,
           };
+        }
         if (accion === 'iniciar-csv') {
           if (s.samples) refuse('Ya hay una grabación abierta.');
           s.samples = [];

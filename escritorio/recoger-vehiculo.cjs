@@ -2,6 +2,37 @@
 const READS = Object.freeze(['identificar', 'leer-averias', 'datos-vivo']);
 const errorText = (error) =>
   typeof error?.message === 'string' ? error.message : 'Sin respuesta.';
+function semanaBorrado(meta, ahora = new Date()) {
+  const kw = String(meta?.semana ?? '');
+  const jy = String(meta?.ano ?? '');
+  if (!/^\d{1,2}$/.test(kw) || !/^\d{4}$/.test(jy)) return null;
+  const semana = Number(kw),
+    ano = Number(jy);
+  if (semana < 1 || semana > 53 || ano < 1990 || ano > ahora.getFullYear()) return null;
+  if (semana === 53) {
+    const dia = new Date(Date.UTC(ano, 0, 1)).getUTCDay();
+    const bisiesto = ano % 4 === 0 && (ano % 100 !== 0 || ano % 400 === 0);
+    if (dia !== 4 && !(dia === 3 && bisiesto)) return null;
+  }
+  return { semana, ano };
+}
+function perfilGm5(valor) {
+  const v = typeof valor === 'string' ? valor.trim().toUpperCase() : '';
+  return (
+    {
+      ZKE5_LOW: 'Básico',
+      ZKE5_HIGH: 'Confort',
+      ZKE5_LOW_LIN: 'Básico con LIN',
+      ZKE5_HIGH_LIN: 'Confort con LIN',
+    }[v] ?? 'No determinado'
+  );
+}
+function linGm5(valor) {
+  const v = typeof valor === 'string' ? valor.trim().toUpperCase() : '';
+  return ['ZKE5_LOW_LIN', 'ZKE5_HIGH_LIN'].includes(v)
+    ? 'Presente según ID_VARIANTE'
+    : 'No consta en la lectura';
+}
 async function recogerVehiculo({
   catalogo,
   ejecutar,
@@ -42,7 +73,9 @@ async function recogerVehiculo({
         if (accion !== 'identificar')
           errores.push(
             accion === 'leer-averias'
-              ? 'Averías pendientes de ficha.'
+              ? m.id === 'luces'
+                ? 'Averías no leídas: falta confirmar ALL_BLOCKS.'
+                : 'Averías pendientes de ficha.'
               : 'Canales en vivo pendientes de ficha.',
           );
         continue;
@@ -68,6 +101,7 @@ async function recogerVehiculo({
             'ID_COD_INDEX',
             'ID_DIAG_INDEX',
           ]);
+          if (m.id === 'confort' || m.id === 'luces') keys.add('ID_VARIANTE');
           m.identificacion = Object.fromEntries(
             (Array.isArray(data.identidad)
               ? data.identidad.map((x) => [x?.clave, x?.valor])
@@ -75,12 +109,18 @@ async function recogerVehiculo({
             ).filter(([k, v]) => keys.has(k) && ['string', 'number'].includes(typeof v)),
           );
           if (typeof data.variante === 'string') m.identificacion.variante = data.variante;
+          if (['confort', 'luces'].includes(m.id) && typeof data.origenVariante === 'string')
+            m.identificacion.origenVariante = data.origenVariante;
           if (/^[A-Fa-f0-9]{64}$/.test(data.copia?.sha256 ?? '') && data.modo === modo)
             m.copia = { sha256: data.copia.sha256, verificada: true };
           m.estado = 'ok';
         } else if (accion === 'leer-averias') {
           if (!Array.isArray(data?.averias))
             throw Error('El módulo no devolvió averías en formato compatible.');
+          if (m.id === 'confort') {
+            const meta = semanaBorrado(data.metaAverias);
+            if (meta) m.metaAverias = meta;
+          }
           m.averias = data.averias.map((f) => ({
             ...f,
             traduccion: f.orientativa ?? f.traduccion,
@@ -102,4 +142,4 @@ async function recogerVehiculo({
   }
   return { origen: modo === 'demo' ? 'demo' : 'fisico', modulos, tension: tensionInforme };
 }
-module.exports = { recogerVehiculo };
+module.exports = { recogerVehiculo, semanaBorrado, perfilGm5, linGm5 };

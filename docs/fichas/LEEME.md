@@ -31,3 +31,54 @@ Guarda las exportaciones oficiales Job-Info en una sola carpeta, con el nombre e
 ```
 
 La salida JSON separa el estado de cada candidato de las fichas que se pudieron preparar. Una huella distinta, un PRG ausente o la falta de una exportación no generan ficha. Si se aporta MS430DS0, debe coincidir con las referencias de IDENT y FS_LESEN. El lote recopila trabajos de diagnóstico reconocidos (en EWS, solo identificación y lectura de averías); no activa acciones, no reescribe las fichas anteriores y no lee archivos de grupo para resolver variantes. Las fichas individuales se incorporan a `docs/fichas/` tras revisión. El que un trabajo figure en una ficha no demuestra compatibilidad física ni autoriza una escritura.
+
+## Luces LSZ y confort GM5: fichas parciales
+
+Las fichas [LSZ](LSZ.json), [LSZ_2](LSZ_2.json), [ZKE5](ZKE5.json) y
+[ZKE5_S12](ZKE5_S12.json) contienen los metadatos de IDENT y
+FS_LESEN y la huella SHA-256 de cada PRG. Se consultaron con las
+operaciones virtuales de apiNET32, con Simulation=1 verificado y
+una copia local del OBD.sim instalado. No contienen software BMW ni
+respuestas del coche. Los campos de bastidor y datos binarios se omitieron.
+
+| Módulo | Archivo de grupo fijado en el catálogo | SGBD admitidos |
+| --- | --- | --- |
+| Luces LSZ | d_00d0.grp | LSZ, LSZ_2 |
+| Confort GM5 | d_zke_gm.grp | ZKE5, ZKE5_S12 |
+
+IDENT no declara argumentos en ninguna de las cuatro variantes. En
+GM5, FS_LESEN no tiene argumentos declarados y expone la semana y el
+año del último borrado. En LSZ, FS_LESEN declara ALL_BLOCKS como
+cadena, pero los metadatos no dicen qué valor admite ni si es optativo.
+### ALL_BLOCKS en el módulo de luces
+
+Se buscó el argumento en la instalación que carga LSZ.IPO desde el
+menú E46. No hay un LSZ.IPS local y el IPO no ofrece una cadena visible
+que confirme el parámetro. No se dedujo de otros módulos.
+
+Con apiNET32 de 32 bits, las rutas de configuración, PRG y simulación
+apuntaron a una copia temporal. apiGetConfig confirmó Simulation=1;
+se usó el OBD.sim instalado y no se tocó el INI real. Se pidió FS_LESEN
+con cadena vacía tanto a LSZ como a LSZ_2. En la API de texto omitir el
+argumento del trabajo y pasar una cadena vacía son la misma llamada.
+
+Ambas devolvieron IFH-0026 (error de simulación, código 36, estado API 3),
+sin JOB_STATUS del trabajo. No hay archivos LSZ.sim o LSZ_2.sim instalados.
+El resultado no confirma ni rechaza el vacío, y no prueba qué envía
+INPA. ALL_BLOCKS sigue pendiente y no se usa contra un módulo físico.
+### Resolución por grupo en simulación
+
+Se pasó el nombre de grupo (sin ruta ni extensión) a EDIABAS apiNET32
+con IDENT y sin argumentos: d_zke_gm para confort y d_00d0 para luces.
+Se comprobaron los dos GRP y los cuatro PRG con sus huellas fijadas en el
+catálogo, en procesos separados con Simulation=1 y OBD.sim oficial sin
+modificar. En ambos grupos, la ejecución acabó con IFH-0026 (código 36,
+API state=3), sin VARIANTE, ID_VARIANTE ni JOB_STATUS. Por tanto la
+instalación no aportó una resolución nativa en esa simulación.
+
+La demostración de TITÁN usa respuestas de grupo ficticias y marcadas
+como tales. La interfaz distingue el SGBD devuelto del equipamiento de
+GM5: ID_VARIANTE distingue básico (ZKE5_LOW) y confort (ZKE5_HIGH), con
+LIN indicado en ZKE5_LOW_LIN y ZKE5_HIGH_LIN. En modo físico, no se
+habilita la identificación ni la lectura de averías para estos grupos.
+Las pruebas de simulación no verifican qué variante lleva el 330Ci.

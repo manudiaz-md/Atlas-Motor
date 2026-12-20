@@ -1,0 +1,188 @@
+{
+  "sgbd": "LSZ",
+  "archivo": "LSZ.prg",
+  "sha256": "19BA5AF03303276BA29D2CCC41B1424875A5821D75C2348AFF03EEA0B2623CE5",
+  "fuente": "EDIABAS apiNET32 virtual metadata",
+  "cobertura": "parcial",
+  "trabajos": [
+    {
+      "nombre": "IDENT",
+      "comentario": "Identdaten",
+      "argumentos": [],
+      "resultados": [
+        {
+          "nombre": "JOB_STATUS",
+          "tipo": "string",
+          "comentario": "OKAY, wenn fehlerfrei"
+        },
+        {
+          "nombre": "ID_BMW_NR",
+          "tipo": "string",
+          "comentario": "BMW-Teilenummer"
+        },
+        {
+          "nombre": "ID_HW_NR",
+          "tipo": "int",
+          "comentario": "BMW-Hardwarenummer"
+        },
+        {
+          "nombre": "ID_COD_INDEX",
+          "tipo": "int",
+          "comentario": "Codier-Index"
+        },
+        {
+          "nombre": "ID_DIAG_INDEX",
+          "tipo": "int",
+          "comentario": "Diagnose-Index"
+        },
+        {
+          "nombre": "ID_BUS_INDEX",
+          "tipo": "int",
+          "comentario": "Bus-Index"
+        },
+        {
+          "nombre": "ID_DATUM_KW",
+          "tipo": "int",
+          "comentario": "Herstelldatum KW"
+        },
+        {
+          "nombre": "ID_DATUM_JAHR",
+          "tipo": "int",
+          "comentario": "Herstelldatum Jahr"
+        },
+        {
+          "nombre": "ID_LIEF_NR",
+          "tipo": "int",
+          "comentario": "Lieferanten-Nummer"
+        },
+        {
+          "nombre": "ID_LIEF_TEXT",
+          "tipo": "string",
+          "comentario": "Lieferanten-Nummer"
+        },
+        {
+          "nombre": "ID_SW_NR",
+          "tipo": "int",
+          "comentario": "Softwarenummer"
+        }
+      ],
+      "resultadosOmitidos": 1
+    },
+    {
+      "nombre": "FS_LESEN",
+      "comentario": "fs_lesen job",
+      "argumentos": [
+        {
+          "nombre": "ALL_BLOCKS",
+          "tipo": "string",
+          "comentario": ""
+        }
+      ],
+      "resultados": [
+        {
+          "nombre": "JOB_STATUS",
+          "tipo": "string",
+          "comentario": ""
+        },
+        {
+          "nombre": "F_ORT_TEXT",
+          "tipo": "string",
+          "comentario": "Fehlerort"
+        },
+        {
+          "nombre": "F_ORT_NR",
+          "tipo": "int",
+          "comentario": "Nummer des Fehler"
+        },
+        {
+          "nombre": "F_ART_ANZ",
+          "tipo": "int",
+          "comentario": "immer 1"
+        },
+        {
+          "nombre": "F_UW_ANZ",
+          "tipo": "int",
+          "comentario": "immer 1"
+        },
+        {
+          "nombre": "F_ART1_NR",
+          "tipo": "int",
+          "comentario": "Fehlerartnummer"
+        },
+        {
+          "nombre": "F_ART1_TEXT",
+          "tipo": "string",
+          "comentario": "Fehlerarttext"
+        },
+        {
+          "nombre": "F_HFK",
+          "tipo": "int",
+          "comentario": "Haeufigkeit des Einzelfehlers"
+        },
+        {
+          "nombre": "F_ZAHL_BLOCK_1",
+          "tipo": "int",
+          "comentario": "Anzahl der Fehler im Block 1"
+        },
+        {
+          "nombre": "F_ZAHL_BLOCK_2",
+          "tipo": "int",
+          "comentario": "Anzahl der Fehler im Block 2"
+        },
+        {
+          "nombre": "F_ZAHL_BLOCK_3",
+          "tipo": "int",
+          "comentario": "Anzahl der Fehler im Block 3"
+        },
+        {
+          "nombre": "F_ZAHL_BLOCK_4",
+          "tipo": "int",
+          "comentario": "Anzahl der Fehler im Block 4"
+        },
+        {
+          "nombre": "F_ZAHL_BLOCK_5",
+          "tipo": "int",
+          "comentario": "Anzahl der Fehler im Block 5"
+        },
+        {
+          "nombre": "F_ZAHL_BLOCK_6",
+          "tipo": "int",
+          "comentario": "Anzahl der Fehler im Block 6"
+        },
+        {
+          "nombre": "F_ZAHL_BLOCK_7",
+          "tipo": "int",
+          "comentario": "Anzahl der Fehler im Block 7"
+        },
+        {
+          "nombre": "F_ZAHL_BLOCK_8",
+          "tipo": "int",
+          "comentario": "Anzahl der Fehler im Block 8"
+        },
+        {
+          "nombre": "F_ZAHL",
+          "tipo": "int",
+          "comentario": "Anzahl der Gesamtfehler der Bloecke 1 bis 3 (schwere Fehler)"
+        }
+      ],
+      "resultadosOmitidos": 1
+    }
+  ],
+  "evidencia": {
+    "metodo": "EDIABAS virtual metadata",
+    "verificado": [
+      "Simulation=1",
+      "EcuPath temporal",
+      "SimulationPath temporal"
+    ],
+    "simulador": "OBD.sim (instalado OEM)",
+    "sha256Simulador": "650FC47E66DA43D2D9ECFECDB5FE1B28B53E518E4385BF8FC7950E11A2F31E36",
+    "ejecutados": [
+      "_JOBS",
+      "_ARGUMENTS",
+      "_RESULTS",
+      "_JOBCOMMENTS"
+    ],
+    "alcance": "Cabeceras; no valor runtime, ni lectura física. Excluye binarios y campos privados."
+  }
+}

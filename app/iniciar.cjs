@@ -525,6 +525,8 @@ function start(options = {}) {
         )
           return send(403, { error: 'Solo se admite identificación del motor.' });
         if (body?.modo === 'fisico') {
+          if (body.modulo === 'luces' || body.modulo === 'confort')
+            return send(403, { error: 'Luces y confort solo admiten simulación de lectura.' });
           if (!['coche', 'banco'].includes(body.destino))
             return send(400, { error: 'Destino no válido.' });
           const signal = await estadoConexion({ destino: body.destino, sondear: true });

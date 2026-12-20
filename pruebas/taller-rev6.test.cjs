@@ -22,7 +22,7 @@ test('catálogo público no expone argumentos y no acepta nombres EDIABAS como a
  const v=publicCatalog();
  a.deepEqual(v.map(m=>m.id),['motor','cuadro','dsc','clima','luces','confort','airbag','ews']);
  a.ok(v.every(m=>m.acciones.every(j=>!Object.hasOwn(j,'args')&&!Object.hasOwn(j,'disponible'))));
- a.deepEqual(v.flatMap(m=>m.acciones.map(j=>m.id+':'+j.id)),['motor:identificar','motor:leer-averias','motor:borrar-averias','motor:datos-vivo','motor:adaptar-ralenti']);
+ a.deepEqual(v.flatMap(m=>m.acciones.map(j=>m.id+':'+j.id)),['motor:identificar','motor:leer-averias','motor:borrar-averias','motor:datos-vivo','motor:adaptar-ralenti','luces:identificar','confort:identificar','confort:leer-averias']);
  a.ok(v.every(m=>m.pendientes.length>0&&m.pendientes.every(x=>typeof x.nombre==='string'&&typeof x.falta==='string'&&!Object.hasOwn(x,'trabajo'))));
  a.ok(Object.values(modules.motor.acciones).every(x=>x.ficha.origen==='Job-Info'&&x.ficha.referencia==='docs/fichas/MS430DS0.json · '+x.trabajo));
  const {w}=fixture();

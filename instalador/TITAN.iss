@@ -1,4 +1,4 @@
-﻿; Instala solo TITAN local desde un staging privado y preparado explícitamente.
+; Instala solo TITAN local desde un staging privado y preparado explícitamente.
 ; El compilador no descarga ni copia nada del sistema.
 #ifndef Staging
  #error Define Staging con una ruta absoluta a la copia preparada de TITAN.
@@ -98,6 +98,7 @@ Source: "{#Staging}\escritorio\config.json"; DestDir: "{app}\escritorio"; Flags:
 Source: "{#Staging}\escritorio\codificacion-simulada.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\ediabas-rev6.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\ensayos-e46.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
+Source: "{#Staging}\escritorio\grupos-simulados.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\fichas-pendientes-e46.json"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\glosario-de.json"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\inpa.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
@@ -152,6 +153,10 @@ Source: "{#Staging}\docs\IDENTIFICAR-MS43.md"; DestDir: "{app}\docs"; Flags: ign
 Source: "{#Staging}\docs\IMPORTAR-TESTO.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "{#Staging}\docs\LECTURA-BIN.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "{#Staging}\docs\fichas\inventario-ampliado.json"; DestDir: "{app}\docs\fichas"; Flags: ignoreversion
+Source: "{#Staging}\docs\fichas\LSZ.json"; DestDir: "{app}\docs\fichas"; Flags: ignoreversion
+Source: "{#Staging}\docs\fichas\LSZ_2.json"; DestDir: "{app}\docs\fichas"; Flags: ignoreversion
+Source: "{#Staging}\docs\fichas\ZKE5.json"; DestDir: "{app}\docs\fichas"; Flags: ignoreversion
+Source: "{#Staging}\docs\fichas\ZKE5_S12.json"; DestDir: "{app}\docs\fichas"; Flags: ignoreversion
 Source: "{#Staging}\ejemplos\Mapas candidata ficticia.json"; DestDir: "{app}\ejemplos"; Flags: ignoreversion
 Source: "{#Staging}\ejemplos\Mapas serie ficticia.json"; DestDir: "{app}\ejemplos"; Flags: ignoreversion
 Source: "{#Staging}\ejemplos\TestO - Muestra simulada.csv"; DestDir: "{app}\ejemplos"; Flags: ignoreversion

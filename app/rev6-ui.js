@@ -225,11 +225,77 @@ function lock(flag) {
   for (const s of states.values()) refresh(s);
   syncHeader();
 }
+function semanaBorrado(meta, ahora = new Date()) {
+  const kw = String(meta?.semana ?? '');
+  const jy = String(meta?.ano ?? '');
+  if (!/^\d{1,2}$/.test(kw) || !/^\d{4}$/.test(jy)) return null;
+  const semana = Number(kw),
+    ano = Number(jy);
+  if (semana < 1 || semana > 53 || ano < 1990 || ano > ahora.getFullYear()) return null;
+  if (semana === 53) {
+    const dia = new Date(Date.UTC(ano, 0, 1)).getUTCDay();
+    const bisiesto = ano % 4 === 0 && (ano % 100 !== 0 || ano % 400 === 0);
+    if (dia !== 4 && !(dia === 3 && bisiesto)) return null;
+  }
+  return { semana, ano };
+}
+function perfilGm5(valor) {
+  const v = typeof valor === 'string' ? valor.trim().toUpperCase() : '';
+  return (
+    {
+      ZKE5_LOW: 'Básico',
+      ZKE5_HIGH: 'Confort',
+      ZKE5_LOW_LIN: 'Básico con LIN',
+      ZKE5_HIGH_LIN: 'Confort con LIN',
+    }[v] ?? 'No determinado'
+  );
+}
+function linGm5(valor) {
+  const v = typeof valor === 'string' ? valor.trim().toUpperCase() : '';
+  return ['ZKE5_LOW_LIN', 'ZKE5_HIGH_LIN'].includes(v)
+    ? 'Presente según ID_VARIANTE'
+    : 'No consta en la lectura';
+}
+function identidadVisible(id, r) {
+  const especial = ['luces', 'confort'].includes(id);
+  const items = Array.isArray(r.identidad)
+    ? r.identidad.map((x) => [x.clave, x.valor, x.etiqueta])
+    : Object.entries(r.identidad).map(([k, v]) => [k, v, k]);
+  const values = items.map(([k, v, etiqueta]) => [
+    especial && k === 'ID_COD_INDEX'
+      ? 'Índice de codificación (ID_COD_INDEX)'
+      : especial && k === 'ID_VARIANTE'
+        ? 'Variante del módulo (ID_VARIANTE)'
+        : (etiqueta ?? k ?? 'Campo'),
+    fmt(v),
+  ]);
+  if (r.variante) values.unshift([especial ? 'SGBD resuelto' : 'Variante', fmt(r.variante)]);
+  if (r.origenVariante)
+    values.splice(r.variante ? 1 : 0, 0, ['Origen de la variante', fmt(r.origenVariante)]);
+  if (id === 'confort') {
+    const variante = items.find(([k]) => k === 'ID_VARIANTE')?.[1];
+    values.push(['Perfil de GM5', perfilGm5(variante)]);
+    values.push(['LIN', linGm5(variante)]);
+  }
+  return values;
+}
+function borradoVisible(meta, modo) {
+  const date = semanaBorrado(meta);
+  if (!date) return 'Último borrado de averías: no consta una fecha válida.';
+  return (
+    'Último borrado de averías: semana ' +
+    date.semana +
+    ' de ' +
+    date.ano +
+    (modo === 'demo' ? ' · simulación.' : '.')
+  );
+}
 function report(s, r) {
   lastRead = new Date();
   if (r.identidad) s.identRead = true;
   if (s.moduleChips && r.variante) {
-    s.moduleChips.variant.textContent = 'Variante ' + fmt(r.variante);
+    const etiqueta = ['luces', 'confort'].includes(s.item.id) ? 'SGBD ' : 'Variante ';
+    s.moduleChips.variant.textContent = etiqueta + fmt(r.variante);
     s.moduleChips.variant.className = 'chip';
     const version = Array.isArray(r.identidad)
       ? r.identidad.find((x) => x.clave === 'ID_SW_NR')?.valor
@@ -245,12 +311,7 @@ function report(s, r) {
   if (Array.isArray(r.lectura)) s.latestLive = r.lectura;
   if (r.identidad && typeof r.identidad === 'object') {
     s.ident.replaceChildren();
-    const values = Array.isArray(r.identidad)
-      ? r.identidad.map((x) => [x.etiqueta ?? x.clave ?? 'Campo', fmt(x.valor)])
-      : Object.entries(r.identidad).map(([k, v]) => [k, fmt(v)]);
-    if (r.variante) values.unshift(['Variante', fmt(r.variante)]);
-    if (r.origenVariante)
-      values.splice(r.variante ? 1 : 0, 0, ['Origen de la variante', fmt(r.origenVariante)]);
+    const values = identidadVisible(s.item.id, r);
     if (values.length) appendDL(s.ident, values);
   }
   if (r.copia) {
@@ -270,7 +331,11 @@ function report(s, r) {
         ),
       );
   }
-  if (Array.isArray(r.averias)) renderFaults(s.faults, r.averias);
+  if (Array.isArray(r.averias)) {
+    renderFaults(s.faults, r.averias);
+    if (s.item.id === 'confort')
+      s.faults.prepend(node('p', borradoVisible(r.metaAverias, r.modo), 'field'));
+  }
   if (Array.isArray(r.antes) || Array.isArray(r.despues)) {
     const a = node('div'),
       b = node('div');

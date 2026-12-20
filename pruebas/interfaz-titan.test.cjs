@@ -165,3 +165,59 @@ test('Inicio ofrece el informe local y no presenta una tensión declarada como v
   assert.match(css, /@media \(min-width: 900px\)\s*\{[\s\S]+?block-size: 100dvh/);
   assert.match(css, /.dashboard-grid \{[\s\S]+?align-items: stretch/);
 });
+
+test('LSZ y GM5 separan resolución, variante y evidencia de borrado sin inferir LIN', () => {
+  const script = read('app/rev6-ui.js');
+  const start = script.indexOf('function semanaBorrado(');
+  const end = script.indexOf('function report(s, r)', start);
+  const { identidadVisible, borradoVisible } = require('node:vm').runInNewContext(
+    script.slice(start, end) + ';({identidadVisible,borradoVisible})',
+    { fmt: (x) => String(x) },
+  );
+  for (const [variante, perfil] of [
+    ['ZKE5_LOW', 'Básico'],
+    ['ZKE5_HIGH', 'Confort'],
+    ['ZKE5_LOW_LIN', 'Básico con LIN'],
+    ['ZKE5_HIGH_LIN', 'Confort con LIN'],
+    ['OTRA', 'No determinado'],
+  ]) {
+    const campos = Object.fromEntries(
+      identidadVisible('confort', {
+        identidad: [
+          { clave: 'ID_VARIANTE', valor: variante },
+          { clave: 'ID_COD_INDEX', valor: '05' },
+        ],
+        variante: 'ZKE5',
+        origenVariante: 'resolución por grupo simulada',
+      }),
+    );
+    assert.equal(campos['SGBD resuelto'], 'ZKE5');
+    assert.equal(campos['Variante del módulo (ID_VARIANTE)'], variante);
+    assert.equal(campos['Índice de codificación (ID_COD_INDEX)'], '05');
+    assert.equal(campos['Perfil de GM5'], perfil);
+    assert.equal(
+      campos.LIN,
+      variante.endsWith('_LIN') ? 'Presente según ID_VARIANTE' : 'No consta en la lectura',
+    );
+  }
+  const lsz = Object.fromEntries(
+    identidadVisible('luces', { variante: 'LSZ', identidad: { ID_COD_INDEX: '03' } }),
+  );
+  assert.deepEqual(lsz, { 'SGBD resuelto': 'LSZ', 'Índice de codificación (ID_COD_INDEX)': '03' });
+  assert.equal(
+    borradoVisible({ semana: '04', ano: 2020 }, 'demo'),
+    'Último borrado de averías: semana 4 de 2020 · simulación.',
+  );
+  for (const meta of [
+    undefined,
+    { semana: 0, ano: 2020 },
+    { semana: 53, ano: 2021 },
+    { semana: 4, ano: 9999 },
+    { semana: 4, ano: 20 },
+  ]) {
+    assert.equal(
+      borradoVisible(meta, 'demo'),
+      'Último borrado de averías: no consta una fecha válida.',
+    );
+  }
+});
