@@ -11,3 +11,9 @@ registro-local.jsonl
 
 /TITAN.exe
 /lanzador/TITAN.exe
+
+# Salidas privadas del ZIP completo; no deben existir dentro del repositorio
+/TITAN completo *.zip
+/TITAN completo *.zip.sha256
+/controladores/FTDI/
+/bmw/

@@ -1,0 +1,24 @@
+﻿TITÁN completo 6.0 · Solo para uso personal en Windows 11 x64
+
+1. Comprueba el SHA-256 del ZIP con el archivo .sha256 guardado por separado.
+2. Descomprime todo en una carpeta local. No muevas archivos sueltos.
+3. Abre «Instalar todo.cmd» normalmente, no con “Ejecutar como administrador”.
+   Se comprueba el manifiesto y luego se pide permiso una sola vez para BMW y FTDI.
+4. Si el cable no está enchufado, conéctalo después. Si COM1 está reservado,
+   ocupado o no se identifica inequívocamente tu FTDI, no se cambia.
+5. Abre TITÁN desde el acceso del menú Inicio. Consulta en el Escritorio
+   el informe de comprobación sin coche.
+
+La política de Windows no se cambia. Si PowerShell bloquea los scripts,
+detente y usa una copia firmada o una política que tu administrador autorice.
+No desactives protecciones ni intentes eludirlas. El manifiesto detecta cambios
+de archivos respecto de la lista; no autentica por sí mismo el ZIP.
+
+Antes de reemplazar se comprueban las copias en C:\TITAN respaldos.
+Desinstalar TITÁN quita solo TITÁN. Para retirar EDIABAS, INPA, WinKFP o
+NCS Expert, abre antes «Quitar programas BMW.cmd» desde la carpeta de TITÁN.
+Pide confirmación para cada carpeta, la aparta sin borrarla y permite restaurar
+un respaldo comprobado. No elimina el controlador ni cambia puertos o PATH.
+
+El ZIP contiene software BMW y controlador de uso propio. No se comparte,
+no se sube a repositorios ni se publica. No se descarga software durante el proceso.
