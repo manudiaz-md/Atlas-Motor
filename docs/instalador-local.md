@@ -1,6 +1,6 @@
 # Instalador local de TITÁN para Windows 11
 
-`instalador/TITAN.iss` es un proyecto de Inno Setup **solo para TITÁN**. Instala por usuario en `%LOCALAPPDATA%\Programs\TITAN`, sin elevar privilegios. Crea un acceso de menú Inicio a `TITAN.exe` y ofrece un segundo acceso opcional a `TITAN.exe --agente`. No inicia la aplicación ni el agente al final de la instalación.
+`instalador/TITAN.iss` es un proyecto de Inno Setup **solo para TITÁN**. Instala por usuario en `%LOCALAPPDATA%\Programs\TITAN`, sin elevar privilegios. Crea un acceso de menú Inicio a `TITAN.exe` y ofrece un segundo acceso opcional a `TITAN.exe --agente`. El menú Inicio también incluye **Primeros pasos** (HTML) y **Primeros pasos (PDF)**. En la última pantalla, **Configurar con ayuda de la IA** abre únicamente el lanzador local TITÁN Agente y **Ver primeros pasos** abre el HTML local. Se marca la primera si se detecta Claude Desktop en una de las rutas por usuario conocidas; en caso contrario se marca la guía. Las instalaciones de Microsoft Store o en ubicaciones personalizadas pueden no detectarse. Esta detección no prueba conexión ni modifica Claude Desktop. Ambas opciones se pueden desmarcar y se omiten en modo silencioso.
 
 ## Insumos y compilación
 
@@ -23,7 +23,7 @@ Antes de distribuir, revisa el contenido, calcula SHA-256 del resultado y prueba
 
 - No empaqueta EDIABAS, INPA, NCS Expert, WinKFP, datos BMW, controladores ni licencias de terceros. Concordancia con el software BMW instalado por el usuario se comprueba por separado con los controles de TITÁN.
 - No incluye capturas, copias, configuraciones privadas, registros ni pruebas de banco. No migra datos de otras versiones. La desinstalación no borra archivos generados por el usuario.
-- No cambia el PATH, el registro, el puerto COM, los controladores ni la política de PowerShell. No añade tareas automáticas ni inicia ningún programa tras instalar.
+- No cambia el PATH, el registro, el puerto COM, los controladores ni la política de PowerShell. No añade tareas automáticas. Al terminar solo abre la guía o TITÁN Agente si se elige la opción correspondiente.
 
 Referencia del compilador: [Inno Setup: instalación sin privilegios administrativos](https://jrsoftware.org/ishelp/topic_setup_privilegesrequired.htm) y [arquitecturas compatibles](https://jrsoftware.org/ishelp/topic_setup_architecturesallowed.htm).
 

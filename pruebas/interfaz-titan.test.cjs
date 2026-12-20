@@ -93,7 +93,7 @@ test('los textos pequeños y los estados de la paleta cumplen contraste 4,5:1', 
 test('las dos vistas presentan averías de taller sin copiar el texto BMW ni publicar traducciones parciales', () => {
   const vm = require('node:vm');
   const js = read('app/rev6-ui.js');
-  const isolated = js.slice(js.indexOf('const faultStates ='), js.indexOf('function refresh(s)'));
+  const isolated = js.slice(js.indexOf('const { faultStatus,'), js.indexOf('function refresh(s)'));
   class Element {
     constructor(tag, text, className) {
       this.tag = tag;
@@ -110,6 +110,7 @@ test('las dos vistas presentan averías de taller sin copiar el texto BMW ni pub
     }
   }
   const ops = vm.runInNewContext(isolated + ';({renderFaults,faultStatus,faultDescription})', {
+    titanAverias: require('../app/averias-taller.js'),
     asText: (x) => (typeof x === 'string' ? x : ''),
     node: (tag, text, className) => new Element(tag, text, className),
   });
@@ -137,6 +138,7 @@ test('las dos vistas presentan averías de taller sin copiar el texto BMW ni pub
   const root = new Element('div');
   ops.renderFaults(root, [a, b, unknown]);
   const rendered = JSON.stringify(root);
+  assert.ok(rendered.indexOf('Estática') < rendered.indexOf('Intermitente'));
   assert.match(rendered, /Sonda lambda: cable cortado o mal contacto/);
   assert.match(rendered, /Árbol de levas: señal fuera de rango o incoherente/);
   assert.match(rendered, /Sin descripción confirmada en castellano/);
@@ -152,13 +154,10 @@ test('las dos vistas presentan averías de taller sin copiar el texto BMW ni pub
   assert.match(js.slice(js.indexOf('function dashboard()')), /faultDescription\(fault\)/);
   assert.doesNotMatch(js, /fmt\((?:fault|f)\.texto\)|\be\.original\b|\bdata\?\.original\b/);
 });
-test('Inicio no abre informes pendientes ni presenta una tensión declarada como verificada', () => {
+test('Inicio ofrece el informe local y no presenta una tensión declarada como verificada', () => {
   const panel = read('app/panel.html');
-  assert.equal(
-    [...panel.matchAll(/<button[^>]+disabled>Informe del vehículo<\/button>/g)].length,
-    2,
-  );
-  assert.equal((panel.match(/>Próximamente<\/small>/g) || []).length, 2);
+  assert.equal((panel.match(/data-informe="vehiculo"/g) || []).length, 2);
+  assert.doesNotMatch(panel, /Próximamente/);
   assert.doesNotMatch(panel, /<a[^>]*>Informe del vehículo<\/a>/);
   assert.match(panel, /id="dashboard-bateria">Sin medición verificada/);
   assert.match(panel, /id="dashboard-cable" role="status">Sin comprobar/);

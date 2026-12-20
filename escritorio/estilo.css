@@ -1029,3 +1029,33 @@ body:has(.agent-hero) .app-sidebar .app-nav {
     font-size: 0.79rem;
   }
 }
+
+@media (min-width: 1440px) {
+  .map-legend {
+    flex-wrap: nowrap;
+    gap: 5px;
+  }
+  .map-legend .chip {
+    font-size: 0.75rem;
+    padding-inline: 6px;
+    white-space: nowrap;
+  }
+}
+
+#arranque-marco {
+  width: 100%;
+  min-height: 430px;
+  border: 0;
+  border-radius: 12px;
+  margin-block: 12px;
+}
+#asistente-pasos {
+  list-style: none;
+  padding: 0;
+}
+#asistente-pasos li p {
+  margin: 8px 0 0;
+}
+#asistente-pasos .chip {
+  margin-inline-start: 8px;
+}

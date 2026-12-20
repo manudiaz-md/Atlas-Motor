@@ -8,12 +8,27 @@ const { modules, publicCatalog } = require('../escritorio/catalogo-rev6.cjs');
 const { makeStore } = require('../escritorio/almacen-rev6.cjs');
 const { makeWorkshop, WorkshopError, orientativa } = require('../escritorio/taller-rev6.cjs');
 const { makeEnsayos } = require('../escritorio/ensayos-e46.cjs');
+const { evaluarConexion } = require('../escritorio/primeros-pasos.cjs');
+const { recogerVehiculo } = require('../escritorio/recoger-vehiculo.cjs');
+const { crearInformes } = require('../escritorio/informes.cjs');
+const { demoActions } = require('../escritorio/simulacion-rev6.cjs');
+const {
+  lectura,
+  crearSesionTension,
+  accionTensionDme,
+  fichaTensionDme,
+  leerRespuestaDme,
+} = require('../escritorio/voltaje.cjs');
+const { obd } = require('../escritorio/config.cjs');
 
 const projectRoot = path.join(__dirname, '..');
 const uiAssets = Object.freeze({
+  'app/averias-taller.js': 'text/javascript; charset=utf-8',
   'escritorio/estilo.css': 'text/css; charset=utf-8',
   'escritorio/fuentes/inter.woff2': 'font/woff2',
   'escritorio/fuentes/space-grotesk.woff2': 'font/woff2',
+  'Primeros pasos.html': 'text/html; charset=utf-8',
+  'Primeros pasos.pdf': 'application/pdf',
 });
 const legacyStatic = Object.freeze({
   'Banco.html': 'paginas/banco.html',
@@ -92,6 +107,196 @@ function start(options = {}) {
       store,
       clock: options.clock || Date.now,
     });
+  const reportStore = crearInformes({
+    root: path.join(options.root || projectRoot, 'informes'),
+    clock: options.clock || Date.now,
+  });
+  const informesDeSesion = new Set();
+  let busy = false,
+    ultimoEstado = null,
+    ultimaDme = null;
+  const erroresConexion = [];
+  function guardarErrores(mensaje) {
+    erroresConexion.push(String(mensaje).slice(0, 200));
+    if (erroresConexion.length > 10) erroresConexion.shift();
+  }
+  function registrarInformes(ref) {
+    for (const nombre of Object.values(ref)) {
+      informesDeSesion.add(nombre);
+      if (informesDeSesion.size > 64)
+        informesDeSesion.delete(informesDeSesion.values().next().value);
+    }
+    return ref;
+  }
+  const sesionTension = { coche: crearSesionTension(), banco: crearSesionTension() };
+  const fichaDme = fichaTensionDme(options.catalog || modules);
+  let ultimaSonda = null,
+    cableTension = null,
+    destinoTension = 'coche',
+    generacionCable = 0;
+  const reloj = options.clock || Date.now;
+  const TTL_SONDA_MS = 10000;
+  async function medicion(c, { destino = destinoTension, sondear = false } = {}) {
+    const id = c?.k === 0 && typeof c?.idK === 'string' && c.idK !== '' ? c.idK : null;
+    if (id !== cableTension) {
+      generacionCable++;
+      sesionTension.coche.observar(null, null);
+      sesionTension.banco.observar(null, null);
+      ultimaSonda = null;
+      cableTension = id;
+      ultimaDme = null;
+    }
+    destinoTension = destino;
+    const apto =
+      !agent && destino === 'coche' && id && c.ediabasOK === true && !c.bmwAbiertos && fichaDme;
+    if (!apto && destino === 'coche') ultimaSonda = null;
+    const transcurrido = ultimaSonda ? reloj() - ultimaSonda.fecha : Number.POSITIVE_INFINITY;
+    const vigente = transcurrido >= 0 && transcurrido < TTL_SONDA_MS;
+    if (apto && sondear && !vigente) {
+      const generacion = generacionCable;
+      let datos = null;
+      try {
+        const r = await (options.runCatalog || bridge.runCatalog)('motor', accionTensionDme);
+        datos = leerRespuestaDme(r, fichaDme);
+      } catch {}
+      if (generacion !== generacionCable)
+        return {
+          tension: { valor: null, origen: 'desconocida' },
+          tensionDmeDisponible: true,
+          motivoTensionDme: 'sin-cable',
+        };
+      ultimaSonda = { fecha: reloj(), datos };
+    }
+    // La consulta de pantalla conserva el último dato del cable actual.
+    // La admisión física siempre sondea de nuevo cuando caduca la muestra.
+    const r = apto ? ultimaSonda?.datos : null;
+    const sesion = sesionTension[destino];
+    return {
+      ...(!agent && destino === 'coche' && id && (r?.contacto === true || ultimaDme === 'respuesta')
+        ? { contacto: true }
+        : {}),
+      tension: sesion.observar(destino === 'banco' ? id || 'banco-local' : id, r?.tension),
+      tensionDmeDisponible: !!fichaDme && !agent && destino === 'coche',
+      motivoTensionDme:
+        destino === 'banco'
+          ? 'banco-manual'
+          : agent
+            ? 'simulacion'
+            : !fichaDme
+              ? 'pendiente-ficha'
+              : !id
+                ? 'sin-cable'
+                : c.bmwAbiertos
+                  ? 'programa-bmw-abierto'
+                  : r?.tension
+                    ? null
+                    : ultimaSonda
+                      ? 'sin-tension-dme-verificada'
+                      : 'pendiente-sondeo',
+    };
+  }
+  async function estadoConexion(preferencias) {
+    try {
+      const [c, ok] = await readState();
+      const signals = await medicion({ ...c, ediabasOK: ok }, preferencias);
+      ultimoEstado = {
+        pa: c.pa != null,
+        k: c.k === 0,
+        ok,
+        asistente: evaluarConexion({
+          ftdi: c.ftdi,
+          adaptadorOk: c.k === 0,
+          ediabasOK: ok,
+          programasBmwAbiertos: c.bmwAbiertos,
+          dme: destinoTension === 'coche' ? ultimaDme : null,
+          ...signals,
+        }),
+        ...signals,
+      };
+    } catch {
+      const signals = await medicion(null, preferencias);
+      guardarErrores('No se pudo comprobar el entorno local de diagnóstico.');
+      ultimoEstado = {
+        pa: false,
+        k: false,
+        ok: false,
+        asistente: evaluarConexion({ dme: ultimaDme, ...signals }),
+        ...signals,
+      };
+    }
+    return ultimoEstado;
+  }
+  async function informeConexion() {
+    const e = await estadoConexion();
+    return registrarInformes(
+      reportStore.conexion({
+        origen: agent ? 'demo' : 'fisico',
+        pasos: e.asistente.pasos,
+        puerto: e.asistente.puertoDetectado,
+        versiones: { Node: process.version },
+        ediabas: {
+          Configuración: e.ok === true ? 'Comprobada' : 'Sin confirmar',
+          'Puerto esperado': obd.puerto,
+        },
+        errores: [...erroresConexion],
+      }),
+    );
+  }
+  async function informeVehiculo(req = { modo: 'demo' }) {
+    let { modo, destino = 'coche', tension = null, cargador = false, confirmado = false } = req;
+    let tensionInforme = { valor: 13.8, origen: 'dme' };
+    if (modo === 'fisico') {
+      const m = await estadoConexion({ destino, sondear: true });
+      tensionInforme = m.tension;
+      tension = m.tension.valor;
+      if (m.contacto === false) throw Object.assign(Error('Contacto quitado.'), { status: 409 });
+      if (!lectura(tension))
+        throw Object.assign(
+          Error(
+            tension == null
+              ? 'Indica la tensión medida antes de leer el coche.'
+              : 'Tensión insuficiente para lectura.',
+          ),
+          { status: 422 },
+        );
+    }
+    const catalogo = publicCatalog().map((m) =>
+      modo === 'demo' ? { ...m, acciones: Object.values(demoActions(m.id)) } : m,
+    );
+    const data = await recogerVehiculo({
+      catalogo,
+      ejecutar: async (solicitud) => {
+        const resultado = await workshop.action(solicitud);
+        if (
+          cableTension &&
+          solicitud.modo === 'fisico' &&
+          solicitud.destino === 'coche' &&
+          solicitud.modulo === 'motor' &&
+          solicitud.accion === 'identificar' &&
+          resultado?.modo === 'fisico' &&
+          resultado.identidad
+        )
+          ultimaDme = 'respuesta';
+        return resultado;
+      },
+      modo,
+      destino,
+      tension,
+      tensionInforme,
+      cargador,
+      confirmado,
+    });
+    return registrarInformes(reportStore.vehiculo(data));
+  }
+  async function desdeAgente(fn) {
+    if (busy) throw Object.assign(Error('Operación en curso.'), { status: 409 });
+    busy = true;
+    try {
+      return await fn();
+    } finally {
+      busy = false;
+    }
+  }
   const agent = options.agentDemo
     ? require('../agente/pasarela.cjs').createAgent({
         workshop,
@@ -99,13 +304,14 @@ function start(options = {}) {
         root: options.root || projectRoot,
         clock: options.clock || Date.now,
         ...options.agentDemo,
+        comprobarInstalacion: () => desdeAgente(informeConexion),
+        informeVehiculo: () => desdeAgente(() => informeVehiculo({ modo: 'demo' })),
       })
     : null;
   const readState = agent
     ? async () => [{ pa: null, k: null }, false]
     : options.readState ||
       (() => Promise.all([require('../escritorio/cables.cjs')(), bridge.check()]));
-  let busy = false;
   const server = http.createServer(async (req, res) => {
     const host = '127.0.0.1:' + server.address().port;
     const send = (code, msg, type = 'application/json', headers = {}) => {
@@ -116,6 +322,7 @@ function start(options = {}) {
         'X-Content-Type-Options': 'nosniff',
         'Referrer-Policy': 'no-referrer',
         'Content-Security-Policy':
+          headers['Content-Security-Policy'] ??
           "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'",
       });
       res.end(Buffer.isBuffer(msg) ? msg : JSON.stringify(msg));
@@ -152,7 +359,17 @@ function start(options = {}) {
         const asset = path.join(projectRoot, name);
         const stat = fs.lstatSync(asset, { throwIfNoEntry: false });
         if (!stat?.isFile() || stat.isSymbolicLink()) return send(404, {});
-        return send(200, fs.readFileSync(asset), uiAssets[name]);
+        return send(
+          200,
+          fs.readFileSync(asset),
+          uiAssets[name],
+          name === 'Primeros pasos.html'
+            ? {
+                'Content-Security-Policy':
+                  "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'",
+              }
+            : {},
+        );
       }
       if (Object.hasOwn(legacyStatic, name)) {
         const target = legacyStatic[name];
@@ -195,8 +412,15 @@ function start(options = {}) {
       req.headers['transfer-encoding']
     )
       return send(403, { error: 'Solicitud local no autorizada.' });
-    const routine =
-      req.url === '/taller/accion' || req.url === '/dme/ident' || req.url === '/taller/ensayo';
+    const routine = [
+      '/tension/manual',
+      '/tension/medir',
+      '/taller/accion',
+      '/dme/ident',
+      '/taller/ensayo',
+      '/informes/vehiculo',
+      '/informes/archivo',
+    ].includes(req.url);
     const len = Number(req.headers['content-length']);
     if (routine) {
       if (
@@ -207,6 +431,15 @@ function start(options = {}) {
       )
         return send(403, { error: 'Formato de solicitud no permitido.' });
     } else if (len !== 0) return send(403, { error: 'Esta ruta no acepta parámetros.' });
+    if (req.url === '/primeros-pasos/estado') {
+      const conectado = agent?.conexionActiva?.() === true;
+      return send(200, {
+        iaConectada: conectado,
+        agenteDisponible: !!agent,
+        guia: '/Primeros%20pasos.html',
+        receta: conectado ? 'Puesta en marcha' : null,
+      });
+    }
     if (busy) return send(409, { error: 'Operación en curso.' });
     busy = true;
     try {
@@ -216,6 +449,65 @@ function start(options = {}) {
           body = await parseBody(req, len);
         } catch {
           return send(400, { error: 'Datos JSON no válidos.' });
+        }
+        if (req.url === '/tension/manual' || req.url === '/tension/medir') {
+          if (agent) return send(403, { error: 'El agente solo admite simulación.' });
+          const manual = req.url === '/tension/manual';
+          if (
+            !body ||
+            typeof body !== 'object' ||
+            Array.isArray(body) ||
+            Object.keys(body).some(
+              (k) => !(manual ? ['valor', 'destino'] : ['destino']).includes(k),
+            ) ||
+            (manual && typeof body.valor !== 'number') ||
+            (body.destino !== undefined && !['coche', 'banco'].includes(body.destino))
+          )
+            return send(400, { error: 'Solicitud de tensión no válida.' });
+          const destino = body.destino ?? 'coche';
+          const e = await estadoConexion({ destino, sondear: true });
+          if (!manual) return send(200, e);
+          const registro = sesionTension[destino].declarar(body.valor);
+          return registro.error
+            ? send(registro.status, { error: registro.error })
+            : send(200, registro);
+        }
+        if (req.url === '/informes/archivo') {
+          if (!body || Object.keys(body).length !== 1 || !informesDeSesion.has(body.archivo))
+            return send(404, { error: 'Informe no generado en esta sesión.' });
+          return send(
+            200,
+            reportStore.leer(body.archivo),
+            body.archivo.endsWith('.pdf') ? 'application/pdf' : 'text/html; charset=utf-8',
+            {
+              'Content-Disposition':
+                "attachment; filename*=UTF-8''" + encodeURIComponent(body.archivo),
+            },
+          );
+        }
+        if (req.url === '/informes/vehiculo') {
+          if (
+            !body ||
+            typeof body !== 'object' ||
+            Array.isArray(body) ||
+            Object.keys(body).some(
+              (k) => !['modo', 'destino', 'tension', 'cargador', 'confirmado'].includes(k),
+            ) ||
+            !['demo', 'fisico'].includes(body.modo) ||
+            (body.destino !== undefined && !['coche', 'banco'].includes(body.destino)) ||
+            (body.cargador !== undefined && typeof body.cargador !== 'boolean') ||
+            (body.tension != null &&
+              (typeof body.tension !== 'number' ||
+                !Number.isFinite(body.tension) ||
+                body.tension < 0 ||
+                body.tension > 30))
+          )
+            return send(400, { error: 'Solicitud de informe no válida.' });
+          if (body.modo === 'fisico' && (agent || body.confirmado !== true))
+            return send(403, {
+              error: 'Confirma la lectura física fuera del agente antes de generar el informe.',
+            });
+          return send(200, await informeVehiculo(body));
         }
         if (req.url === '/taller/ensayo') {
           try {
@@ -232,12 +524,47 @@ function start(options = {}) {
           (body?.modo !== 'fisico' || body?.modulo !== 'motor' || body?.accion !== 'identificar')
         )
           return send(403, { error: 'Solo se admite identificación del motor.' });
-        return send(200, await workshop.action(body));
+        if (body?.modo === 'fisico') {
+          if (!['coche', 'banco'].includes(body.destino))
+            return send(400, { error: 'Destino no válido.' });
+          const signal = await estadoConexion({ destino: body.destino, sondear: true });
+          body.tension = signal.tension.valor;
+          if (!lectura(body.tension))
+            return send(422, {
+              error:
+                body.tension == null
+                  ? 'Indica la tensión medida antes de leer.'
+                  : 'Tensión insuficiente para lectura.',
+            });
+        }
+        try {
+          const r = await workshop.action(body);
+          if (
+            cableTension &&
+            body?.modo === 'fisico' &&
+            body.destino === 'coche' &&
+            body.modulo === 'motor' &&
+            body.accion === 'identificar' &&
+            r?.modo === 'fisico' &&
+            r.identidad
+          )
+            ultimaDme = 'respuesta';
+          return send(200, r);
+        } catch (e) {
+          if (
+            cableTension &&
+            body?.modo === 'fisico' &&
+            body.destino === 'coche' &&
+            body.modulo === 'motor' &&
+            body.accion === 'identificar' &&
+            e?.status >= 500
+          )
+            ultimaDme = 'sin-respuesta';
+          throw e;
+        }
       }
-      if (req.url === '/estado') {
-        const [c, ok] = await readState();
-        return send(200, { pa: c.pa != null, k: c.k === 0, ok });
-      }
+      if (req.url === '/estado') return send(200, await estadoConexion());
+      if (req.url === '/informes/conexion') return send(200, await informeConexion());
       if (agent && ['/inpa', '/ncs', '/winkfp', '/tool32'].includes(req.url))
         return send(403, { error: 'Herramientas BMW deshabilitadas con el agente simulado.' });
       if (req.url === '/inpa') return send(200, await require('../escritorio/inpa.cjs')(true));
@@ -245,6 +572,10 @@ function start(options = {}) {
         return send(200, await require('../escritorio/utilidades.cjs')(req.url.slice(1)));
       return send(403, { error: 'Ruta no permitida.' });
     } catch (e) {
+      if (req.url === '/taller/accion' || req.url === '/dme/ident')
+        guardarErrores(e instanceof WorkshopError ? e.message : 'Error local de diagnosis.');
+      if (!(e instanceof WorkshopError) && [409, 422].includes(e?.status))
+        return send(e.status, { error: e.message });
       return e instanceof WorkshopError
         ? send(e.status, {
             error: e.message,

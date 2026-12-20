@@ -80,6 +80,8 @@ function createAgent({
   launchKey = issue().token,
   noTokenFile = false,
   localAppData,
+  comprobarInstalacion,
+  informeVehiculo,
 }) {
   const copies = new Map(),
     history = [],
@@ -91,7 +93,16 @@ function createAgent({
     locked = false,
     ready = noTokenFile,
     clearToken = () => {},
-    panelAbierto = false;
+    panelAbierto = false,
+    ultimaConsultaLocal = null;
+  const vigenciaConexionMs = 5 * 60 * 1000;
+  const anotarConsultaLocal = (chat) => {
+    if (!chat && !noTokenFile) ultimaConsultaLocal = clock();
+  };
+  function conexionActiva() {
+    const elapsed = ultimaConsultaLocal === null ? -1 : clock() - ultimaConsultaLocal;
+    return ready && elapsed >= 0 && elapsed < vigenciaConexionMs;
+  }
   function log(x) {
     const limited = redacted({ fecha: new Date(clock()).toISOString(), modo: 'demo', ...x });
     store.registrar(limited);
@@ -296,6 +307,16 @@ function createAgent({
     return found;
   }
   async function tool(name, args) {
+    if (name === 'comprobar-instalacion' || name === 'informe-vehiculo') {
+      const provider = name === 'comprobar-instalacion' ? comprobarInstalacion : informeVehiculo;
+      const fallback = {
+        disponible: false,
+        mensaje: 'No hay un resumen local disponible. Abre la guía sin conexión de TITÁN.',
+      };
+      if (typeof provider !== 'function') return fallback;
+      const result = await provider();
+      return isObject(result) ? result : fallback;
+    }
     if (name === 'estado-conexion')
       return {
         modo: 'demo',
@@ -575,6 +596,7 @@ function createAgent({
         log({ ...marker, ...ev });
         history.push({ ...ev, fecha: new Date(clock()).toISOString() });
         if (history.length > 100) history.shift();
+        anotarConsultaLocal(chat);
         return send(200, { result });
       }
       if (data.method === 'resources/read') {
@@ -590,7 +612,9 @@ function createAgent({
           recurso: data.params.uri,
         };
         log({ ...marker, resultado: 'correcto' });
-        return send(200, { result: redacted(recurso(data.params.uri)) });
+        const result = redacted(recurso(data.params.uri));
+        anotarConsultaLocal(chat);
+        return send(200, { result });
       }
       throw err(403, 'Operación MCP no permitida.');
     } catch (e) {
@@ -647,6 +671,7 @@ function createAgent({
   }
   return {
     accepts,
+    conexionActiva,
     handle,
     start,
     launchPath: () => (ready && launchKey ? '/agente/panel?clave=' + launchKey : null),

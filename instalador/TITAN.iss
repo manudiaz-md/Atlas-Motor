@@ -43,6 +43,12 @@ Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 Name: "agente"; Description: "Añadir también un acceso a TITÁN Agente"; Flags: unchecked
 
 [Files]
+Source: "{#Staging}\Primeros pasos.html"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Staging}\Primeros pasos.pdf"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Staging}\docs\primeros-pasos.md"; DestDir: "{app}\docs"; Flags: ignoreversion
+Source: "{#Staging}\escritorio\primeros-pasos.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
+Source: "{#Staging}\escritorio\recoger-vehiculo.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
+Source: "{#Staging}\escritorio\informes.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\estilo.css"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\fuentes\inter.woff2"; DestDir: "{app}\escritorio\fuentes"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\fuentes\inter-ofl.txt"; DestDir: "{app}\escritorio\fuentes"; Flags: ignoreversion
@@ -119,6 +125,7 @@ Source: "{#Staging}\paginas\panel-rev5.js"; DestDir: "{app}\paginas"; Flags: ign
 Source: "{#Staging}\paginas\preparacion-ui.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\preparacion.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\prevuelo.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\app\averias-taller.js"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "{#Staging}\app\rev6-ui.js"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "{#Staging}\paginas\taller-ui.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\taller.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
@@ -155,3 +162,38 @@ Source: "{#Staging}\README.md"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
 Name: "{group}\TITAN"; Filename: "{app}\TITAN.exe"; WorkingDir: "{app}"
 Name: "{group}\TITAN Agente"; Filename: "{app}\TITAN.exe"; Parameters: "--agente"; WorkingDir: "{app}"; Tasks: agente
+
+Name: "{group}\Primeros pasos"; Filename: "{app}\Primeros pasos.html"; WorkingDir: "{app}"
+Name: "{group}\Primeros pasos (PDF)"; Filename: "{app}\Primeros pasos.pdf"; WorkingDir: "{app}"
+
+[Run]
+Filename: "{app}\TITAN.exe"; Parameters: "--agente"; WorkingDir: "{app}"; Description: "Configurar con ayuda de la IA"; Flags: postinstall skipifsilent nowait; Check: ClaudeDetectado
+Filename: "{app}\TITAN.exe"; Parameters: "--agente"; WorkingDir: "{app}"; Description: "Configurar con ayuda de la IA"; Flags: postinstall unchecked skipifsilent nowait; Check: ClaudeNoDetectado
+Filename: "{app}\Primeros pasos.html"; WorkingDir: "{app}"; Description: "Ver primeros pasos"; Flags: postinstall unchecked skipifsilent shellexec nowait; Check: ClaudeDetectado
+Filename: "{app}\Primeros pasos.html"; WorkingDir: "{app}"; Description: "Ver primeros pasos"; Flags: postinstall skipifsilent shellexec nowait; Check: ClaudeNoDetectado
+
+[Code]
+var
+  ClaudeDesktopPresente: Boolean;
+
+procedure InitializeWizard;
+var
+  Local: String;
+begin
+  { No ejecuta Claude ni lee su configuración. Solo reconoce las rutas locales conocidas. }
+  Local := ExpandConstant('{localappdata}');
+  ClaudeDesktopPresente :=
+    FileExists(AddBackslash(Local) + 'AnthropicClaude\Claude.exe') or
+    FileExists(AddBackslash(Local) + 'Programs\Claude\Claude.exe') or
+    FileExists(AddBackslash(Local) + 'Claude\Claude.exe');
+end;
+
+function ClaudeDetectado: Boolean;
+begin
+  Result := ClaudeDesktopPresente;
+end;
+
+function ClaudeNoDetectado: Boolean;
+begin
+  Result := not ClaudeDesktopPresente;
+end;
