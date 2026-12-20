@@ -2,6 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {randomBytes}=require('node:crypto');
 const policy=require('./escritorio/policy.cjs'),bridge=require('./escritorio/bridge.cjs');
+const voltaje=require('./escritorio/voltaje.cjs');
 function start(){
  const key=randomBytes(32).toString('hex');
  const log=path.join(__dirname,'registro-local.jsonl');
@@ -15,7 +16,7 @@ function start(){
   };
   if(req.headers.host!==host)return send(403,{});
   if(req.method==='GET'){
-   if(req.url==='/')return send(200,Buffer.from(fs.readFileSync(path.join(__dirname,'escritorio/panel.html'),'utf8').replace('__SESSION__',key)),'text/html; charset=utf-8');
+   if(req.url==='/')return send(200,Buffer.from(fs.readFileSync(path.join(__dirname,'escritorio/panel.html'),'utf8').replace('__SESSION__',key).replace('__LECTURA__',voltaje.requisito)),'text/html; charset=utf-8');
    let name;try{name=decodeURIComponent(req.url.slice(1))}catch{return send(400,{})}
    const m=/^(?:media\/)?[\p{L}\d _.-]+\.(html|js|svg|jpg|webp|mp4)$/u.exec(name);
    if(!m||name.startsWith('.')||name.includes('..'))return send(404,{});
@@ -33,8 +34,9 @@ function start(){
    }
    if(req.url==='/inpa')return send(200,await require('./escritorio/inpa.cjs')(true));
    if(['/ncs','/winkfp','/tool32'].includes(req.url))return send(200,await require('./escritorio/utilidades.cjs')(req.url.slice(1)));
-   const job=req.url==='/dme/ident'?'IDENT':req.url==='/dme/fallos'?'FS_LESEN':null;
+   const job=req.url==='/dme/ident'?'IDENT':null;
    if(!job||req.headers['x-confirm']!=='K+DCAN-'+job)return send(403,{error:'Bloqueado'});
+   if(!voltaje.lectura(req.headers['x-voltaje']))return send(422,{error:'Se requiere '+voltaje.requisito+'.'});
    try{return send(200,{rows:await read(policy.unit,job)})}
    catch(e){return send(422,{error:/^(Lectura|Acción)/.test(e.message)?e.message:'No se pudo registrar la operación.'})}
   }catch{return send(503,{error:'Windows no pudo completar la operación.'})}
