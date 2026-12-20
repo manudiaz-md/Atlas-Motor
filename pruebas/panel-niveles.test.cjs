@@ -36,11 +36,10 @@ test('las dos páginas muestran Panel Rev 5 solo en HTTP 127.0.0.1',()=>{
 });
 
 test('menú principal en orden y reprogramación exclusivamente informativa',()=>{
- const nav=panel.match(/<nav\b[^>]*>[\s\S]*?<\/nav>/)[0];
+ const nav=panel.match(/<nav class="module-nav"[^>]*>[\s\S]*?<\/nav>/)[0];
  a.deepEqual([...nav.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)].map(m=>m.slice(1)),[
   ['#motor','Motor'],['#cuadro','Cuadro'],['#dsc','Frenos DSC'],['#clima','Climatización'],['#luces','Luces'],
-  ['#confort','Confort'],['#airbag','Airbag'],['#ews','Inmovilizador'],['#codificacion','Codificación'],
-  ['#banco','Banco de pruebas'],['#reprogramacion','Reprogramación'],['#programas','Programas BMW']
+  ['#confort','Confort'],['#airbag','Airbag'],['#ews','Inmovilizador']
  ]);
  const coding=panel.match(/<section id="codificacion"[\s\S]*?<\/section>/)[0];
  a.match(coding,/href="\/paginas\/codificacion\.html"/);a.doesNotMatch(coding,/<(?:button|form|script)\b/);

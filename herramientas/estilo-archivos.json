@@ -18,6 +18,7 @@
   "escritorio/config.cjs",
   "escritorio/ediabas-rev6.cjs",
   "escritorio/ensayos-e46.cjs",
+  "escritorio/estilo.css",
   "escritorio/inpa.cjs",
   "escritorio/ms43.cjs",
   "escritorio/obd.cjs",
@@ -57,5 +58,6 @@
   "paginas/testo-ui.js",
   "paginas/testo.js",
   "paginas/trazas-ncs.js",
-  "pruebas/estilo-offline.test.cjs"
+  "pruebas/estilo-offline.test.cjs",
+  "pruebas/interfaz-titan.test.cjs"
 ]

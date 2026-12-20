@@ -5,6 +5,8 @@
     state = $('agente-estado'),
     errors = $('agente-error'),
     refresh = $('agente-refrescar');
+  const pendingLink = $('agente-pendientes'),
+    globalProgress = $('agente-progreso-global');
   const dialog = $('agente-dialogo'),
     form = $('agente-formulario'),
     pin = $('agente-pin'),
@@ -35,6 +37,7 @@
     caducado: 'Caducado',
     verificado: 'Verificado',
     error: 'Error',
+    invalidado: 'Invalidado',
   };
   const dt = new Intl.DateTimeFormat('es-ES', {
     dateStyle: 'medium',
@@ -99,7 +102,8 @@
   function pill(code) {
     const badge = n('span', labels(code));
     badge.className = 'tag';
-    if (['caducado', 'bloqueado', 'error'].includes(code)) badge.classList.add('warn');
+    if (['caducado', 'bloqueado', 'error', 'invalidado'].includes(code))
+      badge.classList.add('warn');
     if (['verificado', 'terminado'].includes(code)) badge.classList.add('good');
     return badge;
   }
@@ -108,46 +112,155 @@
     for (const [k, v] of entries) grid.append(n('dt', k), n('dd', v));
     return grid;
   }
+  const comprobar = (step) =>
+    Array.isArray(step?.controles)
+      ? step.controles.filter((v) => typeof v === 'string' && v.trim())
+      : [];
+  function listaControles(step) {
+    const checks = comprobar(step);
+    if (!checks.length) return n('p', 'No se informaron comprobaciones para este paso.');
+    const ul = n('ul');
+    for (const check of checks) ul.append(n('li', check));
+    return ul;
+  }
   function renderSteps(plan) {
     const box = n('div'),
       ol = n('ol');
     box.className = 'steps';
-    ol.className = 'timeline';
+    ol.className = 'timeline agent-step-list';
+    box.append(n('h3', 'Pasos en orden'));
     const steps = plan.pasos;
     if (!Array.isArray(steps) || !steps.length) {
       box.append(n('p', 'No constan los pasos.'));
       return box;
     }
-    for (const [i, p] of steps.entries()) {
-      if (!p || typeof p !== 'object') continue;
-      const li = n('li');
-      if (Number.isInteger(p.indice) && p.indice > 0) li.value = p.indice;
-      li.append(n('h3', text(p.titulo, 'Paso ' + (i + 1))), pill(p.estado));
-      li.append(
-        facts([
-          ['Módulo', text(p.modulo)],
-          ['Tipo de trabajo', text(p.tipo)],
-          ['Riesgo', text(p.riesgo)],
-          ['Vuelta atrás', text(p.rollback)],
-        ]),
-      );
-      const checks = Array.isArray(p.controles)
-        ? p.controles.filter((v) => typeof v === 'string' && v.trim())
-        : [];
-      if (checks.length) {
-        const ul = n('ul');
-        for (const check of checks) ul.append(n('li', check));
-        li.append(n('strong', 'Controles'), ul);
-      }
-      if (text(p.razon, '')) {
-        const reason = n('p', p.razon);
+    for (const [i, step] of steps.entries()) {
+      if (!step || typeof step !== 'object') continue;
+      const li = n('li'),
+        heading = n('div'),
+        label = n('p');
+      li.className = 'agent-step field';
+      heading.className = 'agent-step-head';
+      label.className = 'kicker';
+      if (Number.isInteger(step.indice) && step.indice > 0) li.value = step.indice;
+      label.textContent = 'Paso ' + (li.value || i + 1);
+      const what = n('h4', text(step.titulo, 'Acción no informada'));
+      heading.append(what, pill(step.estado));
+      const info = facts([
+        ['Módulo', text(step.modulo)],
+        ['Tipo de trabajo', text(step.tipo)],
+        ['Riesgo', text(step.riesgo)],
+        ['Vuelta atrás', text(step.rollback)],
+      ]);
+      info.className = 'agent-step-facts';
+      li.append(label, heading, info);
+      if (text(step.razon, '')) {
+        const reason = n('p', step.razon);
         reason.className = 'note';
         li.append(reason);
       }
       ol.append(li);
     }
-    box.append(n('h3', 'Pasos en orden'), ol);
+    box.append(ol);
     return box;
+  }
+  function progreso(plan) {
+    const steps = plan.pasos;
+    const valid =
+      Array.isArray(steps) &&
+      steps.length > 0 &&
+      steps.every(
+        (p) =>
+          p && ['pendiente', 'en-curso', 'verificado', 'error', 'invalidado'].includes(p.estado),
+      );
+    const total = valid ? steps.length : null;
+    const done = valid ? steps.filter((p) => p.estado === 'verificado').length : null;
+    const percent = valid ? Math.floor((done * 100) / total) : null;
+    return { total, done, percent };
+  }
+  function progressBar(plan) {
+    const { total, done, percent } = progreso(plan);
+    const el = n('progress');
+    el.max = 100;
+    el.setAttribute('role', 'progressbar');
+    el.setAttribute('aria-label', 'Avance de pasos verificados de la simulación');
+    el.setAttribute('aria-valuemin', '0');
+    el.setAttribute('aria-valuemax', '100');
+    if (percent !== null) {
+      el.value = percent;
+      el.setAttribute('aria-valuenow', String(percent));
+      el.setAttribute('aria-valuetext', done + ' de ' + total + ' pasos verificados');
+    }
+    return el;
+  }
+  function progresoVisible(plan) {
+    const { total, done, percent } = progreso(plan);
+    const current =
+      total !== null &&
+      Number.isInteger(plan.siguiente) &&
+      plan.siguiente > 0 &&
+      plan.siguiente <= total
+        ? 'Paso ' + plan.siguiente + ' de ' + total
+        : '';
+    return current
+      ? current + ' · ' + percent + ' % verificado'
+      : total !== null
+        ? done + ' de ' + total + ' pasos verificados · ' + percent + ' %'
+        : 'Avance no informado';
+  }
+  function renderGlobal(plan) {
+    globalProgress.replaceChildren();
+    globalProgress.hidden = !plan;
+    if (!plan) return;
+    globalProgress.append(
+      n('p', 'Plan simulado en curso · ' + progresoVisible(plan)),
+      progressBar(plan),
+    );
+  }
+  function renderReview(plan) {
+    const review = n('aside');
+    review.className = 'agent-plan-review field';
+    review.append(n('h3', 'Comprobaciones antes de cada paso'));
+    if (Array.isArray(plan.pasos)) {
+      for (const step of plan.pasos) {
+        if (!step || !Number.isInteger(step.indice)) continue;
+        const entry = n('details');
+        entry.open = step.indice === plan.siguiente;
+        entry.append(n('summary', 'Paso ' + step.indice), listaControles(step));
+        review.append(entry);
+      }
+    }
+    const note = n(
+      'p',
+      'Solo tú puedes aprobar con el PIN local. La IA no puede confirmar ni iniciar el plan.',
+    );
+    note.className = 'note';
+    review.append(note);
+    if (allow(plan)) {
+      const controls = n('div');
+      controls.className = 'actions';
+      const group = [
+        btn('Aprobar el paso ' + plan.siguiente, () => request(plan, 'paso'), true),
+        ...(admiteAprobarTodo(plan) ? [btn('Aprobar todo', () => request(plan, 'todo'))] : []),
+      ];
+      for (const button of group) button.disabled = pinLocked() || approving;
+      approvalButtons.push(...group);
+      controls.append(...group);
+      review.append(controls);
+      if (!admiteAprobarTodo(plan))
+        review.append(
+          n(
+            'p',
+            'Un módulo cada vez: se vuelve a leer y guardar la copia del siguiente antes de aprobar su paso.',
+            'muted',
+          ),
+        );
+    } else if (['propuesto', 'pendiente'].includes(stateOf(plan))) {
+      review.append(
+        n('p', 'Aprobación no disponible: faltan un paso válido, riesgos o vuelta atrás.'),
+      );
+    }
+    return review;
   }
   function renderHistory(plan) {
     const h = Array.isArray(plan.historial) ? plan.historial : [];
@@ -227,11 +340,14 @@
     approvalButtons.length = 0;
     root.replaceChildren();
     updatePinControls();
+    const ready = plans.filter(allow).length;
+    pendingLink.hidden = ready === 0;
+    pendingLink.textContent = ready === 1 ? '1 plan pendiente' : ready + ' planes pendientes';
+    renderGlobal(plans.find((plan) => plan.estado === 'en-curso'));
     if (!plans.length) {
       state.textContent = 'No hay planes de simulación para revisar.';
       return;
     }
-    const ready = plans.filter(allow).length;
     state.textContent =
       plans.length +
       (plans.length === 1 ? ' plan local' : ' planes locales') +
@@ -242,49 +358,35 @@
       if (!plan || typeof plan !== 'object' || plan.modo !== 'demo') continue;
       const card = n('article'),
         header = n('div'),
-        clock = n('div');
-      card.className = 'card';
+        summary = n('div'),
+        columns = n('div');
+      card.className = 'card agent-plan-card';
       header.className = 'plan-head';
-      clock.className = 'field mono';
-      header.append(
-        n('h2', 'Plan simulado · ' + text(plan.id, 'sin referencia')),
-        pill(stateOf(plan)),
-      );
-      clock.append(
-        facts([
-          ['Creado', date(plan.creado)],
-          ['Vence', date(plan.expira)],
-          ['Próximo paso', Number.isInteger(plan.siguiente) ? String(plan.siguiente) : 'Ninguno'],
-        ]),
-      );
-      card.append(header, clock);
+      summary.className = 'agent-plan-meta';
+      columns.className = 'agent-plan-grid';
+      const ref = n('p', 'Referencia: ' + text(plan.id, 'sin referencia'));
+      ref.className = 'mono';
+      header.append(n('h3', text(plan.titulo, 'Plan de simulación')), pill(stateOf(plan)));
+      const info = facts([
+        ['Origen', 'Simulación local · ' + text(plan.origen, 'autor no informado')],
+        ['Motivo', text(plan.motivo, 'No informado')],
+        ['Creado', date(plan.creado)],
+        ['Vence', date(plan.expira)],
+        ['Tiempo de ejecución restante', 'No informado'],
+      ]);
+      summary.append(ref, info);
       if (text(plan.razon, '')) {
-        const p = n('p', plan.razon);
-        p.className = 'note';
-        card.append(p);
+        const note = n('p', plan.razon);
+        note.className = 'note';
+        summary.append(note);
       }
-      card.append(renderSteps(plan));
+      const bar = n('div');
+      bar.className = 'agent-plan-progress';
+      bar.append(n('p', progresoVisible(plan)), progressBar(plan));
+      columns.append(renderSteps(plan), renderReview(plan));
+      card.append(header, summary, bar, columns);
       const hist = renderHistory(plan);
       if (hist) card.append(hist);
-      if (allow(plan)) {
-        const controls = n('div');
-        controls.className = 'actions';
-        const group = [
-          btn('Aprobar plan simulado', () => request(plan, 'todo'), true),
-          btn('Aprobar solo próximo paso', () => request(plan, 'paso')),
-        ];
-        for (const button of group) button.disabled = pinLocked() || approving;
-        approvalButtons.push(...group);
-        controls.append(...group);
-        card.append(controls);
-      } else if (['propuesto', 'pendiente'].includes(plan.estado) && !expired(plan)) {
-        const p = n(
-          'p',
-          'No hay una aprobación disponible sin próximo paso, riesgos y vuelta atrás documentados.',
-        );
-        p.className = 'note';
-        card.append(p);
-      }
       root.append(card);
     }
   }
@@ -359,10 +461,25 @@
       refresh.disabled = false;
     }
   }
+  const admiteAprobarTodo = (plan) =>
+    plan.aprobacionPorModulo !== true &&
+    new Set(
+      (plan.pasos ?? [])
+        .filter((p) => ['codificacion', 'programacion', 'reprogramacion'].includes(p.tipo))
+        .map((p) => p.modulo),
+    ).size <= 1;
+  const navDisclosure = document.querySelector('.nav-disclosure');
+  const narrowMenu = window.matchMedia?.('(max-width: 899px)');
+  if (navDisclosure && narrowMenu) {
+    navDisclosure.open = !narrowMenu.matches;
+    narrowMenu.addEventListener?.('change', (event) => {
+      navDisclosure.open = !event.matches;
+    });
+  }
   function request(plan, alcance) {
     if (pinLocked() || approving || auxBusy || inFlight) return;
     const latest = plans.find((p) => p.id === plan.id);
-    if (!latest || !allow(latest)) {
+    if (!latest || !allow(latest) || (alcance === 'todo' && !admiteAprobarTodo(latest))) {
       render();
       return;
     }
@@ -379,6 +496,7 @@
           text(next(latest)?.titulo) +
           '. El resto espera otra aprobación. Es una simulación.'
         : 'Se aprueba el plan simulado completo. Comenzará en el siguiente paso pendiente. No se enviará nada al vehículo.';
+    send.textContent = alcance === 'paso' ? 'Aprobar el paso ' + latest.siguiente : 'Aprobar todo';
     dialog.showModal();
     pin.focus();
   }
@@ -426,6 +544,7 @@
       showGuide();
       schedule();
       state.textContent = 'Resultado del plan simulado: ' + labels(data.plan.estado) + '.';
+      $('solicitudes-title').focus();
     } catch (err) {
       setPinState(err?.pin);
       confirmError.textContent = text(err?.message).replaceAll(supplied, '[omitido]');

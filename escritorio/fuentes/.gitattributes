@@ -1,0 +1,3 @@
+# Keep the original upstream OFL files byte-for-byte.
+*.txt -text
+*.woff2 -text

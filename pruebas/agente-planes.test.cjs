@@ -155,3 +155,29 @@ test('actuador y vuelta atras son simulados, con referencia acotada y sin secret
  a.deepEqual(m.llamadas.map(x=>[x.modo,x.paso.tipo,x.paso.version]),[['demo','actuador',undefined],['demo','vuelta-atras',version]]);
  a.ok(!JSON.stringify(m.registros).includes(version));
 });
+
+test('un plan con codificación de dos módulos rechaza todo y relee el siguiente entre aprobaciones', async () => {
+ const llamadas=[];
+ const {engine}=motor({
+  runStep:({paso})=>{llamadas.push('ensayo '+paso.modulo);return {esperado:{estado:1},observado:{estado:1}};},
+  actualizarCopia:({modo,paso})=>{a.equal(modo,'demo');llamadas.push('copia '+paso.modulo);return true;}
+ });
+ const plan=engine.preparar([{tipo:'codificacion',modulo:'cuadro'},{tipo:'codificacion',modulo:'luces'}]);
+ a.equal(plan.aprobacionPorModulo,true);
+ await a.rejects(engine.aprobar({id:plan.id,pin:P,alcance:'todo'}),{code:'APROBACION_POR_MODULO',status:409});
+ a.deepEqual(llamadas,[]);
+ const first=await engine.aprobar({id:plan.id,pin:P,alcance:'paso'});
+ a.equal(first.estado,'pendiente');
+ a.deepEqual(llamadas,['ensayo cuadro','copia luces']);
+ await a.rejects(engine.aprobar({id:plan.id,pin:P,alcance:'todo'}),{code:'APROBACION_POR_MODULO'});
+ a.equal((await engine.aprobar({id:plan.id,pin:P,alcance:'paso'})).estado,'terminado');
+ a.deepEqual(llamadas,['ensayo cuadro','copia luces','ensayo luces']);
+});
+test('el fallo de copia fresca impide ejecutar el siguiente módulo', async () => {
+ const {engine,llamadas}=motor({actualizarCopia:()=>false});
+ const p=engine.preparar([{tipo:'codificacion',modulo:'cuadro'},{tipo:'codificacion',modulo:'luces'}]);
+ const r=await engine.aprobar({id:p.id,pin:P,alcance:'paso'});
+ a.equal(r.estado,'bloqueado');
+ a.match(r.razon,/copia nueva/);
+ a.equal(llamadas.length,1);
+});
