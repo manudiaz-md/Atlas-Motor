@@ -55,10 +55,11 @@ function Obtener-ArbolTitan([string]$Raiz) {
 }
 
 function Nuevo-ManifiestoTitan {
-    param([Parameter(Mandatory)][string]$Raiz)
+    param([Parameter(Mandatory)][string]$Raiz,[object[]]$Excluidos=@())
     $manifiesto = Join-Path $Raiz 'Manifiesto.json'
     if (Test-Path -LiteralPath $manifiesto) { throw 'El manifiesto ya existe. Se excluye únicamente su propia entrada.' }
-    $archivos = @(Obtener-ArbolTitan $Raiz | Where-Object { -not $_.elemento.PSIsContainer } |
+    $arbol = @(Obtener-ArbolTitan $Raiz)
+    $archivos = @($arbol | Where-Object { -not $_.elemento.PSIsContainer } |
         Sort-Object -Property ruta | ForEach-Object {
             [ordered]@{
                 ruta = $_.ruta
@@ -67,7 +68,11 @@ function Nuevo-ManifiestoTitan {
             }
         })
     if ($archivos.Count -eq 0) { throw 'No se crea un manifiesto de un paquete vacío.' }
-    $documento = [ordered]@{ formato = 'titan-completo/1'; archivos = $archivos }
+    $directorios = @($arbol | Where-Object { $_.elemento.PSIsContainer } | Sort-Object -Property ruta | ForEach-Object {$_.ruta})
+    $exclusion = @($Excluidos | Sort-Object -Property ruta | ForEach-Object {
+        [ordered]@{ruta=$_.ruta;tamano=$_.tamano}
+    })
+    $documento = [ordered]@{ formato = 'titan-completo/1'; archivos = $archivos; directorios=$directorios; excluidos=$exclusion }
     $json = ConvertTo-Json -InputObject $documento -Depth 4
     [IO.File]::WriteAllText($manifiesto,$json,(New-Object Text.UTF8Encoding($false)))
 }
@@ -84,6 +89,36 @@ function Verificar-ManifiestoTitan {
     if ($null -eq $documento -or $null -eq $documento.PSObject.Properties['formato'] -or
         $null -eq $documento.PSObject.Properties['archivos'] -or $documento.formato -cne 'titan-completo/1' -or
         $documento.archivos -isnot [array] -or $documento.archivos.Count -eq 0) { throw 'Formato del manifiesto no válido.' }
+    if ($null -eq $documento.PSObject.Properties['directorios'] -or $documento.directorios -isnot [array] -or
+        $null -eq $documento.PSObject.Properties['excluidos'] -or $documento.excluidos -isnot [array]) {
+        throw 'Faltan directorios o exclusiones del manifiesto.'
+    }
+    $dirs = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $todo = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($dato in $arbol) {
+        [void]$todo.Add($dato.ruta)
+        if ($dato.elemento.PSIsContainer) { [void]$dirs.Add($dato.ruta) }
+    }
+    foreach ($directorio in $documento.directorios) {
+        if ($directorio -isnot [string]) { throw 'Directorio de manifiesto no válido.' }
+        Confirmar-RutaRelativaTitan $directorio
+        if (!$dirs.Remove($directorio)) { throw 'Falta un directorio o está duplicado.' }
+    }
+    if ($dirs.Count -ne 0) { throw 'Hay directorios no declarados.' }
+    $omitidos = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($x in $documento.excluidos) {
+        if ($null -eq $x -or @($x.PSObject.Properties).Count -ne 2 -or
+            $null -eq $x.PSObject.Properties['ruta'] -or $null -eq $x.PSObject.Properties['tamano'] -or
+            $x.ruta -isnot [string] -or $x.ruta -cnotmatch '^bmw/(?:EDIABAS|INPA|NFS|NCSEXPER)/' -or
+            ($x.tamano -isnot [long] -and $x.tamano -isnot [int]) -or $x.tamano -lt 0) {
+            throw 'Exclusión de manifiesto no válida.'
+        }
+        Confirmar-RutaRelativaTitan $x.ruta
+        $dir=$x.ruta.Substring(0,$x.ruta.LastIndexOf('/'))
+        if (!$omitidos.Add($x.ruta) -or $todo.Contains($x.ruta) -or $documento.directorios -cnotcontains $dir) {
+            throw 'Una exclusión está duplicada, presente, o no conserva su carpeta.'
+        }
+    }
     $reales = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
     foreach ($registro in $arbol) {
         if (-not $registro.elemento.PSIsContainer -and $registro.ruta -cne 'Manifiesto.json') {

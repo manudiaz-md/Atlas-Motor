@@ -92,25 +92,26 @@ function Seleccionar-FTDITitan {
     return $paquetes
 }
 
-function Contiene-DatosPrivadosTitan([string]$Ruta) {
-    return $Ruta -match '(?i)(^|/)(logs?|traces?|capturas?|copias?|backups?|exports?|informes?|pruebas de banco|work|perfiles de usuario)/' -or
-        $Ruta -match '(?i)(^|/)(\.env(?:\.[^/]+)?|manifiesto\.json|secrets?\.[^/]+|credentials?\.[^/]+|tokens?\.[^/]+|[^/]+\.(?:log|jsonl|trc|trace|token|key|pem|pfx|p12|csv|pdf|bak|dmp|mp4|mov|jpe?g|png))\z'
+function Es-TrazaExcluidaTitan([string]$Ruta) {
+    $nombre=$Ruta.Split('/')[-1]
+    if ($Ruta -match '(?i)(^|/)(DATEN|ECU|SGDAT|CFGDAT|PFL|PROFILES)(/|$)' -or
+        $nombre -match '(?i)\.(?:ini|cfg|conf|config|pfl|prf|man|inf|xml|json|dat|prg|grp|ipo|ips)$') { return $false }
+    if ($nombre -match '(?i)\.(?:trc|trace|log)(?:\.[0-9]+|\.[0-9]+\.gz|\.gz)?$') { return $true }
+    return $nombre -match '(?i)^(?:ediabas|ifh|inpa|ncs|nfs)[ ._-]*(?:trace|trc|log|debug)(?:[ ._0-9-].*)?$' -and
+        $nombre -match '(?i)\.(?:txt|csv|tmp|bak)$'
 }
 
-function Copiar-BmwTitan([string]$Origen,[string]$Destino) {
+function Copiar-BmwTitan([string]$Origen,[string]$Destino,[string]$Nombre,[Collections.Generic.List[object]]$Excluidos) {
     $arbol = @(Obtener-ArbolTitan $Origen)
     if ($arbol.Count -eq 0) { throw 'Falta contenido en una carpeta BMW necesaria.' }
-    foreach ($archivo in $arbol) {
-        if (-not $archivo.elemento.PSIsContainer -and (Contiene-DatosPrivadosTitan $archivo.ruta)) {
-            throw 'Hay posibles capturas, registros o datos privados en una carpeta BMW. No se creará un ZIP de esa instalación.'
-        }
-    }
     [void][IO.Directory]::CreateDirectory($Destino)
     foreach ($archivo in $arbol) {
         $copia = Join-Path $Destino ($archivo.ruta.Replace('/','\'))
         if (-not (Esta-DentroTitan $copia $Destino)) { throw 'Un archivo BMW sale de la carpeta de preparación.' }
         if ($archivo.elemento.PSIsContainer) {
             [void][IO.Directory]::CreateDirectory($copia)
+        } elseif (Es-TrazaExcluidaTitan $archivo.ruta) {
+            $Excluidos.Add([ordered]@{ruta="bmw/$Nombre/$($archivo.ruta)";tamano=$archivo.elemento.Length})
         } else {
             Confirmar-RutaTitanSinEnlaces $archivo.elemento.FullName
             [IO.File]::Copy($archivo.elemento.FullName,$copia,$false)
@@ -217,17 +218,18 @@ try {
     [IO.File]::WriteAllText((Join-Path $drivers 'Controlador.json'),(ConvertTo-Json -InputObject $metadatos -Depth 3),(New-Object Text.UTF8Encoding($false)))
 
     if (-not (Test-Path -LiteralPath 'C:\NCSEXPER\DATEN\E46' -PathType Container)) { throw 'Falta C:\NCSEXPER\DATEN\E46.' }
+    $excluidos = [Collections.Generic.List[object]]::new()
     foreach ($programa in @(
         @{ nombre='EDIABAS'; ruta='C:\EDIABAS' },@{ nombre='INPA'; ruta='C:\EC-APPS\INPA' },
         @{ nombre='NFS'; ruta='C:\EC-APPS\NFS' },@{ nombre='NCSEXPER'; ruta='C:\NCSEXPER' }
-    )) { Copiar-BmwTitan $programa.ruta (Join-Path $paquete ('bmw\'+$programa.nombre)) }
+    )) { Copiar-BmwTitan $programa.ruta (Join-Path $paquete ('bmw\'+$programa.nombre)) $programa.nombre $excluidos }
     $obd = Join-Path $env:SystemRoot 'OBD.INI'
     if (Test-Path -LiteralPath $obd -PathType Leaf) {
         Confirmar-RutaTitanSinEnlaces $obd
         [IO.File]::Copy($obd,(Join-Path $paquete 'bmw\OBD.INI'),$false)
     }
 
-    Nuevo-ManifiestoTitan -Raiz $paquete
+    Nuevo-ManifiestoTitan -Raiz $paquete -Excluidos @($excluidos.ToArray())
     Verificar-ManifiestoTitan -Raiz $paquete
     $nombreZip = 'TITAN completo 6.0.zip'
     $temporalZip = Join-Path $trabajo $nombreZip
@@ -248,9 +250,18 @@ try {
     })
     $sum = [Security.Cryptography.SHA256]::Create()
     try {
+        $dirs = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+        foreach ($d in $lista.directorios) { [void]$dirs.Add($d) }
+        $fuera = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        foreach ($item in $lista.excluidos) { [void]$fuera.Add($item.ruta) }
         foreach ($entrada in $zipLeido.Entries) {
-            if (!$entrada.Name) { continue }
             $nombre = $entrada.FullName -creplace '^\./',''
+            if (!$entrada.Name) {
+                $d=$nombre.TrimEnd('/')
+                if ($d -and !$dirs.Remove($d)) { throw 'Carpeta adicional o duplicada en el ZIP.' }
+                continue
+            }
+            if ($fuera.Contains($nombre)) { throw 'Una traza excluida aparece en el ZIP.' }
             if (!$esperadas.ContainsKey($nombre)) { throw 'El ZIP cambió nombres o incluye archivos no previstos.' }
             $item = $esperadas[$nombre]
             $stream = $entrada.Open()
@@ -259,7 +270,7 @@ try {
             if ($entrada.Length -ne $item.tamano -or $h -ine $item.sha256) { throw 'El contenido del ZIP no coincide con el manifiesto.' }
             [void]$esperadas.Remove($nombre)
         }
-        if ($esperadas.Count -ne 0) { throw 'El ZIP no contiene todos los archivos previstos.' }
+        if ($esperadas.Count -ne 0 -or $dirs.Count -ne 0) { throw 'El ZIP no contiene todos los archivos previstos.' }
     } finally { $sum.Dispose(); $zipLeido.Dispose() }
     $huella = (Get-FileHash -LiteralPath $temporalZip -Algorithm SHA256).Hash
     $temporalSha = Join-Path $trabajo ($nombreZip + '.sha256')
@@ -271,6 +282,7 @@ try {
     Write-Host ('ZIP privado: '+$zip)
     Write-Host ('Tamaño: '+(Get-Item -LiteralPath $zip).Length+' bytes')
     Write-Host ('SHA-256: '+$huella)
+    Write-Host ('Registros y trazas excluidos: '+$excluidos.Count)
     Write-Host 'No subas este archivo ni lo compartas: contiene software BMW y controladores de tu propio equipo.'
 } finally {
     Confirmar-ACLPrivadaTitan $privada $sid
