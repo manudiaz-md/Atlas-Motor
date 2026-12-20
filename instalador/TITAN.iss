@@ -130,6 +130,21 @@ Source: "{#Staging}\docs\taller-rev6.md"; DestDir: "{app}\docs"; Flags: ignoreve
 Source: "{#Staging}\docs\imagenes\titan-demo-vanos.webp"; DestDir: "{app}\docs\imagenes"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#Staging}\docs\imagenes\titan-vanos-muestra.svg"; DestDir: "{app}\docs\imagenes"; Flags: ignoreversion skipifsourcedoesntexist
 
+Source: "{#Staging}\docs\BUSCAR-CHECKSUM.md"; DestDir: "{app}\docs"; Flags: ignoreversion
+Source: "{#Staging}\docs\CHECKSUMS-MS43.md"; DestDir: "{app}\docs"; Flags: ignoreversion
+Source: "{#Staging}\docs\EMULACION.md"; DestDir: "{app}\docs"; Flags: ignoreversion
+Source: "{#Staging}\docs\EVALUACION-MAPAS.md"; DestDir: "{app}\docs"; Flags: ignoreversion
+Source: "{#Staging}\docs\IDENTIFICAR-MS43.md"; DestDir: "{app}\docs"; Flags: ignoreversion
+Source: "{#Staging}\docs\IMPORTAR-TESTO.md"; DestDir: "{app}\docs"; Flags: ignoreversion
+Source: "{#Staging}\docs\LECTURA-BIN.md"; DestDir: "{app}\docs"; Flags: ignoreversion
+Source: "{#Staging}\docs\fichas\inventario-ampliado.json"; DestDir: "{app}\docs\fichas"; Flags: ignoreversion
+Source: "{#Staging}\ejemplos\Mapas candidata ficticia.json"; DestDir: "{app}\ejemplos"; Flags: ignoreversion
+Source: "{#Staging}\ejemplos\Mapas serie ficticia.json"; DestDir: "{app}\ejemplos"; Flags: ignoreversion
+Source: "{#Staging}\ejemplos\TestO - Muestra simulada.csv"; DestDir: "{app}\ejemplos"; Flags: ignoreversion
+Source: "{#Staging}\media\BMW en el garaje.jpg"; DestDir: "{app}\media"; Flags: ignoreversion
+Source: "{#Staging}\media\BMW en el garaje.mp4"; DestDir: "{app}\media"; Flags: ignoreversion
+Source: "{#Staging}\README.md"; DestDir: "{app}"; Flags: ignoreversion
+
 [Icons]
 Name: "{group}\TITAN"; Filename: "{app}\TITAN.exe"; WorkingDir: "{app}"
 Name: "{group}\TITAN Agente"; Filename: "{app}\TITAN.exe"; Parameters: "--agente"; WorkingDir: "{app}"; Tasks: agente

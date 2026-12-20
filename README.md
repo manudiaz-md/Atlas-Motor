@@ -1,29 +1,32 @@
-# TITÁN
+# TITÁN Rev 6
 
-**Analiza registros de un BMW E46 y compara sus lecturas, sin escribir en la centralita.** TITÁN es un laboratorio local en español, centrado en el 330Ci M54B30 con Siemens MS43.
+TITÁN es un taller local en español para el BMW 330Ci E46 de 2001 (motor M54B30, DME MS43). El repositorio contiene el código de TITÁN y datos de prueba, **no software, controladores ni firmware de BMW**.
 
-![TITÁN: pantalla de análisis VANOS con una muestra simulada](docs/imagenes/titan-demo-vanos.webp)
+## Estado real
 
-## Pruébalo en 2 minutos
+- **Taller por módulos.** Motor, cuadro, DSC, climatización, luces, confort, airbag e inmovilizador aparecen en el catálogo. Las acciones sin ficha están pendientes. La mayoría de los flujos se han comprobado en simulación; que un módulo aparezca no acredita una lectura real.
+- **Análisis local.** Puedes abrir registros, comparar sesiones y usar muestras sintéticas sin conectar el coche. El análisis de BIN usa archivos locales y no programa centralitas.
+- **Codificación en preparación.** Hay inventario, comparaciones y simulación. Esta revisión no habilita codificación ni reprogramación real.
+- **Agente en simulación.** Consulta el coche virtual y propone planes. No puede aprobarlos ni escribir en el vehículo. La aprobación con PIN en TITÁN solo afecta al entorno simulado.
 
-1. [Descarga el repositorio en ZIP](https://github.com/manudiaz-md/Atlas-Motor/archive/refs/heads/main.zip) y extráelo completo.
-2. Abre `TITÁN.html` en tu navegador. No necesitas instalar nada, iniciar sesión ni conectar un coche.
-3. Entra en **Performance → Importar TestO · VANOS → Ver muestra simulada**. Abre **Ver posición, consigna y diferencia** para comparar las lecturas.
+## Requisitos e instalación
 
-La muestra contiene **11 pares** de posición real y objetivo por árbol. TITÁN obtiene una raíz del error cuadrático medio (RMSE) de **0,281 °CRK en admisión** y **0,261 °CRK en escape**. Son datos simulados, no valores de referencia de BMW ni un diagnóstico de un coche real.
+- **Instalador local:** Windows 11 de 64 bits. Para construirlo desde el código se necesitan el compilador de .NET Framework, Inno Setup y la copia verificada de Node 22 en `runtime\node.exe`. Node y el lanzador compilado se añaden al paquete preparado; no están en Git.
+- **Copia portátil de pruebas:** se ha usado en Windows 10 x64. No hace falta un controlador de diagnóstico para simular. Consulta [cómo preparar el lanzador y el instalador local](docs/instalador-local.md).
+- **Diagnóstico físico, donde esté habilitado:** cable K+DCAN con FTDI, puerto COM configurado y una instalación legítima y separada de EDIABAS de BMW. TITÁN no instala herramientas BMW ni cambia los controladores.
 
-[Descargar el CSV de ejemplo](ejemplos/TestO%20-%20Muestra%20simulada.csv) · [Ver la gráfica de la muestra](docs/imagenes/titan-vanos-muestra.svg) · [Guía de importación TestO](docs/IMPORTAR-TESTO.md)
+## Primer uso
 
-## Qué puedes hacer
+1. Deja el coche sin conectar. Abre **TITAN** desde Inicio, o **Abrir TITAN.cmd** si usas una copia portátil preparada.
+2. En **Taller**, prueba una identificación o lectura de averías en simulación. Comprueba que se muestra como simulada, no como una lectura del coche.
+3. Para el coche virtual, abre **TITAN Agente** si añadiste ese acceso, o sigue la [guía del agente](docs/agente%20instalacion.md). El conector de IA es opcional; el taller funciona sin él.
 
-- **Registros y taller:** comparar sesiones locales, revisar señales y preparar un expediente E46 con evidencias.
-- **BIN y calibración:** identificar determinadas versiones MS42/MS43, comparar mapas compatibles y comprobar checksums en las referencias documentadas.
-- **Prueba sin grabar:** revisar un archivo original y un candidato, y adjuntar el resultado de una simulación externa cuando sea compatible.
+## Seguridad
 
-## Tensión mínima para programación
+- Detectar el cable no equivale a recibir una respuesta de un módulo. Ejecuta las pruebas automatizadas sin conectar el coche.
+- Respeta los controles de tensión y alimentación de la aplicación. Esta revisión no habilita codificación ni grabación real; el PIN no levanta ese límite.
+- Conserva copias y evidencias antes de intervenir. No subas capturas, copias, bastidores ni credenciales al repositorio.
 
-Antes de iniciar una reprogramación o una actualización de la centralita, TITÁN exige **al menos 13,0 V en la alimentación que reporta la centralita**. Por debajo de ese mínimo, o si la lectura de la centralita no está disponible o no es actual, no se inicia. No se sustituye por la tensión de los bornes de batería ni la del adaptador. Alcanzar 13,0 V no sustituye la alimentación estabilizada, la compatibilidad verificada, el respaldo, los checksums ni el plan de recuperación. En una versión futura, cuando exista un método de escritura validado, el aviso de riesgo y la confirmación manual se exigirán para cada operación y solo tras superar todos los controles. No servirán para saltarse el bloqueo de tensión. La revisión de esta versión permite anotar manualmente la lectura de diagnóstico de la centralita; no la comprueba por USB ni permite escribir.
+Pruebas sin coche, desde la raíz de la copia preparada: `runtime\node.exe --test pruebas\`.
 
-[Guía completa y versiones](LEEME.md) · [Pruebas automatizadas](https://github.com/manudiaz-md/Atlas-Motor/actions/workflows/pruebas.yml)
-
-Si te resulta útil o quieres seguir el desarrollo, una estrella en GitHub ayuda.
+Consulta [la guía del taller](docs/taller-rev6.md) para distinguir las acciones disponibles, simuladas y pendientes.
