@@ -19,10 +19,13 @@
   "escritorio/ediabas-rev6.cjs",
   "escritorio/ensayos-e46.cjs",
   "escritorio/estilo.css",
+  "escritorio/informes.cjs",
   "escritorio/inpa.cjs",
   "escritorio/ms43.cjs",
   "escritorio/obd.cjs",
   "escritorio/policy.cjs",
+  "escritorio/primeros-pasos.cjs",
+  "escritorio/recoger-vehiculo.cjs",
   "escritorio/seguridad-e46.cjs",
   "escritorio/simulacion-rev6.cjs",
   "escritorio/taller-rev6.cjs",
@@ -59,5 +62,8 @@
   "paginas/testo.js",
   "paginas/trazas-ncs.js",
   "pruebas/estilo-offline.test.cjs",
-  "pruebas/interfaz-titan.test.cjs"
+  "pruebas/informes-http.test.cjs",
+  "pruebas/interfaz-titan.test.cjs",
+  "pruebas/primeros-pasos.test.cjs",
+  "pruebas/recoger-vehiculo.test.cjs"
 ]

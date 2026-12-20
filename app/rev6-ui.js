@@ -1307,5 +1307,10 @@ document.querySelector('[data-abrir-vivo]').addEventListener('click', () => {
 
 for (const b of document.querySelectorAll('[data-informe]'))
   b.addEventListener('click', () => pedirInforme(b.dataset.informe));
+byId('arranque-configurar').addEventListener('click', () => {
+  const p = byId('arranque-instruccion');
+  p.hidden = !p.hidden;
+  byId('arranque-configurar').setAttribute('aria-expanded', String(!p.hidden));
+});
 window.addEventListener('pagehide', () => clearTimeout(arranqueTimer));
 void consultarArranque();

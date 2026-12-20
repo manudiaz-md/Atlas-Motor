@@ -309,7 +309,10 @@ function createAgent({
   async function tool(name, args) {
     if (name === 'comprobar-instalacion' || name === 'informe-vehiculo') {
       const provider = name === 'comprobar-instalacion' ? comprobarInstalacion : informeVehiculo;
-      const fallback = { disponible: false, mensaje: 'No hay un resumen local disponible. Abre la guía sin conexión de TITÁN.' };
+      const fallback = {
+        disponible: false,
+        mensaje: 'No hay un resumen local disponible. Abre la guía sin conexión de TITÁN.',
+      };
       if (typeof provider !== 'function') return fallback;
       const result = await provider();
       return isObject(result) ? result : fallback;

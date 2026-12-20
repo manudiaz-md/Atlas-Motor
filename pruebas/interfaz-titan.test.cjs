@@ -152,13 +152,10 @@ test('las dos vistas presentan averías de taller sin copiar el texto BMW ni pub
   assert.match(js.slice(js.indexOf('function dashboard()')), /faultDescription\(fault\)/);
   assert.doesNotMatch(js, /fmt\((?:fault|f)\.texto\)|\be\.original\b|\bdata\?\.original\b/);
 });
-test('Inicio no abre informes pendientes ni presenta una tensión declarada como verificada', () => {
+test('Inicio ofrece el informe local y no presenta una tensión declarada como verificada', () => {
   const panel = read('app/panel.html');
-  assert.equal(
-    [...panel.matchAll(/<button[^>]+disabled>Informe del vehículo<\/button>/g)].length,
-    2,
-  );
-  assert.equal((panel.match(/>Próximamente<\/small>/g) || []).length, 2);
+  assert.equal((panel.match(/data-informe="vehiculo"/g) || []).length, 2);
+  assert.doesNotMatch(panel, /Próximamente/);
   assert.doesNotMatch(panel, /<a[^>]*>Informe del vehículo<\/a>/);
   assert.match(panel, /id="dashboard-bateria">Sin medición verificada/);
   assert.match(panel, /id="dashboard-cable" role="status">Sin comprobar/);

@@ -72,7 +72,8 @@ async function recogerVehiculo({
             ).filter(([k, v]) => keys.has(k) && ['string', 'number'].includes(typeof v)),
           );
           if (typeof data.variante === 'string') m.identificacion.variante = data.variante;
-          m.copia = data.copia;
+          if (/^[A-Fa-f0-9]{64}$/.test(data.copia?.sha256 ?? '') && data.modo === modo)
+            m.copia = { sha256: data.copia.sha256, verificada: true };
           m.estado = 'ok';
         } else if (accion === 'leer-averias') {
           if (!Array.isArray(data?.averias))

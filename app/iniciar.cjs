@@ -241,6 +241,7 @@ function start(options = {}) {
         'X-Content-Type-Options': 'nosniff',
         'Referrer-Policy': 'no-referrer',
         'Content-Security-Policy':
+          headers['Content-Security-Policy'] ??
           "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'",
       });
       res.end(Buffer.isBuffer(msg) ? msg : JSON.stringify(msg));
@@ -277,7 +278,17 @@ function start(options = {}) {
         const asset = path.join(projectRoot, name);
         const stat = fs.lstatSync(asset, { throwIfNoEntry: false });
         if (!stat?.isFile() || stat.isSymbolicLink()) return send(404, {});
-        return send(200, fs.readFileSync(asset), uiAssets[name]);
+        return send(
+          200,
+          fs.readFileSync(asset),
+          uiAssets[name],
+          name === 'Primeros pasos.html'
+            ? {
+                'Content-Security-Policy':
+                  "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'",
+              }
+            : {},
+        );
       }
       if (Object.hasOwn(legacyStatic, name)) {
         const target = legacyStatic[name];

@@ -23,7 +23,7 @@ Antes de distribuir, revisa el contenido, calcula SHA-256 del resultado y prueba
 
 - No empaqueta EDIABAS, INPA, NCS Expert, WinKFP, datos BMW, controladores ni licencias de terceros. Concordancia con el software BMW instalado por el usuario se comprueba por separado con los controles de TITÁN.
 - No incluye capturas, copias, configuraciones privadas, registros ni pruebas de banco. No migra datos de otras versiones. La desinstalación no borra archivos generados por el usuario.
-- No cambia el PATH, el registro, el puerto COM, los controladores ni la política de PowerShell. No añade tareas automáticas ni inicia ningún programa tras instalar.
+- No cambia el PATH, el registro, el puerto COM, los controladores ni la política de PowerShell. No añade tareas automáticas. Al terminar solo abre la guía o TITÁN Agente si se elige la opción correspondiente.
 
 Referencia del compilador: [Inno Setup: instalación sin privilegios administrativos](https://jrsoftware.org/ishelp/topic_setup_privilegesrequired.htm) y [arquitecturas compatibles](https://jrsoftware.org/ishelp/topic_setup_architecturesallowed.htm).
 

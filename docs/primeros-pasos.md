@@ -39,3 +39,24 @@ Estos primeros pasos son de lectura, sin borrado ni escritura.
 
 - BMW Group, [ST041 · E46 M Complete Vehicle, «E46 M3 Diagnostic Socket»](https://bmwtechinfo.bmwgroup.com/tech_training_manual/ST041%20E46%20M%20Complete%20Vehicle.pdf#page=133).
 - BMW Group, [ST052 · E46 Power Supply and Bus Systems, «Diagnosis»](https://ia801005.us.archive.org/11/items/BMWTechnicalTrainingDocuments/ST052%20Body%20Electronics%20II/03a_E46%20Power%20Supply%20and%20Bus%20Systems.pdf#page=8), copia archivada del documento de formación original. Distingue los primeros coches con dos tomas y la función de la tapa de 20 pines. Las referencias no son necesarias para seguir la guía.
+
+## Comprobaciones e informes
+
+El primer arranque ofrece la receta «Puesta en marcha» si un cliente MCP
+local se ha conectado y ha completado una consulta autenticada. Sin esa
+confirmación, TITÁN abre su guía local. Esto no es una comprobación general
+de que el ordenador tenga internet.
+
+Comprobar conexión distingue FTDI, puerto, programas BMW abiertos,
+EDIABAS, contacto y DME. Si el cable o el lector no proporcionan una
+medición comprobada de contacto o tensión, TITÁN los deja sin confirmar.
+La lectura física solo se permite tras confirmar y con el umbral vigente.
+La programación física sigue fuera de este cambio.
+
+Los informes de vehículo y de conexión se guardan como HTML y PDF en
+la carpeta local informes. Los formatos de simulación y lectura física
+se identifican por separado y el historial no los mezcla. El informe
+recorre los módulos del catálogo uno a uno y muestra cuáles no pudieron
+leerse; no ejecuta borrado ni programación. Las fichas todavía no
+disponibles, la codificación no leída y los datos de banco ausentes
+se marcan como no disponibles.
