@@ -4,6 +4,8 @@ const {randomUUID,createHash}=require('node:crypto');
 const {tools,resources,chatTools,chatResources,valid}=require('./contrato.cjs');
 const {equal,issue,publish}=require('./token.cjs');
 const {crearMotor}=require('./planes.cjs');
+const {crearVirtual}=require('./virtual.cjs');
+const {expediente}=require('./expediente-ia.cjs');
 const {redacted,redactText}=require('../almacen-rev6.cjs');
 const {orientativa}=require('../taller-rev6.cjs');
 const {analizar}=require('../../banco analisis.js');
@@ -34,8 +36,8 @@ function leerBody(req,max=65536){
   });
  });
 }
-function createAgent({workshop,store,pin,clock=Date.now,credentials=issue(),browserKey=issue().token,noTokenFile=false,localAppData}){
- const copies=new Map(), history=[], simulated=new Map();let bank=null,locked=false,ready=noTokenFile,clearToken=()=>{};
+function createAgent({workshop,store,root=path.join(__dirname,'..','..'),pin,clock=Date.now,credentials=issue(),browserKey=issue().token,noTokenFile=false,localAppData}){
+ const copies=new Map(), history=[], simulated=new Map(), versionLog=[],capturasSalud=[],virtual=crearVirtual({clock});let bank=null,locked=false,ready=noTokenFile,clearToken=()=>{};
  function log(x){
   const limited=redacted({fecha:new Date(clock()).toISOString(),modo:'demo',...x});
   store.registrar(limited);
@@ -46,8 +48,8 @@ function createAgent({workshop,store,pin,clock=Date.now,credentials=issue(),brow
    actor:e?.actor??'usuario local en simulación',resultado:e?.estado??null});
  const motor=crearMotor({clock,pin,readSafety:async({paso})=>{
   const copy=list().findLast(x=>x.modulo===paso.modulo);
-  const verificada=!!copy&&workshop.verificarCopiaAgente?.({modulo:paso.modulo,sha256:copy.huella})===true;
-  return {conectado:true,contacto:true,velocidad:0,tension:13.4,cargador:true,cable:'K+DCAN',
+  const verificada=!virtual.resumen().disponible&&!!copy&&workshop.verificarCopiaAgente?.({modulo:paso.modulo,sha256:copy.huella})===true;
+  return {conectado:true,contacto:true,velocidad:0,tension:13.4,cargador:true,cable:'K+DCAN',puerto:'COM1',temperatura:80,averiaCritica:false,enchufado:true,sinSuspension:true,
    copia:{verificada,mismaSesion:verificada,modulo:paso.modulo},banco:{pieza:['motor','cuadro'].includes(paso.modulo),verificado:false,enBanco:true}};
  },runStep:async({modo,paso,indice})=>{
   if(modo!=='demo')throw Error('Solo simulación.');
@@ -56,9 +58,60 @@ function createAgent({workshop,store,pin,clock=Date.now,credentials=issue(),brow
    const post=await workshop.action({modo:'demo',modulo:paso.modulo,accion:'leer-averias',destino:'banco'});
    return {esperado:{cuenta:0},observado:{cuenta:Array.isArray(post?.averias)&&out?.modo==='demo'?post.averias.length:-1}};
   }
-  const key=paso.modulo+':'+paso.tipo;simulated.set(key,indice);
-  return {esperado:{paso:indice},observado:{paso:simulated.get(key)}};
+  if(paso.tipo==='actuador')return {esperado:{prueba:'demostracion'},observado:{prueba:'demostracion'}};
+  const key=paso.modulo;
+  const before=simulated.get(key)??0;
+  let esperado=before+1,motivo=paso.tipo;
+  if(paso.tipo==='vuelta-atras'){
+   const prev=versionLog.find(x=>x.id===paso.version&&x.modulo===key);
+   if(!prev)throw Error('Versión simulada desconocida de este módulo.');
+   esperado=prev.estado;motivo='vuelta a una versión simulada';
+  }
+  if(!versionLog.some(v=>v.modulo===key&&v.estado===before)){
+   versionLog.push({id:randomUUID(),modulo:key,estado:before,fecha:new Date(clock()).toISOString(),origen:'simulado',motivo:'estado inicial local',huella:shaText(JSON.stringify({key,estado:before})),aprobador:'no aplica'});
+  }
+  simulated.set(key,esperado);
+  const observed=simulated.get(key);
+  if(observed===esperado){
+   const rec={id:randomUUID(),modulo:key,estado:observed,fecha:new Date(clock()).toISOString(),origen:'simulado',motivo,
+    huella:shaText(JSON.stringify({key,estado:observed})),diferencias:{antes:before,despues:observed},aprobador:'PIN local'};
+   versionLog.push(rec);if(versionLog.length>200)versionLog.shift();
+   log({tipo:'versión de módulo simulada',...rec});
+  }
+  return {esperado:{estado:esperado},observado:{estado:observed}};
  },audit:panelAudit});
+ const diario=expediente({root,clock,motor});
+ const resumenVirtual=()=>{const s=virtual.resumen();return {...s,modo:'simulacion',activo:s.disponible===true};};
+ function anotarSalud(){
+  const s=resumenVirtual();
+  if(s.origen!=='aportado')return;
+  const variante=virtual.leer('ident','motor').datos?.variante;
+  const datos=virtual.leer('canales','motor',{soloResumen:true}).datos??{};
+  if(!variante)return;
+  const canales={};
+  for(const k of ['mezclaB1','mezclaB2','retardoPicado','octanaje'])
+   if(Number.isFinite(datos[k]?.mediana))canales[k]={mediana:datos[k].mediana,unidad:datos[k].unidad??null};
+  if(!Object.keys(canales).length)return;
+  capturasSalud.push({fechaCarga:s.fechaCarga,variante,canales});
+  if(capturasSalud.length>10)capturasSalud.shift();
+ }
+ function salud(){
+  const s=virtual.salud(),actual=virtual.leer('ident','motor').datos?.variante;
+  const comparables=s.origen==='aportado'?capturasSalud.filter(x=>x.variante===actual).slice(-2):[];
+  const cambios={};
+  if(comparables.length===2){
+   const [a,b]=comparables.map(x=>x.canales);
+   for(const k of Object.keys(b))if(a[k]&&a[k].unidad===b[k].unidad)cambios[k]={
+    cambio:Math.round((b[k].mediana-a[k].mediana)*100)/100,unidad:b[k].unidad};
+  }
+  return {...s,comparacionCapturas:{entreCargas:comparables.map(x=>x.fechaCarga),cambios,
+   nota:'Comparación descriptiva entre capturas aportadas en esta sesión; no acredita condiciones equivalentes ni diagnóstico. No se infieren canales no aportados.'}};
+ }
+ function verificarVersion(pasos){
+  if(pasos.some(p=>p.tipo==='vuelta-atras'&&!versionLog.some(v=>v.id===p.version&&v.modulo===p.modulo)))
+   throw err(409,'Solo se puede proponer una versión simulada conocida del mismo módulo.');
+  return pasos;
+ }
  function restrictParams(args){
   const found={};
   if(args?.modulo)found.modulo=args.modulo;
@@ -69,13 +122,23 @@ function createAgent({workshop,store,pin,clock=Date.now,credentials=issue(),brow
   if(args?.csv)found.caracteresCSV=args.csv.length;
   if(args?.valores)found.cantidadValores=args.valores.length;
   if(args?.termino)found.terminoLength=args.termino.length;
+  if(args?.tipo)found.tipo=args.tipo;
+  if(args?.evaluacion)found.evaluacion=args.evaluacion;
+  if(args?.nota)found.caracteresNota=args.nota.length;
+  if(args?.pregunta)found.caracteresPregunta=args.pregunta.length;
   if(args?.primera||args?.segunda)found.referencias=2;
   return found;
  }
  async function tool(name,args){
-  if(name==='estado-conexion')return {modo:'demo',vehiculo:'sin conectar',cable:'no consultado',aprobacion:'Solo en TITÁN'};
-  if(name==='historial-coche')return {modo:'demo',expediente:fixture,sesion:history.slice(-40)};
-  if(name==='listar-copias')return {modo:'demo',copias:list()};
+  if(name==='estado-conexion')return {modo:'demo',vehiculo:'sin conectar',cable:'no consultado',aprobacion:'Solo en TITÁN',virtual:resumenVirtual()};
+  if(name==='salud-motor')return salud();
+  if(name==='versiones')return {modo:'demo',capturas:virtual.versiones(),versionesSimuladas:versionLog.slice(-40)};
+  if(name==='anotar-expediente')return diario.anotar(args);
+  if(name==='proponer-prueba')return diario.proponer(args);
+  if(name==='registrar-resultado')return diario.registrar(args);
+  if(name==='preparar-vuelta-atras')return motor.preparar(verificarVersion([{tipo:'vuelta-atras',modulo:args.modulo,version:args.version}]));
+  if(name==='historial-coche')return {modo:'demo',expediente:fixture,sesion:history.slice(-40),expedienteIA:diario.resumen()};
+  if(name==='listar-copias')return resumenVirtual().activo?{modo:'simulacion',metadatos:virtual.versiones()}:{modo:'demo',copias:list()};
   if(name==='comparar-copias'){
    const a=copies.get(args.primera),b=copies.get(args.segunda);
    if(!a||!b||a.modulo!==b.modulo||a.variante!==b.variante)throw err(409,'Solo se comparan dos copias de la sesión, del mismo módulo y variante.');
@@ -101,10 +164,14 @@ function createAgent({workshop,store,pin,clock=Date.now,credentials=issue(),brow
    return typeof x==='string'&&x!==v?{traduccion:x,alcance:'orientativa; no es diagnóstico'}:{mensaje:'Sin traducción concluyente en el glosario.',alcance:'orientativa'};
   }
   if(name==='estado-operacion')return motor.estado(args.id);
-  if(name==='preparar-plan')return motor.preparar(args.pasos);
+  if(name==='preparar-plan')return motor.preparar(verificarVersion(args.pasos));
   if(name.startsWith('preparar-'))return motor.preparar([{tipo:name.slice('preparar-'.length),modulo:args.modulo}]);
   const accion={'identificar-modulo':'identificar','leer-averias':'leer-averias','datos-en-vivo':'datos-vivo'}[name];
   if(!accion)throw err(404,'Herramienta no disponible.');
+  if(resumenVirtual().activo){
+   const tipo={identificar:'ident','leer-averias':'averias','datos-vivo':'canales'}[accion];
+   return virtual.leer(tipo,args.modulo,{soloResumen:true});
+  }
   const out=await workshop.action({modo:'demo',modulo:args.modulo,accion,destino:'banco'});
   if(out?.modo!=='demo')throw err(502,'Se rechazó una respuesta que no era simulada.');
   const {copia,...safe}=out;
@@ -120,16 +187,18 @@ function createAgent({workshop,store,pin,clock=Date.now,credentials=issue(),brow
    case 'catalogo':return catalogo.publicCatalog();
    case 'fichas':return fichas;
    case 'glosario':return glosario;
-   case 'expediente':return fixture;
+   case 'expediente':return {...fixture,expedienteIA:diario.resumen()};
+   case 'virtual':return resumenVirtual();
+   case 'versiones':return {modo:'demo',capturas:virtual.versiones(),versionesSimuladas:versionLog.slice(-40)};
    case 'copias':return {modo:'demo',copias:list()};
    case 'bin':return {modo:'demo',binDisponible:false,alcance:'solo metadatos declarados; no se sirven bytes'};
    case 'banco':return bank??{modo:'demo',analisis:null};
    default:throw err(404,'Recurso no disponible.');
   }
  }
- const exactPaths=new Set(['/agente/panel','/agente/mcp','/agente/consulta','/agente/panel-list','/agente/panel-aprobar']);
+ const exactPaths=new Set(['/agente/panel','/agente/mcp','/agente/consulta','/agente/panel-list','/agente/panel-aprobar','/agente/panel-virtual','/agente/panel-responder']);
  function accepts(p){return exactPaths.has(p);}
- const humans=new Set(['/agente/panel-list','/agente/panel-aprobar']);
+ const humans=new Set(['/agente/panel-list','/agente/panel-aprobar','/agente/panel-virtual','/agente/panel-responder']);
  async function handle(req,send,host){
   const p=req.url;
   if(!ready||req.socket.remoteAddress!=='127.0.0.1'||req.headers.forwarded||req.headers['x-forwarded-for']||req.headers['x-forwarded-host'])
@@ -149,10 +218,24 @@ function createAgent({workshop,store,pin,clock=Date.now,credentials=issue(),brow
   if(locked)return send(409,{error:'Hay otra operación del agente en curso.'});
   locked=true;let marker=null;
   try{
-   const data=await leerBody(req,human?4096:65536);
+   const data=await leerBody(req,p==='/agente/panel-virtual'?262144:human?4096:65536);
    if(p==='/agente/panel-list'){
     if(!exact(data,[]))throw err(400,'No se admiten parámetros.');
-    return send(200,{planes:motor.listar()});
+    return send(200,{planes:motor.listar(),virtual:resumenVirtual(),casos:virtual.casos(),...diario.panel()});
+   }
+   if(p==='/agente/panel-virtual'){
+    if(exact(data,['accion','captura'])&&data.accion==='cargar'){virtual.cargar(data.captura);anotarSalud();}
+    else if(exact(data,['accion','id'])&&data.accion==='caso'){virtual.ejecutarCaso(data.id);}
+    else if(exact(data,['accion'])&&data.accion==='quitar'){virtual.quitar();}
+    else throw err(400,'Acción virtual no válida.');
+    log({tipo:'captura virtual',accion:data.accion,resultado:'correcto'});
+    return send(200,{virtual:resumenVirtual()});
+   }
+   if(p==='/agente/panel-responder'){
+    if(!exact(data,['id','respuesta'])||!ref(data.id))throw err(400,'Respuesta no válida.');
+    const peticion=diario.responder(data);
+    log({tipo:'respuesta de persona en panel',id:data.id,resultado:'anotada'});
+    return send(200,{peticion});
    }
    if(p==='/agente/panel-aprobar'){
     if(!exact(data,['id','pin','alcance'])||!ref(data.id)||typeof data.pin!=='string'||!['todo','paso'].includes(data.alcance))throw err(400,'Aprobación no válida.');

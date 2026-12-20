@@ -138,6 +138,21 @@ function follows(schema,value){
   default:return false;
  }
 }
+function promptCatalog(contract){
+ const configured=contract.prompts===undefined?[]:contract.prompts;
+ if(!Array.isArray(configured)||configured.length>32)throw Error('Lista de prompts MCP no válida.');
+ const names=new Set();
+ return configured.map(p=>{
+  const human=(x,max)=>x===undefined||(noControls(x)&&x.trim().length>0&&x.length<=max);
+  if(!plain(p)||!noControls(p.name)||!nameRe.test(p.name)||names.has(p.name)||
+     !human(p.title,256)||!human(p.description,2048)||!Array.isArray(p.arguments)||p.arguments.length!==0||
+     typeof p.texto!=='string'||!p.texto.trim()||p.texto.length>16384||/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(p.texto))
+   throw Error('Definición de prompts MCP no válida.');
+  names.add(p.name);
+  return Object.freeze({name:p.name, ...(p.title===undefined?{}:{title:p.title}),
+   ...(p.description===undefined?{}:{description:p.description}),arguments:Object.freeze([]),texto:p.texto});
+ });
+}
 function selectContract(contract,mode){
  const {tools,resources,instructions}=contract;
  if(!Array.isArray(tools)||!Array.isArray(resources)||typeof instructions!=='string')throw Error('Contrato MCP no válido.');
@@ -146,7 +161,7 @@ function selectContract(contract,mode){
  if(tools.some(x=>!validateTools(x))||resources.some(x=>!validateResources(x))||
     new Set(tools.map(x=>x.name)).size!==tools.length||new Set(resources.map(x=>x.uri)).size!==resources.length)
   throw Error('Listas MCP no válidas.');
- if(mode==='local')return {tools,resources,instructions};
+ if(mode==='local')return {tools,resources,instructions,prompts:promptCatalog(contract)};
  if(mode!=='chatgpt'||!Array.isArray(contract.chatTools)||!Array.isArray(contract.chatResources))throw Error('Modo de consulta sin listas explícitas.');
  const tk=new Set(contract.chatTools),rk=new Set(contract.chatResources);
  if([...tk].some(n=>typeof n!=='string'||!tools.some(t=>t.name===n))||
@@ -162,6 +177,7 @@ function createSession({contract=require('./contrato.cjs'),mode='local',invoke=l
  const catalog=selectContract(contract,mode);
  const tools=new Map(catalog.tools.map(x=>[x.name,x]));
  const resources=new Map(catalog.resources.map(x=>[x.uri,x]));
+ const prompts=new Map((catalog.prompts??[]).map(x=>[x.name,x]));
  let version=null,ready=false;
 
  return async function dispatch(msg){
@@ -186,13 +202,28 @@ function createSession({contract=require('./contrato.cjs'),mode='local',invoke=l
       (own(params,'clientInfo')&&(!plain(params.clientInfo)||!noControls(params.clientInfo.name)||
         !noControls(params.clientInfo.version))))return error(-32602,'Inicialización MCP no válida.');
    version=VERSIONS.includes(params.protocolVersion)?params.protocolVersion:VERSIONS[0];
-   return response(id,{protocolVersion:version,capabilities:{tools:{listChanged:false},resources:{subscribe:false,listChanged:false}},
+   return response(id,{protocolVersion:version,capabilities:{tools:{listChanged:false},resources:{subscribe:false,listChanged:false},
+    ...(prompts.size?{prompts:{listChanged:false}}:{})},
     serverInfo:{name:'titan-agente',version:'1.0.0'},instructions:catalog.instructions});
   }
   if(!ready)return error(-32002,'La sesión MCP todavía no está inicializada.');
   if(msg.method==='tools/list'||msg.method==='resources/list'){
    if(!keysOnly(params,['_meta']))return error(-32602,'No hay paginación para este listado MCP.');
    return msg.method==='tools/list'?response(id,{tools:catalog.tools}):response(id,{resources:catalog.resources});
+  }
+  if(msg.method==='prompts/list'||msg.method==='prompts/get'){
+   if(!prompts.size)return error(-32601,'Prompts MCP no disponibles en este modo.');
+   if(msg.method==='prompts/list'){
+    if(!keysOnly(params,['_meta']))return error(-32602,'El listado de prompts no tiene páginas adicionales.');
+    return response(id,{prompts:[...prompts.values()].map(({texto,...metadata})=>metadata)});
+   }
+   if(!keysOnly(params,['name','arguments','_meta'])||typeof params.name!=='string'||!prompts.has(params.name))
+    return error(-32602,'Prompt MCP fuera del catálogo.');
+   if(own(params,'arguments')&&(!plain(params.arguments)||Object.keys(params.arguments).length>0))
+    return error(-32602,'Este prompt MCP no acepta argumentos.');
+   const p=prompts.get(params.name);
+   return response(id,{...(p.description===undefined?{}:{description:p.description}),
+    messages:[{role:'user',content:{type:'text',text:p.texto}}]});
   }
   if(msg.method==='tools/call'){
    if(!keysOnly(params,['name','arguments','_meta'])||typeof params.name!=='string'||!tools.has(params.name))

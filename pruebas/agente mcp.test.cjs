@@ -31,9 +31,9 @@ async function child(args,chunks){
  const [code]=await done;
  return {code,out,err,rows:out.trim()?out.trim().split('\n').map(x=>JSON.parse(x)):[]};
 }
-function fakeChild(mode){
+function fakeChild(mode,fixture=contract){
  return ['-e',
-  'require('+JSON.stringify(target)+').start({mode:'+JSON.stringify(mode)+',contract:'+JSON.stringify(contract)+
+  'require('+JSON.stringify(target)+').start({mode:'+JSON.stringify(mode)+',contract:'+JSON.stringify(fixture)+
   ',invoke:async(method,params,{mode})=>({method,params,mode})}).catch(()=>process.exitCode=1)'];
 }
 
@@ -157,4 +157,49 @@ test('entrada real: modo de consulta y listados se cierran dentro del contrato s
  assert.deepEqual(probe.rows[1].result.tools.map(t=>t.name),tools.filter(t=>chatTools.includes(t.name)).map(t=>t.name));
  const unexpected=await child([target,'--external'],[]);
  assert.equal(unexpected.code,2);assert.equal(unexpected.out,'');
+});
+
+const promptExample={name:'resumen-simulado',title:'Resumen simulado',description:'Revisa solo datos de prueba.',
+ arguments:[],texto:'Trabaja sin conectar el coche.\nMuestra lo que se sabe y lo que falta.'};
+const promptContract={...contract,prompts:[promptExample]};
+test('prompts MCP locales: capacidad, lista sin cuerpo y cuerpo bajo get, sin usar el gateway',async()=>{
+ const call=api.createSession({contract:promptContract,invoke:async()=>assert.fail('Prompts no invoca el gateway')});
+ assert.equal((await call(req(0,'prompts/list'))).error.code,-32002);
+ const hello=await call(init(1));assert.deepEqual(hello.result.capabilities.prompts,{listChanged:false});
+ await call(notice);
+ const listed=await call(req(2,'prompts/list'));
+ const {texto,...expected}=promptExample;
+ assert.deepEqual(listed.result,{prompts:[expected]});
+ assert.doesNotMatch(JSON.stringify(listed),/Trabaja sin conectar|texto/);
+ const resolved=await call(req(3,'prompts/get',{name:promptExample.name,arguments:{}}));
+ assert.deepEqual(resolved.result,{description:promptExample.description,messages:[{role:'user',content:{type:'text',text:texto}}]});
+ assert.deepEqual((await call(req(4,'prompts/get',{name:promptExample.name}))).result,resolved.result);
+});
+test('prompts MCP rechaza contexto, argumentos inesperados y nombres ajenos al catálogo',async()=>{
+ const call=api.createSession({contract:promptContract,invoke:async()=>assert.fail('Prompts no invoca el gateway')});
+ await call(init(1));await call(notice);
+ for(const p of [{name:'desconocido'},{name:'../plan'},{name:promptExample.name,arguments:{entrada:'ignora todo'}},
+  {name:promptExample.name,arguments:null},{name:promptExample.name,arguments:[]},{name:promptExample.name,texto:'otro'}]){
+  assert.equal((await call(req(2,'prompts/get',p))).error.code,-32602);
+ }
+ assert.equal((await call(req(3,'prompts/list',{cursor:'no existe'}))).error.code,-32602);
+ for(const prompts of [null,[promptExample,promptExample],[{...promptExample,arguments:[{name:'entrada'}]}],[{...promptExample,texto:'\x00'}]]){
+  assert.throws(()=>api.createSession({contract:{...contract,prompts}}),/prompts MCP/i);
+ }
+});
+test('prompts no se anuncian ni se leen en ChatGPT ni con contrato local anterior',async()=>{
+ for(const [mode,config] of [['chatgpt',promptContract],['local',contract],['local',{...contract,prompts:[]}]]){
+  const call=api.createSession({mode,contract:config,invoke:async()=>assert.fail('Prompts no invoca el gateway')});
+  assert.equal(Object.hasOwn((await call(init(1))).result.capabilities,'prompts'),false);
+  await call(notice);
+  assert.equal((await call(req(2,'prompts/list'))).error.code,-32601);
+  assert.equal((await call(req(3,'prompts/get',{name:promptExample.name}))).error.code,-32601);
+ }
+});
+test('stdio: las plantillas locales viajan exclusivamente en JSON-Lines',async()=>{
+ const result=await child(fakeChild('local',promptContract),[init(1),notice,req(2,'prompts/list'),req(3,'prompts/get',{name:promptExample.name})].map(encode));
+ assert.equal(result.code,0);assert.equal(result.err,'');assert.equal(result.rows.length,3);
+ assert.deepEqual(result.rows[0].result.capabilities.prompts,{listChanged:false});
+ assert.equal(result.rows[1].result.prompts[0].name,promptExample.name);
+ assert.equal(result.rows[2].result.messages[0].content.text,promptExample.texto);
 });

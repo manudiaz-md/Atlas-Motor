@@ -3,7 +3,7 @@ const test=require('node:test'),a=require('node:assert/strict');
 const {crearMotor}=require('../escritorio/agente/planes.cjs');
 const P='268453',inicio=Date.parse('2026-12-20T12:00:00Z');
 const primer={tipo:'borrado-averias',modulo:'motor'},otro={tipo:'servicio',modulo:'cuadro'},vin='WBAAB123456789012';
-const seguro=({paso})=>({conectado:true,contacto:true,velocidad:0,tension:13,cargador:true,copia:{verificada:true,mismaSesion:true,modulo:paso.modulo},
+const seguro=({paso})=>({conectado:true,contacto:true,velocidad:0,tension:13,cargador:true,temperatura:80,averiaCritica:false,puerto:'COM1',enchufado:true,sinSuspension:true,copia:{verificada:true,mismaSesion:true,modulo:paso.modulo},
  banco:{pieza:false,verificado:false,enBanco:false},cable:'K+DCAN'});
 function motor(extra={}){
  let time=inicio;const llamadas=[],registros=[];
@@ -19,7 +19,7 @@ test('propuesta inmutable, validación de pasos cerrada y riesgo de borrado sin 
  a.match(p.pasos[0].rollback,/No es reversible/);
  a.throws(()=>{p.pasos[0].tipo='codificacion';},TypeError);
  a.throws(()=>engine.preparar([{...primer,comando:'FS_LOESCHEN'}]),/no permitido/);
- for(const x of [{tipo:'codificacion',modulo:'ews'},{tipo:'servicio',modulo:'motor'}, {tipo:'volcar-bin',modulo:'motor'}])
+ for(const x of [{tipo:'codificacion',modulo:'ews'},{tipo:'servicio',modulo:'motor'}, {tipo:'volcar-bin',modulo:'motor'},{tipo:['actuador'],modulo:'motor'}])
   a.throws(()=>engine.preparar([x]),/no permitido/);
  a.equal(engine.listar().length,1);
 });
@@ -97,4 +97,26 @@ test('sin PIN de inicio no se aprueba; sin ejecutor no se confirma una lectura',
  await a.rejects(x.aprobar({id:p.id,pin:P,alcance:'todo'}),{code:'PIN_NO_CONFIGURADO'});
  const y=crearMotor({pin:P,readSafety:seguro}),q=y.preparar([primer]);
  a.match((await y.aprobar({id:q.id,pin:P,alcance:'todo'})).razon,/ejecutor simulado/);
+});
+
+test('temperatura de fixture, averia critica, COM1 y condiciones de equipo se comprueban antes de cada bloque',async()=>{
+ for(const [delta,rx] of [[{temperatura:undefined},/temperatura/],[{temperatura:111},/temperatura/],[{averiaCritica:true},/cr.ticas/],[{averiaCritica:undefined},/cr.ticas/],[{puerto:'COM5'},/COM1/],[{enchufado:false},/enchufado/],[{sinSuspension:false},/suspensi.n/]]){
+  const m=motor({readSafety:x=>({...seguro(x),...delta})}),p=m.engine.preparar([primer]);
+  const out=await m.engine.aprobar({id:p.id,pin:P,alcance:'todo'});a.equal(out.estado,'bloqueado');a.match(out.razon,rx);a.equal(m.llamadas.length,0);
+ }
+});
+test('caida detectada tras el primer bloque impide ejecutar el siguiente',async()=>{
+ const fases=[],m=motor({readSafety:x=>{fases.push(x.fase+':'+x.indice);return {...seguro(x),tension:x.fase==='despues'?12.8:13.4};}}),p=m.engine.preparar([primer,otro]);
+ const out=await m.engine.aprobar({id:p.id,pin:P,alcance:'todo'});a.equal(out.estado,'bloqueado');a.match(out.razon,/13,0/);
+ a.deepEqual(out.pasos.map(x=>x.estado),['verificado','pendiente']);a.deepEqual(fases,['antes:1','despues:1']);a.deepEqual(m.llamadas.map(x=>x.indice),[1]);
+});
+test('actuador y vuelta atras son simulados, con referencia acotada y sin secretos en la auditoria',async()=>{
+ const m=motor(),version='version-demo-01',base={tipo:'vuelta-atras',modulo:'motor'};
+ for(const paso of [base,{...base,version:'../../path'},{...base,version:vin},{...base,version,archivo:'mapa.bin'},{tipo:'actuador',modulo:'airbag'}])
+  a.throws(()=>m.engine.preparar([paso]),/no permitido/);
+ const p=m.engine.preparar([{tipo:'actuador',modulo:'motor'},{...base,version}]);
+ a.equal(m.llamadas.length,0);
+ const out=await m.engine.aprobar({id:p.id,pin:P,alcance:'todo'});a.equal(out.estado,'terminado');
+ a.deepEqual(m.llamadas.map(x=>[x.modo,x.paso.tipo,x.paso.version]),[['demo','actuador',undefined],['demo','vuelta-atras',version]]);
+ a.ok(!JSON.stringify(m.registros).includes(version));
 });

@@ -2,7 +2,19 @@
 // Orquestación exclusivamente simulada. No importa ni invoca herramientas, procesos o adaptadores.
 const {randomBytes,randomUUID,scryptSync,timingSafeEqual}=require('node:crypto');
 const TTL=10*60*1000,BLOQUEO_PIN=60*1000,MAX_INTENTOS=5,MAX_PASOS=8,MAX_PLANES=200;
+const TEMPERATURA_FIXTURE=Object.freeze({min:0,max:110}); // Margen del ensayo sintético, no especificación real.
+const versionValida=v=>typeof v==='string'&&/^[A-Za-z0-9][A-Za-z0-9-]{7,79}(?![\s\S])/.test(v)&&!/(?<![A-Z0-9])[A-HJ-NPR-Z0-9]{17}(?![A-Z0-9])/i.test(v);
 const VARIANTES=Object.freeze({
+ actuador:Object.freeze({
+  modulos:Object.freeze(['motor','cuadro','luces','confort']),titulo:'Ensayo de actuador ficticio',
+  riesgo:'En un vehículo real un actuador podría mover una pieza, accionar un relé o generar calor; este ensayo no invoca ningún actuador.',
+  rollback:'Solo restablecer el estado de la simulación; no hay una orden física ni efecto que deshacer.'
+ }),
+ 'vuelta-atras':Object.freeze({
+  modulos:Object.freeze(['motor','cuadro','luces','confort']),titulo:'Restauración de una versión ficticia',
+  riesgo:'Puede sustituir cambios del escenario; si esa versión no pertenece al mismo módulo simulado, no se restaura.',
+  rollback:'Conservar como evidencia la copia comprobada de esta sesión; cualquier vuelta posterior se propone y aprueba de nuevo.'
+ }),
  'borrado-averias':Object.freeze({
   modulos:Object.freeze(['motor','cuadro']),titulo:'Borrado de averías',
   riesgo:'Se perdería el historial de averías del módulo si fuese una actuación real.',
@@ -26,17 +38,22 @@ const VARIANTES=Object.freeze({
 });
 const CONTROLES=Object.freeze([
  'Solo simulación; no se conecta ni se escribe en un vehículo.',
- 'K+DCAN, contacto puesto, velocidad cero y conexión disponible en el escenario.',
+ 'K+DCAN en COM1, contacto puesto, velocidad cero y conexión disponible en el escenario.',
+ 'Solo fixture: 0 a 110 °C y ninguna avería crítica activa; equipo enchufado y sin suspensión simulada.',
  'Al menos 13,0 V y cargador en el escenario.',
  'Copia del módulo comprobada en la misma sesión simulada.',
  'Primera operación en banco si hay pieza, salvo prueba de banco registrada.',
+ 'Volver a medir entre bloques simulados; si cae la tensión, no se inicia el siguiente.',
  'Comparar lectura esperada con observada y detenerse ante cualquier error o diferencia.'
 ]);
 const MOTIVOS=Object.freeze({
  caducado:'La propuesta de 10 minutos ha caducado. Prepara otra antes de aprobar.',
  registro:'No se pudo completar el registro; no se continúa.',
  desconectado:'Modo desconectado o escenario no verificable; no se ejecuta.',
- cable:'El escenario no acredita el cable K+DCAN.',
+ cable:'El escenario no acredita el cable K+DCAN en COM1.',
+ temperatura:'La temperatura no consta en el intervalo sintético del ensayo.',
+ critica:'No consta que el escenario esté libre de averías críticas activas.',
+ equipo:'El escenario no acredita un equipo enchufado y sin suspensión.',
  contacto:'El contacto debe estar puesto.',
  movimiento:'La velocidad debe ser exactamente cero.',
  tension:'Se requieren 13,0 V o más y cargador conectado.',
@@ -55,17 +72,23 @@ function frozen(v){
  return v;
 }
 function plantilla(input,i){
- if(!object(input)||Object.keys(input).length!==2||!Object.hasOwn(input,'tipo')||!Object.hasOwn(input,'modulo')||
+ if(!object(input)||!Object.hasOwn(input,'tipo')||!Object.hasOwn(input,'modulo')||typeof input.tipo!=='string'||typeof input.modulo!=='string'||
    !Object.hasOwn(VARIANTES,input.tipo)||!VARIANTES[input.tipo].modulos.includes(input.modulo))
   throw fallo('PASO_NO_PERMITIDO','El plan incluye un tipo o módulo no permitido.');
  const {tipo,modulo}=input,{titulo,riesgo,rollback}=VARIANTES[tipo];
- return {indice:i+1,tipo,modulo,titulo,riesgo,rollback,controles:[...CONTROLES],estado:'pendiente',razon:null};
+ const restaurar=tipo==='vuelta-atras';
+ if(Object.keys(input).length!==(restaurar?3:2)||restaurar&&(!Object.hasOwn(input,'version')||!versionValida(input.version)))
+  throw fallo('PASO_NO_PERMITIDO','Solo se admite una referencia de versión ficticia en una vuelta atrás. Paso no permitido.');
+ return {indice:i+1,tipo,modulo,...(restaurar?{version:input.version}:{}),titulo,riesgo,rollback,controles:[...CONTROLES],estado:'pendiente',razon:null};
 }
 function preflight(s,step){
  if(!object(s)||s.conectado!==true||s.modo&&s.modo!=='demo')return 'desconectado';
- if(s.cable!=='K+DCAN')return 'cable';
+ if(s.cable!=='K+DCAN'||s.puerto!=='COM1')return 'cable';
  if(s.contacto!==true)return 'contacto';
  if(s.velocidad!==0)return 'movimiento';
+ if(!Number.isFinite(s.temperatura)||s.temperatura<TEMPERATURA_FIXTURE.min||s.temperatura>TEMPERATURA_FIXTURE.max)return 'temperatura';
+ if(s.averiaCritica!==false)return 'critica';
+ if(s.enchufado!==true||s.sinSuspension!==true)return 'equipo';
  if(typeof s.tension!=='number'||!Number.isFinite(s.tension)||s.tension<13||s.cargador!==true)return 'tension';
  if(s.copia?.verificada!==true||s.copia.mismaSesion!==true||s.copia.modulo!==step.modulo)return 'copia';
  if(s.copia.modo!==undefined&&s.copia.modo!=='demo')return 'copia';
@@ -177,7 +200,7 @@ function crearMotor({clock=Date.now,pin,readSafety=()=>({conectado:false}),runSt
    while(p.cursor<fin){
     const step=p.pasos[p.cursor],contexto=frozen({modo:'demo',planId:id,indice:step.indice,paso:structuredClone(step)});
     let motivo;
-    try{motivo=preflight(await readSafety(contexto),step)}catch{motivo='desconectado'}
+    try{motivo=preflight(await readSafety(frozen({...contexto,fase:'antes'})),step)}catch{motivo='desconectado'}
     if(motivo)return await detener(p,step,motivo);
     if(!runStep)return await detener(p,step,'ejecutor');
     step.estado='en-curso';
@@ -190,7 +213,10 @@ function crearMotor({clock=Date.now,pin,readSafety=()=>({conectado:false}),runSt
     try{esperado=lecturaComparable(r.esperado);observado=lecturaComparable(r.observado)}catch{return await detener(p,step,'lectura')}
     if(esperado!==observado)return await detener(p,step,'diferencia');
     step.estado='verificado';p.cursor++;
-    try{await evento(p,'verificado','Lectura de comprobación simulada coincidente.',step)}catch{return await detener(p,step,'registro')}
+        try{await evento(p,'verificado','Lectura de comprobación simulada coincidente.',step)}catch{return await detener(p,step,'registro')}
+    // Bloques discretos del fixture: consulta fresca después de cada ejecución, nunca se inicia el siguiente ante una caída.
+    try{motivo=preflight(await readSafety(frozen({...contexto,fase:'despues'})),step)}catch{motivo='desconectado'}
+    if(motivo)return await detener(p,null,motivo);
    }
    p.estado=p.cursor===p.pasos.length?'terminado':'pendiente';
    try{await evento(p,p.estado,p.estado==='terminado'?'Plan simulado terminado.':'Siguiente paso pendiente de aprobación.');}

@@ -18,13 +18,31 @@ dl{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:4px 12p
 .tag{display:inline-block;padding:3px 8px;border:1px solid var(--line);border-radius:999px;color:var(--accent);background:#102036;font-weight:650;font-size:.81rem}.tag.warn{color:var(--warn);background:#332916;border-color:#795c37}.tag.good{color:var(--ok);background:#16322e;border-color:#326052}
 .plan-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}.plan-head h2{margin-bottom:0}
 .timeline li{padding:9px 0 10px}.timeline li+li{border-top:1px solid var(--line)}.timeline h3{margin-bottom:4px}.timeline p{margin-bottom:3px}.steps .tag{margin-bottom:4px}.mono{font-variant-numeric:tabular-nums}
-dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;width:min(92vw,480px);padding:18px}dialog::backdrop{background:#07101bd9}dialog label{display:block;color:var(--dim);margin:.5em 0}dialog input{font:inherit;color:var(--ink);background:var(--base);border:1px solid var(--line);border-radius:7px;padding:9px;width:100%}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;width:min(92vw,480px);padding:18px}dialog::backdrop{background:#07101bd9}dialog label{display:block;color:var(--dim);margin:.5em 0}.field label{display:block;color:var(--dim);margin:.45em 0}.field textarea,.field input[type=file],#virtual-caso{font:inherit;max-width:100%;border:1px solid var(--line);border-radius:7px;background:var(--base);color:var(--ink);padding:7px}.field textarea{width:100%;resize:vertical}.field textarea:focus{outline-offset:2px}#diagnostico-pruebas>.field{margin:8px 0}#virtual-resumen>.fields{margin-top:8px}dialog input{font:inherit;color:var(--ink);background:var(--base);border:1px solid var(--line);border-radius:7px;padding:9px;width:100%}
 @media(max-width:680px){header,main{padding-inline:13px}.card{padding:13px}.actions{gap:5px}}
 </style></head>
-<body><header><nav aria-label="Navegación de TITÁN" class="actions"><a href="/" class="pill">Volver al panel</a></nav>
+<body><header><nav aria-label="Navegación de TITÁN" class="actions"><a href="/" class="pill">Volver al panel</a><a href="#agente-virtual" class="pill">Coche virtual</a><a href="#agente-diagnostico" class="pill">Diagnóstico guiado</a><a href="#agente-solicitudes" class="pill">Planes</a></nav>
 <span class="kicker">TITÁN E46 · FASE 1 · APROBACIÓN LOCAL</span><h1>Agente de taller</h1>
-<p>Revisa cada simulación antes de autorizarla. Esta pantalla no conecta con el vehículo, no envía trabajos de diagnóstico y no escribe en módulos.</p></header>
-<main><section class="card" aria-labelledby="solicitudes-title"><h2 id="solicitudes-title">Planes de simulación</h2>
+<p>Revisa cada simulación antes de autorizarla. Esta pantalla no conecta con el vehículo ni envía trabajos de lectura o escritura a módulos físicos.</p></header>
+<main>
+<section class="card" id="agente-virtual" aria-labelledby="virtual-title">
+<span class="kicker">LECTURA VIRTUAL · NO ES EL VEHÍCULO</span><h2 id="virtual-title">Coche virtual</h2>
+<p>Abre una captura JSON compatible para analizarla como documento, o carga un caso ficticio. Una captura aportada no acredita una lectura real de TITÁN.</p>
+<div class="field"><label for="virtual-json">Captura en JSON (sin bastidor ni identificadores personales)</label><textarea id="virtual-json" rows="4" spellcheck="false" autocomplete="off"></textarea>
+<label for="virtual-archivo">O abrir archivo JSON local</label><input id="virtual-archivo" type="file" accept=".json,application/json,text/plain">
+<div class="actions"><button type="button" class="primary" id="virtual-cargar">Cargar captura</button><button type="button" id="virtual-quitar" disabled>Quitar captura activa</button></div></div>
+<div class="actions"><label for="virtual-caso">Caso ficticio</label><select id="virtual-caso"><option value="vanos">VANOS</option><option value="toma-aire">Toma de aire</option><option value="termostato">Termostato</option></select><button type="button" id="virtual-armar-caso">Cargar caso ficticio</button></div>
+<p class="result" id="virtual-estado" role="status">No hay una captura virtual activa.</p><p class="note" id="virtual-error" role="alert"></p>
+<div id="virtual-resumen" aria-label="Detalle de la captura virtual"></div>
+</section>
+<section class="card" id="agente-diagnostico" aria-labelledby="diagnostico-title">
+<span class="kicker">REVISIÓN HUMANA · SIN EJECUCIÓN</span><h2 id="diagnostico-title">Diagnóstico guiado</h2>
+<p>Las peticiones son observaciones para revisar. Aquí solo puedes responder por escrito si la petición lo permite; no se ejecuta ninguna prueba sobre el vehículo.</p>
+<p class="result" id="diagnostico-estado" role="status"></p><p class="note" id="diagnostico-error" role="alert"></p>
+<div id="diagnostico-pruebas" aria-label="Peticiones de revisión"></div>
+<details id="diagnostico-notas" hidden><summary>Notas del diagnóstico virtual</summary><ul id="diagnostico-notas-lista"></ul></details>
+</section>
+<section class="card" id="agente-solicitudes" aria-labelledby="solicitudes-title"><h2 id="solicitudes-title">Planes de simulación</h2>
 <p>Lee los pasos, sus riesgos, la vuelta atrás y el vencimiento. Solo se solicita el PIN al confirmar el alcance de una aprobación.</p>
 <div class="actions"><button type="button" class="primary" id="agente-refrescar">Actualizar lista</button></div>
 <p class="result" id="agente-estado" role="status">Comprobando planes locales.</p><p class="note" id="agente-error" role="alert"></p>

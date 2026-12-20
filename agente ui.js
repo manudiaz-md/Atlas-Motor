@@ -117,13 +117,14 @@
   if(until.length)timer=setTimeout(()=>{render();schedule();},Math.min(60000,Math.max(20,Math.min(...until)+10)));
  }
  async function reload(announce=true){
-  if(inFlight||approving)return;
+  if(inFlight||approving||auxBusy)return;
   inFlight=true;refresh.disabled=true;
   if(announce){errors.textContent='';state.textContent='Comprobando planes locales.';}
   try{
    const data=await call('/agente/panel-list',{});
    if(!Array.isArray(data?.planes))throw Error('La lista local tiene un formato inesperado.');
    plans=data.planes.filter(p=>p&&p.modo==='demo');
+   syncAux(data);
    render();schedule();
   }catch(e){errors.textContent=text(e?.message);state.textContent='No se pudo actualizar la lista.';}
   finally{inFlight=false;refresh.disabled=false;}
@@ -156,7 +157,7 @@
    const data=await call('/agente/panel-aprobar',{id:context.id,pin:supplied,alcance:context.alcance});
    if(data?.plan?.id!==context.id||data.plan.modo!=='demo')throw Error('No se pudo verificar el resultado de la aprobación.');
    plans=plans.map(p=>p.id===context.id?data.plan:p);
-   dialog.close();render();schedule();
+   dialog.close();render();showGuide();schedule();
    state.textContent='Resultado del plan simulado: '+labels(data.plan.estado)+'.';
   }catch(err){
    confirmError.textContent=text(err?.message).replaceAll(supplied,'[omitido]');
@@ -170,5 +171,182 @@
  dialog.addEventListener('close',closeClean);
  refresh.addEventListener('click',()=>reload());
  window.addEventListener('pagehide',()=>{pin.value='';clearTimeout(timer);});
+
+ const caseSet=new Set(['vanos','toma-aire','termostato']);
+ const virtualInput=$('virtual-json'),virtualFile=$('virtual-archivo'),virtualCase=$('virtual-caso');
+ const virtualMessage=$('virtual-estado'),virtualError=$('virtual-error'),guideMessage=$('diagnostico-estado'),guideError=$('diagnostico-error');
+ const virtualActions=[$('virtual-cargar'),$('virtual-armar-caso'),$('virtual-quitar')];
+ const virtualLimit=128*1024;
+ const guideTypes={'valor-vivo':'Dato en vivo','comprobacion':'Comprobación','actuador':'Actuador simulado'};
+ const guideStates={pendiente:'Pendiente','plan-pendiente':'Pendiente de plan',respondida:'Respondida',registrada:'Registrada'};
+ let virtual=null,requests=[],notes=[],cases=[],auxBusy=false,pick=0,guideKey='';
+ const scalar=x=>typeof x==='number'&&Number.isFinite(x)?String(x):typeof x==='string'?text(x):'No consta';
+ function hasVirtual(){return virtual?.activo===true||virtual?.disponible===true;}
+ function virtualOrigin(v){
+  if(v?.origen==='aportado')return 'Captura aportada · no verificada en coche';
+  if(v?.origen==='simulado'||v?.origen==='ficticio')return 'Caso ficticio · datos simulados';
+  return 'Modo virtual · origen no verificado';
+ }
+ function entriesOf(v){
+  if(Array.isArray(v))return v.map(x=>typeof x==='string'?[x,{}]:[x?.id??x?.modulo,x]);
+  if(v&&typeof v==='object')return Object.entries(v);
+  return [];
+ }
+ function faultLabel(f){
+  if(typeof f==='string'||typeof f==='number')return scalar(f);
+  if(!f||typeof f!=='object')return '';
+  const c=f.codigo??f.id;
+  if(c==null)return '';
+  return 'Código '+scalar(c)+(f.presente===true?' · presente':f.presente===false?' · no presente':'')+
+   (Number.isFinite(f.frecuencia)?' · frecuencia '+f.frecuencia:'');
+ }
+ function showVirtual(){
+  const target=$('virtual-resumen');target.replaceChildren();
+  $('virtual-quitar').disabled=auxBusy||!hasVirtual();
+  if(!hasVirtual()){virtualMessage.textContent='No hay una captura virtual activa.';return;}
+  virtualMessage.textContent=virtualOrigin(virtual);
+  const fields=n('div');fields.className='fields';
+  const moduleList=entriesOf(virtual.modulos??virtual.resumen?.modulos);
+  for(const [id,m] of moduleList){
+   if(typeof id!=='string'||!m||typeof m!=='object')continue;
+   const box=n('div');box.className='field';
+   const identity=m.ident??m.identidad??m;
+   box.append(n('h3',text(m.nombre,id)));
+   const faults=Array.isArray(m.averias)?m.averias:Array.isArray(m.codigos)?m.codigos:[];
+   const count=Array.isArray(m.averias)?m.averias.length:Number.isInteger(m.averias)?m.averias:Number.isInteger(m.totalAverias)?m.totalAverias:
+    Number.isInteger(m.averiasTotal)?m.averiasTotal:faults.length||null;
+   const pairs=[['Variante declarada',scalar(identity?.variante)],['Averías de la captura',count===null?'No consta':String(count)]];
+   if(typeof m.identificado==='boolean')pairs.push(['Identificación en la captura',m.identificado?'Aportada':'No consta']);
+   if(Array.isArray(m.canales))pairs.push(['Canales disponibles',String(m.canales.length)]);
+   box.append(facts(pairs));
+   const faultList=faults.map(faultLabel).filter(Boolean);
+   if(faultList.length){
+    const ul=n('ul');for(const code of faultList.slice(0,30))ul.append(n('li',code));
+    box.append(n('strong','Averías virtuales'),ul);
+    if(faultList.length>30)box.append(n('small','Se muestran los primeros 30 registros.'));
+   }
+   fields.append(box);
+  }
+  if(fields.children.length)target.append(fields);
+  const copies=Array.isArray(virtual.copias)?virtual.copias.length:Number.isInteger(virtual.copias)?virtual.copias:null;
+  if(copies!==null)target.append(n('p','Copias declaradas en la captura: '+copies+'.'));
+  if(virtual.fechaCarga)target.append(n('p','Carga local: '+date(virtual.fechaCarga)+'.'));
+  if(text(virtual.criterio,''))target.append(n('p','Criterio del ejercicio: '+virtual.criterio));
+ }
+ function reachedActuator(p){
+  return p?.tipo==='actuador'&&p?.aprobable===true&&typeof p.planId==='string'&&
+   plans.some(plan=>plan.id===p.planId&&plan.modo==='demo'&&plan.estado==='terminado');
+ }
+ function canReply(p){
+  return !!p&&typeof p.id==='string'&&(
+   ['valor-vivo','comprobacion'].includes(p.tipo)&&p.estado==='pendiente'||
+   p.tipo==='actuador'&&['plan-pendiente','pendiente'].includes(p.estado)&&reachedActuator(p)
+  );
+ }
+ function showGuide(){
+  const derived=JSON.stringify([requests,notes,requests.map(p=>canReply(p))]);
+  if(derived===guideKey)return;
+  guideKey=derived;
+  const target=$('diagnostico-pruebas'),listNotes=$('diagnostico-notas-lista');
+  const drafts=new Map([...(target.querySelectorAll?.('textarea[data-diagnostico-id]')||[])].map(e=>[e.dataset.diagnosticoId,e.value]));
+  target.replaceChildren();listNotes.replaceChildren();
+  guideMessage.textContent=requests.length?requests.length+(requests.length===1?' petición en la sesión.':' peticiones en la sesión.'):'No hay peticiones de revisión.';
+  for(const p of requests){
+   if(!p||typeof p!=='object'||!Object.hasOwn(guideTypes,p.tipo))continue;
+   const box=n('article'),status=n('span',guideStates[p.estado]||'Estado no reconocido');
+   box.className='field';status.className='tag';
+   const safe=Object.hasOwn(guideStates,p.estado);
+   box.append(n('h3',guideTypes[p.tipo]+' · '+text(p.modulo)),status,n('p',text(p.pregunta,'Sin pregunta registrada.')));
+   box.append(facts([['Prueba aprobable',p.aprobable===true?'Sí · solo plan simulado':'No'],['Fecha',date(p.fecha)]]));
+   if(typeof p.planId==='string')box.append(n('p','Plan simulado asociado: '+p.planId));
+   if(text(p.razon,''))box.append(n('p',p.razon));
+   if(text(p.respuesta,''))box.append(n('strong','Respuesta humana registrada'),n('p',p.respuesta));
+   if(safe&&canReply(p)){
+    const label=n('label','Respuesta humana escrita'),input=n('textarea'),controls=n('form');controls.autocomplete='off';
+    input.rows=3;input.maxLength=280;input.required=true;input.spellcheck=true;input.dataset.diagnosticoId=p.id;
+    input.value=drafts.get(p.id)||'';
+    const b=n('button','Registrar respuesta');b.type='submit';b.className='primary';
+    label.append(input);controls.append(label,b);box.append(controls);
+    controls.addEventListener('submit',async e=>{
+     e.preventDefault();
+     if(!canReply(requests.find(x=>x.id===p.id)))return;
+     const respuesta=input.value.trim();if(!respuesta)return;
+     b.disabled=true;guideError.textContent='';
+     await auxiliary('/agente/panel-responder',{id:p.id,respuesta},r=>{
+      if(r.peticion?.id!==p.id)throw Error('No se pudo verificar el registro de la respuesta.');
+      input.value='';
+      requests=requests.map(x=>x.id===p.id?r.peticion:x);showGuide();
+     },guideError);
+     b.disabled=false;
+    });
+   }else if(p.tipo==='actuador'&&p.estado==='plan-pendiente'){
+    const policy=n('p','No se admite respuesta hasta que termine el plan simulado asociado.');policy.className='note';box.append(policy);
+   }
+   target.append(box);
+  }
+  for(const row of notes.slice(-12)){
+   if(!text(row?.texto,''))continue;
+   listNotes.append(n('li',date(row.fecha)+' · '+text(row.modulo)+' · Nota de IA: '+row.texto));
+  }
+  $('diagnostico-notas').hidden=!listNotes.children.length;
+ }
+ function syncAux(data){
+  if(Object.hasOwn(data,'virtual'))virtual=data.virtual;
+  if(Array.isArray(data.pruebas))requests=data.pruebas;
+  if(Array.isArray(data.notas))notes=data.notas;
+  if(Array.isArray(data.casos))cases=data.casos;
+  if(cases.length&&!cases.some(x=>x?.id===virtualCase.value&&caseSet.has(x.id)))virtualCase.value='vanos';
+  showVirtual();showGuide();
+ }
+ async function auxiliary(path,body,commit,error){
+  if(auxBusy||inFlight||approving){error.textContent='Hay otra consulta en curso. Espera y vuelve a intentarlo.';return;}
+  auxBusy=true;refresh.disabled=true;
+  for(const b of virtualActions)b.disabled=true;
+  try{const reply=await call(path,body);commit(reply);}
+  catch(e){error.textContent=text(e?.message);}
+  finally{
+   auxBusy=false;refresh.disabled=false;
+   for(const b of virtualActions)b.disabled=false;
+   $('virtual-quitar').disabled=!hasVirtual();
+   schedule();
+  }
+ }
+ function virtualAction(body){
+  virtualError.textContent='';
+  void auxiliary('/agente/panel-virtual',body,result=>{
+   if(!result||!Object.hasOwn(result,'virtual'))throw Error('No se pudo verificar la captura activa.');
+   virtual=result.virtual;
+   pick++;virtualInput.value='';virtualFile.value='';showVirtual();
+  },virtualError);
+ }
+ $('virtual-cargar').addEventListener('click',()=>{
+  const textRaw=virtualInput.value.trim();virtualError.textContent='';
+  if(!textRaw||textRaw.length>virtualLimit||new TextEncoder().encode(textRaw).byteLength>virtualLimit){
+   virtualError.textContent='Añade un objeto JSON; el límite local es de 128 KiB.';return;
+  }
+  let captura;
+  try{captura=JSON.parse(textRaw);}catch{virtualError.textContent='El texto no es JSON válido.';return;}
+  if(!captura||typeof captura!=='object'||Array.isArray(captura)){
+   virtualError.textContent='La captura debe ser un objeto JSON compatible.';return;
+  }
+  virtualAction({accion:'cargar',captura});
+ });
+ $('virtual-armar-caso').addEventListener('click',()=>{
+  if(caseSet.has(virtualCase.value))virtualAction({accion:'caso',id:virtualCase.value});
+ });
+ $('virtual-quitar').addEventListener('click',()=>virtualAction({accion:'quitar'}));
+ virtualInput.addEventListener('input',()=>{pick++;});
+ virtualFile.addEventListener('change',async()=>{
+  const file=virtualFile.files?.[0],ticket=++pick;
+  if(!file)return;
+  if(file.size>virtualLimit){virtualError.textContent='El archivo supera el límite local de 128 KiB.';virtualFile.value='';return;}
+  try{
+   const json=await file.text();
+   if(ticket!==pick)return;
+   virtualInput.value=json;virtualFile.value='';virtualError.textContent='';
+   virtualMessage.textContent='Archivo leído localmente. Pulsa «Cargar captura» para activarlo.';
+  }catch{if(ticket===pick)virtualError.textContent='No se pudo leer el archivo JSON.';}
+ });
+
  void reload();
 })();

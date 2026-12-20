@@ -6,3 +6,5 @@ registro-local.jsonl
 /copias/
 /pruebas de banco/*
 !/pruebas de banco/.gitkeep
+
+/expediente agente.jsonl

@@ -41,7 +41,7 @@ function start(options={}){
  const ensayo=makeEnsayos({clock:options.clock||Date.now});
  const workshop=options.workshop||makeWorkshop({catalog:options.catalog||modules,runCatalog:options.runCatalog||bridge.runCatalog,
   store,clock:options.clock||Date.now});
- const agent=options.agentDemo?require('./escritorio/agente/pasarela.cjs').createAgent({workshop,store,...options.agentDemo}):null;
+ const agent=options.agentDemo?require('./escritorio/agente/pasarela.cjs').createAgent({workshop,store,root:options.root||__dirname,...options.agentDemo}):null;
  const readState=agent?async()=>[{pa:null,k:null},false]:(options.readState||(()=>Promise.all([require('./escritorio/cables.cjs')(),bridge.check()])));
  let busy=false;
  const server=http.createServer(async(req,res)=>{
