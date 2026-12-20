@@ -1,6 +1,12 @@
 # TITÁN · Banco de pruebas (especificación de fase 2)
 
-**Estado:** no implementado en la fase 1, salvo el menú de protocolos en solo lectura, la carpeta `pruebas de banco` y el CSV de datos en vivo como formato de muestras.
+**Estado:** análisis local de CSV disponible. El resto de esta ficha describe el alcance previsto.
+
+## Disponible ahora: análisis local con CSV
+
+Desde **Banco de pruebas → Analizar y comparar CSV**, importa una captura de datos en vivo del taller, añade otra para comparar o prueba el ejemplo ficticio. La página mide la frecuencia a partir del tiempo del CSV y busca el tramo correspondiente al protocolo elegido. No inventa una señal que falte. La temperatura, la tensión, el combustible y las condiciones declaradas se usan para advertir cuándo una comparación no es válida. La huella que se puede anotar aquí es declarada: no certifica que un BIN estuviera cargado en la DME.
+
+La página funciona sin internet. No se conecta a ningún dispositivo, no modifica los CSV y no escribe en módulos. La descarga opcional guarda un resumen JSON local, con métricas y avisos pero sin las filas crudas del CSV. La detección del tramo ocurre sobre un archivo existente, no es inicio o fin de grabación en vivo. Quedan aparte el registrador DS2 físico, su comparación real con EDIABAS y la vinculación a una copia comprobada de la DME. Sin señales suficientes no se calculan consumo, potencia ni par.
 
 **Objetivo:** grabar pruebas repetibles, analizarlas, proponer mejoras de consumo y prestaciones, validarlas en emulador y banco, y comparar el antes y el después. Cada prueba queda ligada a la versión exacta del BIN que llevaba el coche.
 
