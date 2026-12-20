@@ -89,3 +89,80 @@ test('los textos pequeños y los estados de la paleta cumplen contraste 4,5:1', 
   ])
     assert.ok(contrast(value(text), value(background)) >= 4.5, text + '/' + background);
 });
+
+test('las dos vistas presentan averías de taller sin copiar el texto BMW ni publicar traducciones parciales', () => {
+  const vm = require('node:vm');
+  const js = read('app/rev6-ui.js');
+  const isolated = js.slice(js.indexOf('const faultStates ='), js.indexOf('function refresh(s)'));
+  class Element {
+    constructor(tag, text, className) {
+      this.tag = tag;
+      this.textContent = text ?? '';
+      this.className = className ?? '';
+      this.children = [];
+      this.dataset = {};
+    }
+    append(...items) {
+      this.children.push(...items);
+    }
+    replaceChildren(...items) {
+      this.children = items;
+    }
+  }
+  const ops = vm.runInNewContext(isolated + ';({renderFaults,faultStatus,faultDescription})', {
+    asText: (x) => (typeof x === 'string' ? x : ''),
+    node: (tag, text, className) => new Element(tag, text, className),
+  });
+  const a = Object.freeze({
+    codigo: '17',
+    texto: 'Lambdasonde: Leitungsunterbrechung, sporadisch',
+    tipo: 'sporadisch',
+    orientativa: 'sonda lambda: interrupción de cableado, intermitente',
+    presente: true,
+    frecuencia: 2,
+  });
+  const b = Object.freeze({
+    codigo: '19',
+    texto: 'Nockenwelle: Signal unplausibel, statisch',
+    tipo: 'statisch',
+    presente: true,
+    frecuencia: 1,
+  });
+  const unknown = Object.freeze({
+    codigo: 'P0128',
+    texto: 'Original BMW-Unbekannt Lemma',
+    tipo: 'desconocido',
+    orientativa: 'parcial Schubbetrieb',
+  });
+  const root = new Element('div');
+  ops.renderFaults(root, [a, b, unknown]);
+  const rendered = JSON.stringify(root);
+  assert.match(rendered, /Sonda lambda: cable cortado o mal contacto/);
+  assert.match(rendered, /Árbol de levas: señal fuera de rango o incoherente/);
+  assert.match(rendered, /Sin descripción confirmada en castellano/);
+  assert.match(rendered, /"Intermitente","className":"chip warning"/);
+  assert.match(rendered, /"Estática","className":"chip danger"/);
+  assert.doesNotMatch(
+    rendered,
+    /Lambdasonde|Nockenwelle|Leitungsunterbrechung|Unbekannt|Schubbetrieb/i,
+  );
+  assert.equal(ops.faultStatus(a).label, 'Intermitente');
+  assert.equal(ops.faultStatus(b).label, 'Estática');
+  assert.equal(a.texto, 'Lambdasonde: Leitungsunterbrechung, sporadisch');
+  assert.match(js.slice(js.indexOf('function dashboard()')), /faultDescription\(fault\)/);
+  assert.doesNotMatch(js, /fmt\((?:fault|f)\.texto\)|\be\.original\b|\bdata\?\.original\b/);
+});
+test('Inicio no abre informes pendientes ni presenta una tensión declarada como verificada', () => {
+  const panel = read('app/panel.html');
+  assert.equal(
+    [...panel.matchAll(/<button[^>]+disabled>Informe del vehículo<\/button>/g)].length,
+    2,
+  );
+  assert.equal((panel.match(/>Próximamente<\/small>/g) || []).length, 2);
+  assert.doesNotMatch(panel, /<a[^>]*>Informe del vehículo<\/a>/);
+  assert.match(panel, /id="dashboard-bateria">Sin medición verificada/);
+  assert.match(panel, /id="dashboard-cable" role="status">Sin comprobar/);
+  const css = read('escritorio/estilo.css');
+  assert.match(css, /@media \(min-width: 900px\)\s*\{[\s\S]+?block-size: 100dvh/);
+  assert.match(css, /.dashboard-grid \{[\s\S]+?align-items: stretch/);
+});

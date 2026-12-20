@@ -560,10 +560,93 @@ button.warning {
   }
 }
 
+@media (min-width: 900px) {
+  .titan-app {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    block-size: 100dvh;
+    overflow: hidden;
+  }
+  .app-layout {
+    min-block-size: 0;
+  }
+  .app-sidebar {
+    position: static;
+    align-self: stretch;
+    min-block-size: 0;
+    max-block-size: none;
+    overflow-y: auto;
+  }
+  .app-main {
+    min-block-size: 0;
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 899px) {
+  .titan-app:has(.nav-disclosure[open]) {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    block-size: 100dvh;
+    overflow: hidden;
+  }
+  .titan-app:has(.nav-disclosure[open]) .app-layout {
+    min-block-size: 0;
+  }
+  .titan-app:has(.nav-disclosure[open]) .app-sidebar {
+    align-self: stretch;
+    min-block-size: 0;
+    overflow-y: auto;
+  }
+  .titan-app:has(.nav-disclosure[open]) .app-main {
+    display: none;
+  }
+}
+
 .dashboard-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  align-items: stretch;
   gap: 16px;
+  margin-block-end: 16px;
+}
+.dashboard-map-column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.dashboard-summary-column {
+  display: grid;
+  grid-template-rows: minmax(min-content, 1fr) auto;
+  gap: 16px;
+  min-width: 0;
+}
+.dashboard-grid section {
+  margin-block: 0;
+}
+.dashboard-map-status {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 8px;
+  margin-block-start: auto;
+  padding-block-start: 12px;
+}
+.dashboard-map-status p {
+  margin: 0;
+}
+.report-unavailable {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.report-unavailable button:disabled {
+  color: var(--dim);
+  opacity: 1;
+  border-color: var(--line);
+}
+.report-unavailable small {
+  color: var(--muted);
 }
 .dashboard-heading {
   display: flex;
@@ -671,6 +754,17 @@ button.warning {
 .map-node[data-status='danger'] small,
 .module-nav [data-status='danger'] small {
   color: var(--danger);
+}
+.map-node[data-status='registrada'] {
+  border-style: solid;
+}
+.map-node[data-status='warning'] {
+  border: 1px solid var(--warn-line);
+  background: var(--warn-bg);
+}
+.map-node[data-status='warning'] small,
+.module-nav [data-status='warning'] small {
+  color: var(--warn);
 }
 .map-node[data-status='reading'] {
   border: 1px solid var(--warn-line);

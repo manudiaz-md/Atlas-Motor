@@ -96,10 +96,6 @@ let busy = false,
 const fmt = (v) =>
   typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v ?? 'Sin dato');
 const asText = (v) => (typeof v === 'string' && v.trim() ? v : '');
-const translation = (v) =>
-  asText(v)
-    .replace(/^\s*(?:traducci[oó]n orientativa\s*:\s*)+/i, '')
-    .trim();
 function node(tag, text, className) {
   const e = document.createElement(tag);
   if (text != null) e.textContent = String(text);
@@ -134,10 +130,7 @@ async function post(route, body) {
     throw Error('Respuesta local no disponible.');
   }
   if (!resp.ok) {
-    const err = Error(asText(data?.error) || 'No se completó la operación.');
-    err.original = data?.original;
-    err.orientativa = data?.orientativa;
-    throw err;
+    throw Error(asText(data?.error) || 'No se completó la operación.');
   }
   return data;
 }
@@ -156,20 +149,86 @@ function payload(s, id, confirmed) {
   };
 }
 function errText(e) {
-  const original = asText(e.original),
-    translated = translation(e.orientativa);
-  return (
-    (asText(e.message) || 'Operación no disponible.') +
-    (original ? ' Original: ' + original + '.' : '') +
-    (translated ? ' Traducción orientativa: ' + translated : '')
-  );
+  return asText(e?.message) || 'Operación no disponible.';
 }
+const faultStates = Object.freeze({
+  statica: { label: 'Estática', tone: 'danger', priority: 3 },
+  intermitente: { label: 'Intermitente', tone: 'warning', priority: 1 },
+  presente: { label: 'Presente ahora', tone: 'danger', priority: 2 },
+  noPresente: { label: 'No presente ahora', tone: '', priority: 0 },
+  desconocida: { label: 'Estado sin confirmar', tone: '', priority: 0 },
+});
 function faultStatus(f) {
-  if (f.presente === true || f.presente === 'SI' || f.presente === 'VORHANDEN')
-    return 'Presente ahora';
-  if (/sporadisch/i.test([f.tipo, f.texto].join(' '))) return 'Intermitente';
-  if (/statisch/i.test([f.tipo, f.texto].join(' '))) return 'Estática';
-  return 'Estado sin dato';
+  const patternStatic = /\b(?:statisch(?:e[rsn]?)?|est[aá]tica|permanente)\b/i;
+  const patternIntermittent = /\b(?:sporadisch(?:e[rsn]?)?|intermitente|espor[aá]dica)\b/i;
+  for (const source of [f?.tipo, f?.texto]) {
+    const est = patternStatic.test(asText(source));
+    const int = patternIntermittent.test(asText(source));
+    if (est && int) break;
+    if (est) return faultStates.statica;
+    if (int) return faultStates.intermitente;
+  }
+  const p = asText(f?.presente).trim();
+  if (f?.presente === true || /^(?:s[ií]|vorhanden|presente)$/i.test(p))
+    return faultStates.presente;
+  if (f?.presente === false || /^(?:no|nicht vorhanden|no presente)$/i.test(p))
+    return faultStates.noPresente;
+  return faultStates.desconocida;
+}
+const workshopParts = [
+  [/lambdasonde|sonda lambda/i, 'Sonda lambda'],
+  [/luftmassenmesser|caudal[ií]metro/i, 'Caudalímetro'],
+  [/nockenwelle|[aá]rbol de levas/i, 'Árbol de levas'],
+  [/kurbelwelle|cig[uü]e[nñ]al/i, 'Cigüeñal'],
+  [/drosselklappe|mariposa/i, 'Mariposa de admisión'],
+  [/einspritzventil|inyector/i, 'Inyector'],
+  [/z[uü]ndspule|bobina de encendido/i, 'Bobina de encendido'],
+  [/klopfsensor|sensor de picado/i, 'Sensor de picado'],
+  [/leerlaufsteller|actuador de ralent[ií]/i, 'Actuador de ralentí'],
+  [/tankentl[uü]ftung|ventilaci[oó]n del dep[oó]sito/i, 'Ventilación del depósito'],
+  [/k[uü]hlmitteltemperatur|temperatura del refrigerante/i, 'Temperatura del refrigerante'],
+  [/ansauglufttemperatur|temperatura del aire de admisi[oó]n/i, 'Temperatura del aire de admisión'],
+  [/fahrpedalmodul|pedal del acelerador/i, 'Pedal del acelerador'],
+  [/getriebe|caja de cambios/i, 'Caja de cambios'],
+  [/\bews\b|inmovilizador/i, 'Inmovilizador'],
+  [/batterie|bater[ií]a/i, 'Batería'],
+];
+const workshopSymptoms = [
+  [/kurzschluss nach masse|cortocircuito a masa/i, 'cortocircuito a masa'],
+  [/kurzschluss nach plus|cortocircuito a positivo/i, 'cortocircuito a positivo'],
+  [
+    /leitungsunterbrechung|interrupci[oó]n de cableado|circuito abierto/i,
+    'cable cortado o mal contacto',
+  ],
+  [/unplausibel|se[nñ]al no plausible/i, 'señal fuera de rango o incoherente'],
+  [/grenzwert|valor l[ií]mite/i, 'valor límite detectado'],
+  [/aussetzer|fallo de combusti[oó]n/i, 'fallo de combustión'],
+];
+function faultDescription(f) {
+  // Select whole Spanish phrases; never interpolate the BMW source or a partial translation.
+  const source = [f?.texto, f?.tipo, f?.orientativa].map(asText).join(' ');
+  const part = workshopParts.find(([pattern]) => pattern.test(source))?.[1];
+  const symptoms = workshopSymptoms
+    .filter(([pattern]) => pattern.test(source))
+    .map(([, phrase]) => phrase);
+  if (!symptoms.length) {
+    return part
+      ? part + ': avería registrada sin detalle confirmado en castellano.'
+      : 'Avería registrada. Sin descripción confirmada en castellano para este código.';
+  }
+  const detail = symptoms.join('; ');
+  return part ? part + ': ' + detail + '.' : detail[0].toUpperCase() + detail.slice(1) + '.';
+}
+function faultCode(f) {
+  const code = String(f?.codigo ?? '');
+  return /^(?:[0-9]{1,5}|[PCBU][0-9A-F]{4})$/i.test(code) ? code.toUpperCase() : 'Sin código';
+}
+function faultFrequency(f) {
+  const value = f?.frecuencia;
+  return /^(?:[0-9]{1,4})$/.test(String(value ?? '')) ? String(Number(value)) : 'Sin dato';
+}
+function faultPill(status) {
+  return node('span', status.label, 'chip' + (status.tone ? ' ' + status.tone : ''));
 }
 function renderFaults(place, faults) {
   place.replaceChildren();
@@ -198,35 +257,16 @@ function renderFaults(place, faults) {
       stat = node('td'),
       link = node('a', 'Preguntar a la IA', 'pill');
     link.href = '#agente-ia';
-    meaning.append(
-      node(
-        'p',
-        'Traducción orientativa: ' +
-          (translation(f.orientativa) || 'sin equivalencia en el glosario.'),
-        'translations',
-      ),
-      node('p', fmt(f.texto), 'muted'),
-    );
     const status = faultStatus(f);
-    stat.append(
-      node(
-        'span',
-        status,
-        'chip ' +
-          (status === 'Presente ahora'
-            ? 'danger'
-            : status === 'Intermitente'
-              ? 'warning'
-              : 'unread'),
-      ),
-    );
+    meaning.append(node('p', faultDescription(f)));
+    stat.append(faultPill(status));
     const assistant = node('td');
     assistant.append(link);
     row.append(
-      node('td', fmt(f.codigo), 'num'),
+      node('td', faultCode(f), 'num'),
       meaning,
       stat,
-      node('td', f.frecuencia == null ? 'Sin dato' : fmt(f.frecuencia), 'num'),
+      node('td', faultFrequency(f), 'num'),
       assistant,
     );
     for (const [i, cell] of [...row.children].entries())
@@ -766,16 +806,22 @@ byId('update').addEventListener('click', async () => {
   p.textContent = 'Comprobando cable y configuración local…';
   try {
     const data = await post('/estado');
-    cablePresent = !!data.k;
+    cablePresent = typeof data.k === 'boolean' ? data.k : null;
     syncHeader();
     p.textContent =
-      (data.k ? 'K+DCAN detectado en COM1.' : 'No se detecta K+DCAN en COM1.') +
+      (cablePresent === true
+        ? 'K+DCAN detectado en COM1.'
+        : cablePresent === false
+          ? 'No se detecta K+DCAN en COM1.'
+          : 'Cable sin comprobación concluyente.') +
       ' ' +
       (data.ok ? 'Configuración de EDIABAS comprobada.' : 'EDIABAS no está comprobado.') +
       (volts.value !== ''
         ? ' Tensión declarada: ' + volts.value.replace('.', ',') + ' V.'
         : ' Tensión no indicada.');
   } catch (e) {
+    cablePresent = null;
+    syncHeader();
     p.textContent = errText(e);
   }
 });
@@ -910,6 +956,10 @@ function syncHeader() {
     !simulated && volts.value !== ''
       ? volts.value.replace('.', ',') + ' V · declarada'
       : 'Batería sin dato';
+  byId('dashboard-cable').textContent = c.textContent;
+  // The physical state endpoint does not return a battery measurement.
+  // Never reuse a demo value or a user-declared threshold as a measured voltage.
+  byId('dashboard-bateria').textContent = 'Sin medición verificada';
   byId('leer-todo').disabled = busy || !!activeRead || availableReads().length === 0;
 }
 function showTask(label, percent = null, stop = false) {
@@ -937,13 +987,18 @@ function dashboard() {
       '[data-map-module="' + s.item.id + '"],.module-nav a[href="#' + s.item.id + '"]',
     );
     const counted = Array.isArray(s.latestFaults);
+    const statuses = counted ? s.latestFaults.map(faultStatus) : [];
     const status = s.reading
       ? 'reading'
       : !counted
         ? 'unread'
-        : s.latestFaults.length
-          ? 'danger'
-          : 'ok';
+        : !statuses.length
+          ? 'ok'
+          : statuses.some((state) => state.tone === 'danger')
+            ? 'danger'
+            : statuses.some((state) => state.tone === 'warning')
+              ? 'warning'
+              : 'registrada';
     for (const link of links) {
       link.dataset.status = status;
       let caption = link.querySelector('small');
@@ -962,8 +1017,7 @@ function dashboard() {
     if (!counted) continue;
     modulesRead++;
     faultsCount += s.latestFaults.length;
-    for (const f of s.latestFaults)
-      if (faultStatus(f) !== 'Estado sin dato') liveFaults.push([s.item.nombre, f]);
+    for (const [i, f] of s.latestFaults.entries()) liveFaults.push([s.item.nombre, f, statuses[i]]);
   }
   byId('dashboard-title').textContent = !modulesRead
     ? lastRead
@@ -987,35 +1041,17 @@ function dashboard() {
   faults.replaceChildren();
   if (!modulesRead) faults.append(node('p', 'Aún no hay una lectura de averías en esta sesión.'));
   else if (!liveFaults.length)
-    faults.append(
-      node(
-        'p',
-        faultsCount
-          ? 'Hay averías registradas, pero no se ha confirmado que estén presentes ahora.'
-          : 'Las lecturas de esta sesión no han devuelto averías.',
-      ),
-    );
-  for (const [module, fault] of liveFaults) {
+    faults.append(node('p', 'Las lecturas de esta sesión no han devuelto averías.'));
+  liveFaults.sort((a, b) => b[2].priority - a[2].priority);
+  for (const [module, fault, status] of liveFaults) {
     const card = node('article', null, 'fault');
     card.append(
-      node('h3', module + ' · ' + fmt(fault.codigo)),
-      node(
-        'span',
-        faultStatus(fault),
-        'chip ' + (faultStatus(fault) === 'Presente ahora' ? 'danger' : 'warning'),
-      ),
+      node('h3', module + ' · ' + faultCode(fault)),
+      faultPill(status),
+      node('p', faultDescription(fault)),
     );
-    if (fault.frecuencia != null)
-      card.append(node('p', 'Veces: ' + fmt(fault.frecuencia), 'muted'));
-    card.append(
-      node('p', fmt(fault.texto)),
-      node(
-        'p',
-        'Traducción orientativa: ' +
-          (translation(fault.orientativa) || 'sin equivalencia en el glosario.'),
-        'translations',
-      ),
-    );
+    const frequency = faultFrequency(fault);
+    if (frequency !== 'Sin dato') card.append(node('p', 'Veces: ' + frequency, 'muted'));
     faults.append(card);
   }
   const live = states.get('motor')?.latestLive ?? [];
@@ -1039,6 +1075,19 @@ function dashboard() {
     }
   }
 }
+const mobileLayout = matchMedia('(max-width: 899px)');
+const foldNav = () => {
+  document.querySelector('.nav-disclosure').open = !mobileLayout.matches;
+};
+mobileLayout.addEventListener?.('change', foldNav);
+document.querySelector('.nav-disclosure .app-nav').addEventListener('click', (event) => {
+  const link = event.target.closest('a[href^="#"]');
+  if (link && mobileLayout.matches && link.hash === (location.hash || '#inicio')) openView();
+});
+document.querySelector('.skip-link').addEventListener('click', () => {
+  if (mobileLayout.matches) foldNav();
+});
+
 function openView() {
   const hash = location.hash.slice(1) || 'inicio';
   const selected = states.has(hash) ? 'modulos' : hash;
@@ -1054,11 +1103,14 @@ function openView() {
       a.setAttribute('aria-current', 'location');
     else a.removeAttribute('aria-current');
   }
-  const mobile = matchMedia('(max-width: 899px)').matches;
-  document.querySelector('.nav-disclosure').open = !mobile;
+  foldNav();
   document.querySelector('.module-nav').hidden = selected !== 'modulos';
   if (selected === 'programas') byId('programas').open = true;
-  if (location.hash) byId('contenido').focus({ preventScroll: true });
+  if (location.hash) {
+    const content = byId('contenido');
+    if (!mobileLayout.matches) content.scrollTop = 0;
+    content.focus({ preventScroll: true });
+  }
 }
 async function readAllModules() {
   if (busy || activeRead) return;
