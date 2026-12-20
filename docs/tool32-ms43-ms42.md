@@ -21,7 +21,7 @@ Según la transcripción de seis fotos de Tool32, MS430DS0 aparece cargado sin I
 
 ### IDENT
 
-Job-Info muestra el comentario “Ident-Daten fuer DME”. Transcripción parcial de la descripción del propio PRG en Tool32, sin completar campos a partir de IPO ni DSC. Ninguna fila muestra el número de conjunto.
+Job-Info muestra el comentario “Ident-Daten fuer DME”. Los 20 resultados se comprobaron directamente en Job-Info de la sesión abierta con MS430DS0, sin completar campos a partir de IPO ni DSC. Ninguna fila muestra el número de conjunto.
 
 | Resultado | Tipo | Comentario |
 |---|---|---|
@@ -37,9 +37,73 @@ Job-Info muestra el comentario “Ident-Daten fuer DME”. Transcripción parcia
 | ID_SW_NR | string | Softwarenummer |
 | ID_AI_NR | string | Aenderungsindex |
 | ID_PROD_NR | string | Produktionsnummer |
-| ID_AIF_VORHANDEN | No visible | No visible |
+| ID_AIF_VORHANDEN | int | Ist ein AIF vorhanden (0 (nein)/ 1 (ja)) |
+| ID_MOTOR | string | Parameter fuer MoTest Motorkennung |
+| ID_LAMBDA_STEREO | int | Parameter fuer MoTest 0=Mono, 1=STEREO |
+| ID_EML | int | Parameter fuer MoTest 0=Kein EML verb, 1=EML M70, 2=EML M73 |
+| ID_LU_MESSUNG | int | Parameter fuer MoTest 1=Laufunruhemessung sonst 0 |
+| ID_OBD2 | int | Parameter fuer MoTest 0=ECE, 1=OBD2-Fahrzeug |
+| ID_SG_HERSTELLER | int | Parameter fuer MoTest 0=Bosch, 1=Siemens-Fahrzeug |
+| ID_EWS_SS | int | Identifikation EWS-Schnittstelle |
 
-El JOB_STATUS literal de IDENT es distinto del JOBSTATUS general del conjunto 0. ACK figura como ejemplo en el comentario. No se observó un valor devuelto, tampoco OKAY. Falta el resto de la ficha.
+El JOB_STATUS literal de IDENT es distinto del JOBSTATUS general del conjunto 0. ACK figura como ejemplo en el comentario. No se observó un valor devuelto, tampoco OKAY. La consulta fue estática, sin recargar el PRG.
+
+### FS_LESEN
+
+Job-Info muestra “Auslesen des Fehlerspeichers” y 48 resultados. F_ANZ_NR indica el número de fallos guardados, F_ORT_NR el código como índice y F_ORT_TEXT el texto. JOB_STATUS aparece con el comentario vacío. Se conservan literalmente los comentarios de F_UW1_TEXT y F_UW1_EINH.
+
+| Resultado | Tipo | Comentario |
+|---|---|---|
+| JOB_STATUS | string |  |
+| F_ANZ_NR | int | Anzahl der gespeicherten Fehler |
+| F_ORT_NR | int | Fehlercode des SG als Index |
+| F_ORT_TEXT | string | Fehlercode des SG als Text |
+| F_HFK | int | Haeufigkeit des einzelnen Fehlers |
+| F_LZ | int | Fehlerlogistikzaehler |
+| F_ART_ANZ | int | Anzahl der Fehlerarten des SG |
+| F_UW_ANZ | int | Anzahl der Umweltbedingungen des einzelnen Fehlers |
+| F_ART1_NR | int | Fehlerart 1 Index |
+| F_ART1_TEXT | string | Fehlerart 1 Text |
+| F_ART2_NR | int | Fehlerart 2 Index |
+| F_ART2_TEXT | string | Fehlerart 2 Text |
+| F_ART3_NR | int | Fehlerart 3 Index |
+| F_ART3_TEXT | string | Fehlerart 3 Text |
+| F_ART4_NR | int | Fehlerart 4 Index |
+| F_ART4_TEXT | string | Fehlerart 4 Text |
+| F_ART5_NR | int | Fehlerart 5 Index |
+| F_ART5_TEXT | string | Fehlerart 5 Text |
+| F_ART6_NR | int | Fehlerart 6 Index |
+| F_ART6_TEXT | string | Fehlerart 6 Text |
+| F_ART7_NR | int | Fehlerart 7 Index |
+| F_ART7_TEXT | string | Fehlerart 7 Text |
+| F_ART8_NR | int | Fehlerart 8 Index |
+| F_ART8_TEXT | string | Fehlerart 8 Text |
+| F_VORHANDEN | int | Statusbit Fehler vorhanden |
+| F_ART_BYTE | int | Fehlerartbyte als Rohwert ausgeben |
+| F_UW1_NR | int | Umweltbedingung 1 Index |
+| F_UW1_TEXT | string | Umweltbedingung 1 Einheit |
+| F_UW1_EINH | string | Umweltbedingung 1 Text |
+| F_UW1_WERT | real | Umweltbedingung 1 Wert |
+| F_UW2_NR | int | Umweltbedingung 2 Index |
+| F_UW2_TEXT | string | Umweltbedingung 2 Text |
+| F_UW2_EINH | string | Umweltbedingung 2 Einheit |
+| F_UW2_WERT | real | Umweltbedingung 2 Wert |
+| F_UW3_NR | int | Umweltbedingung 3 Index |
+| F_UW3_TEXT | string | Umweltbedingung 3 Text |
+| F_UW3_EINH | string | Umweltbedingung 3 Einheit |
+| F_UW3_WERT | real | Umweltbedingung 3 Wert |
+| F_UW4_NR | int | Umweltbedingung 4 Index |
+| F_UW4_TEXT | string | Umweltbedingung 4 Text |
+| F_UW4_EINH | string | Umweltbedingung 4 EINH |
+| F_UW4_WERT | real | Umweltbedingung 4 Wert |
+| F_UW5_NR | int | Umweltbedingung 5 Index |
+| F_UW5_TEXT | string | Umweltbedingung 5 Text |
+| F_UW5_EINH | string | Umweltbedingung 5 EINH |
+| F_UW5_WERT | real | Umweltbedingung 5 Wert |
+| F_HEX_CODE | data | 5 Fehlerbyte |
+| F_UW_SATZ | int | Anzahl der Umweltsaetze , Steuerung der Anzeige in der Applikation |
+
+Ninguna ficha especifica los números de conjunto. F_UW_SATZ describe conjuntos de condiciones ambientales. No permite asignar índices de respuesta EDIABAS. No se ha observado el valor de JOB_STATUS ni la distribución de fallos en una lectura real.
 
 ### Tabla de referencia y límites
 
@@ -47,7 +111,6 @@ El PDF local de tres páginas muestra FORTTEXTE[6][170] con las columnas ORT, OR
 
 | SGBD | Trabajo | Pendiente de verificar |
 |---|---|---|
-| MS430DS0 | FS_LESEN | Ficha completa, incluido JOB_STATUS, contador, código por fallo, texto y conjuntos |
 | MS420DS0 | IDENT | Ficha completa, incluido JOB_STATUS y conjuntos |
 | MS420DS0 | FS_LESEN | Ficha completa, incluido JOB_STATUS, contador, código por fallo, texto y conjuntos |
 
