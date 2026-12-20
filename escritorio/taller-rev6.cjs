@@ -88,7 +88,9 @@ function readings(data,fields){
   const raw=collected[f.clave];
   if(typeof raw!=='string'||!/^[-+]?\d+(?:[.,]\d+)?$/.test(raw)||!Number.isFinite(Number(raw.replace(',','.'))))
    refuse('No hay valor numérico válido para '+f.etiqueta+'.',502);
-  return {...f,valor:Number(raw.replace(',','.'))};
+  const unit=f.unidadCampo?collected[f.unidadCampo]:f.unidad;
+  if(typeof unit!=='string'||!unit.trim()||unit.length>40)refuse('Falta la unidad real de '+f.etiqueta+'.',502);
+  return {clave:f.clave,etiqueta:f.etiqueta,unidad:/^1\s*\/\s*min$/i.test(unit.trim())?'rpm':unit.trim(),valor:Number(raw.replace(',','.'))};
  });
 }
 function makeWorkshop({catalog,runCatalog,store,clock=Date.now}){
@@ -176,9 +178,11 @@ function makeWorkshop({catalog,runCatalog,store,clock=Date.now}){
     store.registrar({fecha:stamp(),modo,modulo,variante:s.variante,trabajo:'guardar CSV',resultado:'guardado',archivo:saved.archivo});
     return {...answer,grabando:false,archivo:saved.archivo,sha256:saved.sha256};
    }
-   if(accion==='datos-vivo'){
+   if(accion==='datos-vivo'||(modo==='fisico'&&a?.tipo==='datos en vivo')){
     if(s.samples?.length>=3600)refuse('Límite de 3600 muestras. Guarda el CSV antes de continuar.');
-    const sample=readings(await execute(m,a,r,s),modo==='demo'?demoFields:a.campos);
+    const series=modo==='fisico'&&accion==='datos-vivo'?[a,...Object.values(list).filter(x=>x.id.startsWith('senal-')&&x.tipo==='datos en vivo')]:[a];
+    const sample=[];
+    for(const job of series)sample.push(...readings(await execute(m,job,r,s),modo==='demo'?demoFields:job.campos));
     const time=clock();
     s.times=[...s.times,time].slice(-12);
     const dt=time-s.times[0],hz=dt>0?Number(((s.times.length-1)*1000/dt).toFixed(2)):null;
@@ -197,21 +201,27 @@ function makeWorkshop({catalog,runCatalog,store,clock=Date.now}){
     if(m.banco&&destino==='coche'&&!store.bancoVerificado?.({...p,accion}))
      refuse('La primera escritura de este tipo debe verificarse en el banco.');
    }
-   let antes,despues,saved;
+   let antes,despues,saved,despuesArchivo;
    if(accion==='borrar-averias'){
     const before=await execute(m,list['leer-averias'],r,s);
     antes=faults(before);
     saved=store.guardarAverias({...p,datos:before.rows});
-    if(!saved||!store.verificarAverias(saved))refuse('No se guardó un archivo de averías íntegro. No se ha borrado nada.');
+    if(!saved||!store.verificarAverias(saved,p))refuse('No se guardó un archivo de averías íntegro. No se ha borrado nada.');
    }
    const written=await execute(m,a,r,s);
    if(accion==='borrar-averias'){
-    try{despues=faults(await execute(m,list['leer-averias'],r,s));}
-    catch(e){refuse('El borrado se ejecutó, pero no se pudo comprobar el después. Se conserva el antes en '+saved.archivo+'.',502,e.original);}
+    try{
+     const after=await execute(m,list['leer-averias'],r,s);despues=faults(after);
+     if(modo==='fisico'){
+      const artifact=store.guardarAverias({...p,datos:after.rows});
+      if(!store.verificarAverias(artifact,p))refuse('La captura posterior no está íntegra.');
+      despuesArchivo=artifact.archivo;
+     }
+    }catch(e){refuse('El borrado se ejecutó, pero no se pudo comprobar y guardar el después. Se conserva el antes en '+saved.archivo+'.',502,e.original);}
    }
-   if(modo==='fisico'&&destino==='banco'&&(accion==='borrar-averias'?despues?.length===0:written.verificadoEfecto===true))store.registrarBanco?.({...p,accion,prueba:{exito:true,archivo:saved?.archivo??s.copia.archivo}});
+   if(modo==='fisico'&&destino==='banco'&&(accion==='borrar-averias'?antes?.length>0&&despues?.length===0:written.verificadoEfecto===true))store.registrarBanco?.({...p,accion,prueba:{exito:true,archivo:saved?.archivo??s.copia.archivo,despuesArchivo}});
    store.registrar({fecha:stamp(),modo,modulo,variante:s.variante,trabajo:modo==='demo'?demoJob(a.id):a.trabajo,resultado:modo==='demo'?'simulado':(accion==='borrar-averias'?'releído':'sin comprobar efecto'),archivo:saved?.archivo??null});
-   return {...answer,variante:s.variante,antes,despues,archivo:saved?.archivo,copia:s.copia,mensaje:modo==='demo'?'Cambio simulado; no se ha escrito ningún módulo.':'Trabajo completado. Revisa la comprobación posterior.'};
+   return {...answer,variante:s.variante,antes,despues,archivo:saved?.archivo,despuesArchivo,copia:s.copia,mensaje:modo==='demo'?'Cambio simulado; no se ha escrito ningún módulo.':(accion==='borrar-averias'&&!antes?.length?'No había averías antes. Este resultado no acredita una prueba de borrado en banco.':'Trabajo completado. Revisa la comprobación posterior.')};
   }finally{busy=false;}
  }};
 }

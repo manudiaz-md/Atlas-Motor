@@ -1,20 +1,8 @@
 {
   "motor": [
     {
-      "nombre": "Borrar averías",
-      "falta": "Pendiente de revisar en Tool32. Archiva la lectura antes de escribir y vuelve a leer después; el archivo no restaura el historial."
-    },
-    {
-      "nombre": "Datos en vivo",
-      "falta": "Confirmar trabajo, argumentos, campos y unidades en Job-Info."
-    },
-    {
       "nombre": "Reiniciar adaptación de mariposa",
       "falta": "La DME pierde los valores aprendidos de la mariposa. La primera prueba real debe ser en banco; el reaprendizaje no restaura los valores anteriores."
-    },
-    {
-      "nombre": "Reiniciar adaptación de ralentí",
-      "falta": "La DME pierde los valores aprendidos del ralentí. La primera prueba real debe ser en banco; revisar el procedimiento de reaprendizaje antes de aplicar."
     },
     {
       "nombre": "Leer copia de codificación",

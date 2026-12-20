@@ -1,0 +1,23 @@
+# Fichas PRG del E46
+
+Job-Info de Tool32 abierto en Windows, consultado con selección simple; no se ejecutó ningún trabajo. El PRG se usa como archivo opaco para calcular SHA-256. El importador procesa texto de Job-Info, no descifra el contenido del PRG.
+
+La cobertura de MS430DS0 es parcial. Se contrastaron nombre, tipo, comentario y orden: 20 resultados de IDENT y 48 de FS_LESEN coinciden con la referencia documentada. FS_LOESCHEN y ADAPT_LEERLAUF_LOESCHEN no declaran argumentos. No se conectó ninguna DME.
+
+| Archivo | SHA-256 local | Cobertura |
+| --- | --- | --- |
+| MS430DS0.prg | 8C4714D638DE8E9D765A86EEC9746495883366D21126A454AB2EF28279E3A523 | Fichas parciales en MS430DS0.json |
+| MS420DS0.prg | 9AF307A32A83667562B0244460160740A8AD42AD16F12AD1B6C56465FD0C258F | Tool32: IFH-0006 al cargar sin COM disponible |
+| KOMBI46.prg | 72C3E4743CB3B3EDA9AB24D4A9CCA79A4FF175A5B317438E49137EB0B923E5BF | Pendiente de la sesión de metadatos |
+| KOMBI46R.prg | 29F8C733D1C6955FD1ABA9DA98667853127569AD76827F973F1F78A5060A573F | Pendiente de la sesión de metadatos |
+| DSC_MK60.prg | 31114223634211CC8A241B343916FAE9D235AC6FD42C2F319095ADA411AA97EA | Pendiente de la sesión de metadatos |
+| IHKA46.prg | 48D9BE03388CB9541AA7C09133D21364A85C78012A624686D913723B31B7271F | Pendiente de la sesión de metadatos |
+| IHKA46_2.prg | 023760904EE8FCE075E6725FD5A166247990BE03111CEA80BF675653DA9D240E | Pendiente de la sesión de metadatos |
+| IHKA46_3.prg | F8568A1ABFF5218EDBB9EEA03AABBDD60414C2A77322205064E16387BE1C829C | Pendiente de la sesión de metadatos |
+| d_0012.grp | 1976D263FDCC459D5A9DF92E4F42068B9D9E4BA493F33D66BAD94B49B5824582 | Pendiente; no solicitar resolución automática en sesión de solo metadatos |
+
+En Windows no figuraba ningún COM conectado y Tool32 mostró IFH-0006 al cargar MS420DS0. No se deduce que sus trabajos no existan.
+
+Para ampliar el lote usa Job-Info o la interfaz oficial de metadatos de EDIABAS; no presupongas que un trabajo virtual no puede ser redefinido o que una carga por grupo no invoca inicialización. No ejecutar el borrado en esta recopilación.
+
+Antes del primer borrado real, con la DME de repuesto: identificar, verificar la copia de sesión, leer y guardar antes, borrar tras la confirmación y volver a leer. Una memoria ya vacía permite ver el resultado del trabajo, pero no demuestra que se haya eliminado una avería. Ningún acceso de seguridad se incorpora al catálogo.

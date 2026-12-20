@@ -37,7 +37,7 @@ function physicalAction(moduleId,actionId){
 }
 function publicCatalog(){
  return Object.values(modules).map(m=>({id:m.id,nombre:m.nombre,banco:m.banco,
-  acciones:Object.values(m.acciones).filter(x=>!['lectura de codificación','lectura de memoria'].includes(x.tipo)).map(({id,nombre,tipo,explicacion})=>({id,nombre,tipo,explicacion})),
+  acciones:Object.values(m.acciones).filter(x=>!x.id.startsWith('senal-')&&!['lectura de codificación','lectura de memoria'].includes(x.tipo)).map(({id,nombre,tipo,explicacion})=>({id,nombre,tipo,explicacion})),
   pendientes:(pending[m.id]||[]).map(({nombre,falta})=>({nombre,falta}))}));
 }
 module.exports={modules,getModule,getAction,physicalAction,publicCatalog};

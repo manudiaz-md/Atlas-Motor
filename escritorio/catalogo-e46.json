@@ -21,10 +21,10 @@
           "tipo": "lectura",
           "trabajo": "IDENT",
           "args": "",
-          "explicacion": "Lee la identificación del SGBD fijo MS430DS0. No escribe ni confirma por sí solo selección por grupo.",
+          "explicacion": "Identificación del motor.",
           "ficha": {
             "origen": "Job-Info",
-            "referencia": "docs/tool32-ms43-ms42.md#ident"
+            "referencia": "docs/fichas/MS430DS0.json · IDENT"
           }
         },
         "leer-averias": {
@@ -33,10 +33,129 @@
           "tipo": "lectura",
           "trabajo": "FS_LESEN",
           "args": "",
-          "explicacion": "Lee averías guardadas y su número. No escribe ni borra.",
+          "explicacion": "Lectura de errores guardados.",
           "ficha": {
             "origen": "Job-Info",
-            "referencia": "docs/tool32-ms43-ms42.md#fs_lesen"
+            "referencia": "docs/fichas/MS430DS0.json · FS_LESEN"
+          }
+        },
+        "borrar-averias": {
+          "id": "borrar-averias",
+          "nombre": "Borrar averías",
+          "tipo": "borrar averías",
+          "trabajo": "FS_LOESCHEN",
+          "args": "",
+          "explicacion": "Borra toda la memoria de errores. Guarda el antes y comprueba el después; banco primero.",
+          "ficha": {
+            "origen": "Job-Info",
+            "referencia": "docs/fichas/MS430DS0.json · FS_LOESCHEN"
+          }
+        },
+        "datos-vivo": {
+          "id": "datos-vivo",
+          "nombre": "Datos en vivo",
+          "tipo": "datos en vivo",
+          "trabajo": "STATUS_MOTORDREHZAHL",
+          "args": "",
+          "explicacion": "Régimen del motor.",
+          "ficha": {
+            "origen": "Job-Info",
+            "referencia": "docs/fichas/MS430DS0.json · STATUS_MOTORDREHZAHL"
+          },
+          "campos": [
+            {
+              "clave": "STAT_MOTORDREHZAHL_WERT",
+              "etiqueta": "Régimen del motor",
+              "unidadCampo": "STAT_MOTORDREHZAHL_EINH"
+            }
+          ]
+        },
+        "senal-temperatura": {
+          "id": "senal-temperatura",
+          "nombre": "Temperatura de motor",
+          "tipo": "datos en vivo",
+          "trabajo": "STATUS_MOTORTEMPERATUR",
+          "args": "",
+          "explicacion": "Temperatura del motor.",
+          "ficha": {
+            "origen": "Job-Info",
+            "referencia": "docs/fichas/MS430DS0.json · STATUS_MOTORTEMPERATUR"
+          },
+          "campos": [
+            {
+              "clave": "STAT_MOTORTEMPERATUR_WERT",
+              "etiqueta": "Temperatura de motor",
+              "unidadCampo": "STAT_MOTORTEMPERATUR_EINH"
+            }
+          ]
+        },
+        "senal-velocidad": {
+          "id": "senal-velocidad",
+          "nombre": "Velocidad",
+          "tipo": "datos en vivo",
+          "trabajo": "STATUS_GESCHWINDIGKEIT",
+          "args": "",
+          "explicacion": "Velocidad de vehículo.",
+          "ficha": {
+            "origen": "Job-Info",
+            "referencia": "docs/fichas/MS430DS0.json · STATUS_GESCHWINDIGKEIT"
+          },
+          "campos": [
+            {
+              "clave": "STAT_GESCHWINDIGKEIT_WERT",
+              "etiqueta": "Velocidad",
+              "unidadCampo": "STAT_GESCHWINDIGKEIT_EINH"
+            }
+          ]
+        },
+        "senal-caudal": {
+          "id": "senal-caudal",
+          "nombre": "Caudal de aire",
+          "tipo": "datos en vivo",
+          "trabajo": "STATUS_LMM_MASSE",
+          "args": "",
+          "explicacion": "Caudal de aire.",
+          "ficha": {
+            "origen": "Job-Info",
+            "referencia": "docs/fichas/MS430DS0.json · STATUS_LMM_MASSE"
+          },
+          "campos": [
+            {
+              "clave": "STAT_LMM_MASSE_WERT",
+              "etiqueta": "Caudal de aire",
+              "unidadCampo": "STAT_LMM_MASSE_EINH"
+            }
+          ]
+        },
+        "senal-mariposa": {
+          "id": "senal-mariposa",
+          "nombre": "Ángulo de mariposa",
+          "tipo": "datos en vivo",
+          "trabajo": "STATUS_DKP_WINKEL",
+          "args": "",
+          "explicacion": "Ángulo de mariposa.",
+          "ficha": {
+            "origen": "Job-Info",
+            "referencia": "docs/fichas/MS430DS0.json · STATUS_DKP_WINKEL"
+          },
+          "campos": [
+            {
+              "clave": "STAT_DKP_WINKEL_WERT",
+              "etiqueta": "Ángulo de mariposa",
+              "unidadCampo": "STAT_DKP_WINKEL_EINH"
+            }
+          ]
+        },
+        "adaptar-ralenti": {
+          "id": "adaptar-ralenti",
+          "nombre": "Reiniciar adaptación de ralentí",
+          "tipo": "adaptación",
+          "trabajo": "ADAPT_LEERLAUF_LOESCHEN",
+          "args": "",
+          "explicacion": "El actuador debe reaprender. Primera prueba en la DME de banco.",
+          "ficha": {
+            "origen": "Job-Info",
+            "referencia": "docs/fichas/MS430DS0.json · ADAPT_LEERLAUF_LOESCHEN"
           }
         }
       },

@@ -22,9 +22,9 @@ test('catálogo público no expone argumentos y no acepta nombres EDIABAS como a
  const v=publicCatalog();
  a.deepEqual(v.map(m=>m.id),['motor','cuadro','dsc','clima']);
  a.ok(v.every(m=>m.acciones.every(j=>!Object.hasOwn(j,'args')&&!Object.hasOwn(j,'disponible'))));
- a.deepEqual(v.flatMap(m=>m.acciones.map(j=>m.id+':'+j.id)),['motor:identificar','motor:leer-averias']);
+ a.deepEqual(v.flatMap(m=>m.acciones.map(j=>m.id+':'+j.id)),['motor:identificar','motor:leer-averias','motor:borrar-averias','motor:datos-vivo','motor:adaptar-ralenti']);
  a.ok(v.every(m=>m.pendientes.length>0&&m.pendientes.every(x=>typeof x.nombre==='string'&&typeof x.falta==='string'&&!Object.hasOwn(x,'trabajo'))));
- a.ok(Object.values(modules.motor.acciones).every(x=>x.ficha.origen==='Job-Info'&&x.ficha.referencia.startsWith('docs/tool32-ms43-ms42.md#')));
+ a.ok(Object.values(modules.motor.acciones).every(x=>x.ficha.origen==='Job-Info'&&x.ficha.referencia==='docs/fichas/MS430DS0.json · '+x.trabajo));
  const {w}=fixture();
  await a.rejects(w.action(request('FS_LOESCHEN')),/fuera del catálogo/);
  await a.rejects(w.action(request('identificar',{modulo:'../MS430DS0'})),/no permitido/);
@@ -58,7 +58,7 @@ test('no se puede usar una copia de otro módulo, destino, modo o sesión',async
  await w.action(request('identificar',{modulo:'cuadro',destino:'banco'}));
  await a.rejects(w.action(request('borrar-averias')),/copia íntegra/);
  await a.rejects(w.action(request('borrar-averias',{destino:'banco'})),/Identifica primero/);
- await a.rejects(w.action(request('borrar-averias',{modo:'fisico'})),/no|pendiente|verificar/i);
+ await a.rejects(w.action(request('borrar-averias',{modo:'fisico'})),/copia/);
  const other=makeWorkshop({catalog:modules,runCatalog:a.fail,store});await a.rejects(other.action(request('borrar-averias')),/Identifica primero/);
 });
 test('CSV recibe muestras con unidades y frecuencia real, nunca ejecuta otro trabajo',async()=>{
@@ -118,7 +118,7 @@ test('servidor Rev 6: panel, módulos, banco, idioma, sesión y límites de ruta
 test('puente genérico conserva conjunto 0 y textos alemanes; el catálogo bloquea escrituras sin ficha',async()=>{
  const b=require('../escritorio/ediabas-rev6.cjs'),{physicalAction}=require('../escritorio/catalogo-rev6.cjs');
  const pending=physicalAction('motor','identificar');a.equal(pending.job,'IDENT');a.equal(pending.args,'');
- await a.rejects(b.runCatalog('motor','borrar-averias'),/pendiente de ficha/);
+ await a.rejects(b.runCatalog('motor','adaptar-mariposa'),/pendiente de ficha/);
  await a.rejects(b.runCatalog('motor','identificar','otro argumento'),/argumentos/);
  const sample={unit:pending.sgbd,job:'IDENT',lastSet:2,rows:[{set:0,campos:{VARIANTE:pending.sgbd}},{set:1,campos:{}},{set:2,campos:{JOB_STATUS:'OKAY',VIN:'secreto',F_ORT_TEXT:'Lambdasonde sporadisch'}}],statuses:[{set:2,valor:'OKAY'}],complete:true,error:0};
  const d=b.sanitizePayload(sample,pending);a.deepEqual(d.rows.map(r=>r.set),[0,1,2]);a.equal(d.rows[2].campos.F_ORT_TEXT,'Lambdasonde sporadisch');
@@ -129,6 +129,52 @@ test('FS_LESEN físico usa directamente la ficha sin pedir IDENT, ventana o copi
  const calls=[];const {w,store}=fixture({run:(m,j)=>{calls.push([m,j]);return realResponse('FS_LESEN','OKAY',{F_ANZ_NR:'0'});}});
  const result=await w.action(request('leer-averias',{modo:'fisico'}));
  a.deepEqual(calls,[['motor','leer-averias']]);a.deepEqual(result.averias,[]);a.equal(store.copias,0);
- for(const j of ['datos-vivo','borrar-averias','iniciar-csv','adaptar-mariposa'])await a.rejects(w.action(request(j,{modo:'fisico'})),/pendiente de ficha/);
+ for(const j of ['adaptar-mariposa','leer-memoria'])await a.rejects(w.action(request(j,{modo:'fisico'})),/pendiente de ficha/);
  a.equal(calls.length,1);
+});
+
+test('catálogo generado usa solo fichas con huella, y excluye argumentos sin valores conocidos',()=>{
+ const path=require('node:path'),f=require('node:fs'),gen=require('../herramientas/catalogo-desde-fichas.cjs');
+ const root=path.join(__dirname,'..'),doc=f.readFileSync(path.join(root,'docs/tool32-ms43-ms42.md'),'utf8');
+ const ficha=require('../docs/fichas/MS430DS0.json'), compiled=gen.generar(root);
+ a.deepEqual(compiled.omitidos,[]);a.deepEqual(compiled.catalogo.modulos.motor.acciones,modules.motor.acciones);
+ const drift=structuredClone(ficha);drift.trabajos.find(x=>x.nombre==='FS_LOESCHEN').argumentos.push({nombre:'SIN_DOCUMENTAR',tipo:'int',comentario:''});
+ const blocked=gen.generarMotor(drift,doc,modules.motor);
+ a.equal(blocked.acciones['borrar-averias'],undefined);
+ a.ok(blocked.omitidos.some(x=>x.nombre==='Borrar averías'));
+ a.throws(()=>gen.generarMotor({...ficha,sha256:'A'.repeat(64)},doc,modules.motor),/SHA-256/);
+});
+test('borrado habilitado por ficha: no ocurre en coche antes del banco; en banco archiva antes y después',async()=>{
+ const log=[];let deleted=false;
+ const run=(m,j)=>{
+  log.push(j);
+  if(j==='identificar')return realResponse('IDENT','OKAY',{ID_BMW_NR:'1234567'});
+  if(j==='borrar-averias'){deleted=true;return realResponse('FS_LOESCHEN');}
+  const out=realResponse('FS_LESEN','OKAY',{F_ANZ_NR:deleted?'0':'1'});
+  if(!deleted)out.rows.push({set:3,campos:{F_ORT_NR:'17',F_ORT_TEXT:'Lambdasonde sporadisch'}});
+  return out;
+ };
+ const first=fixture({run});
+ await first.w.action(request('identificar',{modo:'fisico'}));
+ await a.rejects(first.w.action(request('borrar-averias',{modo:'fisico'})),/primera escritura.*banco/);
+ a.ok(!log.includes('borrar-averias'));
+ const f=fixture({run});let proof;
+ f.store.registrarBanco=x=>{proof=x;};
+ await f.w.action(request('identificar',{modo:'fisico',destino:'banco'}));
+ const result=await f.w.action(request('borrar-averias',{modo:'fisico',destino:'banco'}));
+ a.deepEqual(log.slice(-4),['identificar','leer-averias','borrar-averias','leer-averias']);
+ a.equal(result.antes.length,1);a.deepEqual(result.despues,[]);a.ok(result.despuesArchivo);
+ a.equal(f.store.archivos,2);a.equal(proof.prueba.exito,true);
+ proof=null;
+ await f.w.action(request('borrar-averias',{modo:'fisico',destino:'banco'}));
+ a.equal(proof,null);
+});
+test('datos reales en vivo conservan unidades provenientes de cada resultado del PRG',async()=>{
+ const called=[];
+ const {w}=fixture({run:(m,j)=>{
+  called.push(j);const x=modules.motor.acciones[j],c=x.campos[0];
+  return realResponse(x.trabajo,'OKAY',{[c.clave]:'12.3',[c.unidadCampo]:j==='datos-vivo'?'1/min':'unidad EDIABAS'});
+ }});
+ const result=await w.action(request('datos-vivo',{modo:'fisico'}));
+ a.equal(called.length,5);a.equal(result.lectura.length,5);a.equal(result.lectura[0].unidad,'rpm');a.equal(result.lectura[4].unidad,'unidad EDIABAS');
 });

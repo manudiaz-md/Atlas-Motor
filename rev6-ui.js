@@ -98,7 +98,8 @@ function report(s,r){
   if(Number.isFinite(r.hz))s.live.append(node('p','Frecuencia real: '+new Intl.NumberFormat('es-ES',{maximumFractionDigits:2}).format(r.hz)+' Hz','muted'));
   else s.live.append(node('p','Frecuencia real: esperando más muestras.','muted'));
  }
- if(r.archivo)s.capture.textContent='Archivo guardado: '+fmt(r.archivo);
+ if(r.archivo)s.capture.textContent='Archivo guardado: '+fmt(r.archivo)+(r.despuesArchivo?' · Después: '+fmt(r.despuesArchivo):'');
+ if(r.mensaje&&r.modo==='fisico')s.notice.textContent=r.mensaje;
 }
 async function action(s,id,confirmed=false){
  if(busy)return false;
