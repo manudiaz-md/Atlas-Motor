@@ -20,6 +20,8 @@ const t = (name, description, inputSchema = schema(), propuesta = false) => ({
   annotations: { readOnlyHint: !propuesta, destructiveHint: false, openWorldHint: false },
 });
 const tools = [
+  t('comprobar-instalacion', 'Resumen local de instalación, sin instalar, arrancar herramientas ni leer el coche.'),
+  t('informe-vehiculo', 'Resumen del vehículo simulado o de evidencia ya aportada; no ejecuta diagnósticos físicos.'),
   t('estado-conexion', 'Estado local del agente. En esta fase las lecturas son simuladas.'),
   t('identificar-modulo', 'Identificación simulada y copia de la sesión.', schema({ modulo })),
   t('leer-averias', 'Lee averías simuladas; nunca borra.', schema({ modulo })),
@@ -229,6 +231,8 @@ prompts.push(
     },
   ],
 );
+
+prompts.push(...[["puesta-en-marcha","Puesta en marcha","Revisa en solo lectura qué partes de TITÁN están disponibles y qué falta.","Consulta comprobar-instalacion sin argumentos. Resume qué está comprobado, qué queda pendiente y qué puede revisar la persona en TITÁN. No instales nada, no ejecutes herramientas BMW ni conectes con un vehículo. La IA externa necesita internet. Si no está disponible, abre la guía sin conexión de TITÁN y sigue sus comprobaciones locales en orden. No pidas credenciales ni un PIN."],["informe-diagnostico-vehiculo","Informe y diagnóstico del vehículo","Resume la evidencia que ya está disponible y prioriza las siguientes comprobaciones.","Consulta informe-vehiculo sin argumentos. Separa observaciones registradas, hipótesis y datos que faltan. Indica si el origen es simulación o captura aportada; no confundas ninguno con una lectura nueva del coche. No borres averías ni pidas escritura, PIN o bastidor. La IA externa necesita internet. Sin conexión, abre la guía sin conexión de TITÁN y usa el resumen local o la captura disponible; deja lo que no se pueda verificar como pendiente."]].map(([name, title, description, texto]) => ({ name, title, description, arguments: [], texto })));
 
 function valid(s, v) {
   if (!s) return false;

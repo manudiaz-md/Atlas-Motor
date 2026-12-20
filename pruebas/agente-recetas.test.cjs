@@ -22,7 +22,7 @@ test('recetas: seis prompts locales con los títulos exactos y sin incluir el cu
  const {call,initialized}=await open('local');
  assert.deepEqual(initialized.result.capabilities.prompts,{listChanged:false});
  const listed=await call(request(2,'prompts/list'));
- assert.deepEqual(listed.result.prompts.map(p=>[p.name,p.title]),expected);
+ assert.deepEqual(listed.result.prompts.map(p=>[p.name,p.title]),[...expected,['puesta-en-marcha','Puesta en marcha'],['informe-diagnostico-vehiculo','Informe y diagnóstico del vehículo']]);
  for(const p of listed.result.prompts){
   assert.deepEqual(p.arguments,[]);assert.ok(p.description);assert.equal(Object.hasOwn(p,'texto'),false);
   const loaded=await call(request(p.name,'prompts/get',{name:p.name,arguments:{}}));
