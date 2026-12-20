@@ -58,8 +58,20 @@ async function recogerVehiculo({
         });
         if (accion === 'identificar') {
           if (!data?.identidad) throw Error('El módulo no devolvió una identificación.');
-          m.identificacion = { ...data.identidad };
-          if (data.variante) m.identificacion.Variante = data.variante;
+          const keys = new Set([
+            'ID_BMW_NR',
+            'ID_HW_NR',
+            'ID_SW_NR',
+            'ID_COD_INDEX',
+            'ID_DIAG_INDEX',
+          ]);
+          m.identificacion = Object.fromEntries(
+            (Array.isArray(data.identidad)
+              ? data.identidad.map((x) => [x?.clave, x?.valor])
+              : Object.entries(data.identidad)
+            ).filter(([k, v]) => keys.has(k) && ['string', 'number'].includes(typeof v)),
+          );
+          if (typeof data.variante === 'string') m.identificacion.variante = data.variante;
           m.copia = data.copia;
           m.estado = 'ok';
         } else if (accion === 'leer-averias') {
@@ -84,6 +96,11 @@ async function recogerVehiculo({
       m.motivo = errores.join(' ');
     }
   }
-  return { origen: modo === 'demo' ? 'Simulación' : 'Lectura física', modulos };
+  const motor = modulos.find((x) => x.id === 'motor');
+  return {
+    origen: modo === 'demo' ? 'demo' : 'fisico',
+    modulos,
+    ...(motor?.datosVivos ? { motor: { datosVivos: motor.datosVivos } } : {}),
+  };
 }
 module.exports = { recogerVehiculo };

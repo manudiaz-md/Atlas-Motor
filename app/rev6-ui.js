@@ -806,6 +806,7 @@ byId('update').addEventListener('click', async () => {
   p.textContent = 'Comprobando cable y configuración local…';
   try {
     const data = await post('/estado');
+    pintarPasos(data);
     cablePresent = typeof data.k === 'boolean' ? data.k : null;
     syncHeader();
     p.textContent =
@@ -959,7 +960,12 @@ function syncHeader() {
   byId('dashboard-cable').textContent = c.textContent;
   // The physical state endpoint does not return a battery measurement.
   // Never reuse a demo value or a user-declared threshold as a measured voltage.
-  byId('dashboard-bateria').textContent = 'Sin medición verificada';
+  const bateria =
+    currentMode() === 'fisico' && conexionMedida?.tension?.origen === 'medida'
+      ? String(conexionMedida.tension.valor).replace('.', ',') + ' V'
+      : null;
+  byId('dashboard-bateria').textContent = bateria ?? 'Sin medición verificada';
+  if (bateria) byId('chip-tension').textContent = 'Batería ' + bateria;
   byId('leer-todo').disabled = busy || !!activeRead || availableReads().length === 0;
 }
 function showTask(label, percent = null, stop = false) {
@@ -1142,6 +1148,147 @@ async function readAllModules() {
     dashboard();
   }
 }
+
+let arranqueTimer,
+  generandoInforme = false,
+  conexionMedida = null;
+function pintarPasos(d) {
+  const box = byId('asistente-pasos');
+  if (!d?.asistente || !box) return;
+  conexionMedida = d;
+  box.replaceChildren();
+  for (const p of d.asistente.pasos) {
+    const row = node('li', null, 'field');
+    row.append(
+      node('strong', p.detalle),
+      node(
+        'span',
+        p.estado === 'ok' ? 'Comprobado' : p.estado === 'error' ? 'Revisar' : 'Pendiente',
+        'chip ' + (p.estado === 'ok' ? 'ok' : p.estado === 'error' ? 'warning' : 'unread'),
+      ),
+    );
+    if (p.solucion) row.append(node('p', p.solucion, 'muted'));
+    box.append(row);
+  }
+  volts.readOnly = d.tension?.origen === 'medida';
+  if (volts.readOnly) volts.value = d.tension.valor;
+  byId('chip-contacto').textContent =
+    d.contacto === true
+      ? 'Contacto puesto'
+      : d.contacto === false
+        ? 'Contacto quitado'
+        : 'Contacto sin dato';
+  syncHeader();
+}
+function mostrarArranque(d) {
+  const iva = d?.iaConectada === true;
+  byId('arranque-ia').hidden = !iva;
+  byId('arranque-html').hidden = iva;
+  if (!iva && !byId('arranque-marco').getAttribute('src'))
+    byId('arranque-marco').src = '/Primeros%20pasos.html';
+}
+async function consultarArranque(intentos = 15) {
+  try {
+    const d = await post('/primeros-pasos/estado');
+    mostrarArranque(d);
+    if (d?.agenteDisponible && !d.iaConectada && intentos > 1)
+      arranqueTimer = setTimeout(() => consultarArranque(intentos - 1), 2000);
+  } catch {
+    mostrarArranque(null);
+  }
+}
+async function descargarInforme(archivo) {
+  const r = await fetch('/informes/archivo', {
+    method: 'POST',
+    headers: { 'X-Session': key, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ archivo }),
+  });
+  if (!r.ok) throw Error('No se pudo abrir el archivo de esta sesión.');
+  const url = URL.createObjectURL(await r.blob()),
+    a = node('a');
+  a.href = url;
+  a.download = archivo;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+function pintarDescargas(files) {
+  const box = byId('informe-descargas');
+  box.replaceChildren();
+  for (const [type, archivo] of Object.entries(files)) {
+    if (!['html', 'pdf'].includes(type) || typeof archivo !== 'string') continue;
+    const link = button(
+      'Descargar ' + type.toUpperCase(),
+      async () => {
+        try {
+          await descargarInforme(archivo);
+        } catch (e) {
+          byId('informe-resultado').textContent = errText(e);
+        }
+      },
+      true,
+    );
+    link.title = archivo;
+    box.append(link);
+  }
+}
+async function pedirInforme(tipo) {
+  if (busy || generandoInforme || activeRead) return;
+  const estado = byId('informe-resultado');
+  const fisico = tipo === 'vehiculo' && currentMode() === 'fisico';
+  if (fisico && !agreedPhysical) {
+    location.hash = 'ajustes';
+    byId('aviso-sesion').textContent = 'Confirma primero la conexión física.';
+    return;
+  }
+  if (
+    fisico &&
+    !(await requestConfirm(
+      'Informe de solo lectura',
+      'TITÁN leerá los módulos uno a uno y guardará el informe en este equipo. No borrará averías ni cambiará el coche.',
+    ))
+  )
+    return;
+  generandoInforme = true;
+  const controls = [...document.querySelectorAll('[data-informe]')];
+  for (const b of controls) b.disabled = true;
+  byId('informe-descargas').replaceChildren();
+  lock(true);
+  location.hash = 'informes';
+  estado.textContent =
+    tipo === 'vehiculo'
+      ? 'Generando el informe del vehículo en solo lectura.'
+      : 'Comprobando la conexión local.';
+  const progress = setTimeout(
+    () => showTask(tipo === 'vehiculo' ? 'Generando informe del vehículo' : 'Comprobando conexión'),
+    2000,
+  );
+  try {
+    const body =
+      tipo !== 'vehiculo'
+        ? null
+        : {
+            modo: currentMode(),
+            destino: target.value,
+            tension: currentMode() === 'demo' ? 12.6 : ssTension(),
+            cargador: charger.checked,
+            confirmado: fisico,
+          };
+    pintarDescargas(await post('/informes/' + tipo, body));
+    estado.textContent = 'Informe guardado en este equipo. Puedes descargar el HTML o el PDF.';
+  } catch (e) {
+    estado.textContent = errText(e);
+  } finally {
+    clearTimeout(progress);
+    showTask('');
+    generandoInforme = false;
+    lock(false);
+    for (const b of controls) b.disabled = false;
+  }
+}
+function ssTension() {
+  return volts.value === '' ? null : Number(volts.value);
+}
+
 byId('leer-todo').addEventListener('click', readAllModules);
 byId('tarea-detener').addEventListener('click', () => {
   if (!activeRead) return;
@@ -1157,3 +1304,8 @@ dashboard();
 document.querySelector('[data-abrir-vivo]').addEventListener('click', () => {
   window.setTimeout(() => byId('tab-motor-vivo')?.click(), 0);
 });
+
+for (const b of document.querySelectorAll('[data-informe]'))
+  b.addEventListener('click', () => pedirInforme(b.dataset.informe));
+window.addEventListener('pagehide', () => clearTimeout(arranqueTimer));
+void consultarArranque();
