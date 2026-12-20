@@ -21,7 +21,7 @@ const options = {
 };
 function demoActions(moduleId) {
   if (esGrupoSimulado(moduleId)) {
-    const ids = moduleId === 'confort' ? ['identificar', 'leer-averias'] : ['identificar'];
+    const ids = ['identificar', 'leer-averias'];
     return Object.fromEntries(ids.map((id) => [id, { ...common[id], id }]));
   }
   if (!Object.hasOwn(options, moduleId)) return {};

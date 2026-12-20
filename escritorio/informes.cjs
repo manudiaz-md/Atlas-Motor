@@ -10,7 +10,7 @@ const {
   faultFrequency,
 } = require('../app/averias-taller.js');
 const { textoTension } = require('./primeros-pasos.cjs');
-const { semanaBorrado, perfilGm5, linGm5 } = require('./recoger-vehiculo.cjs');
+const { semanaBorrado, perfilGm5 } = require('./recoger-vehiculo.cjs');
 const TITULOS = { vehiculo: 'Informe del vehículo', conexion: 'Informe de conexión' };
 const NOMBRE_SEGURO =
   /^\d{4}-\d{2}-\d{2} \d{4} Informe (?:del vehículo|de conexión)(?: \((?:[2-9]|[1-9]\d+)\))?\.(?:html|pdf)$/;
@@ -106,20 +106,9 @@ function detalles(x, modulo, ahora) {
   const especial = ['luces', 'confort'].includes(modulo);
   const fecha = semanaBorrado({ semana: d.ID_DATUM_KW, ano: d.ID_DATUM_JAHR }, ahora);
   return [
-    [especial ? 'SGBD resuelto' : 'Variante', d.variante ?? d.VARIANTE],
-    ...(especial
-      ? [
-          ['Origen de la variante', d.origenVariante],
-          ['Variante del módulo (ID_VARIANTE)', d.ID_VARIANTE],
-          ['Índice de codificación (ID_COD_INDEX)', d.ID_COD_INDEX],
-        ]
-      : []),
-    ...(modulo === 'confort'
-      ? [
-          ['Perfil de GM5', perfilGm5(d.ID_VARIANTE)],
-          ['LIN', linGm5(d.ID_VARIANTE)],
-        ]
-      : []),
+    [especial ? 'Referencia de diagnóstico' : 'Variante', d.variante ?? d.VARIANTE],
+    ...(modulo === 'confort' ? [['Tipo de módulo', perfilGm5(d.ID_VARIANTE)]] : []),
+    ...(especial ? [['Índice de codificación', d.ID_COD_INDEX]] : []),
     ['Número de pieza', d.numeroPieza ?? d.numeroBMW ?? d.ID_BMW_NR],
     ['Hardware', d.hardware ?? d.numeroHW ?? d.ID_HW_NR],
     ['Software', d.software ?? d.numeroSW ?? d.ID_SW_NR],
@@ -147,7 +136,7 @@ function moduloComparable(m) {
     averias:
       Array.isArray(m.averias) &&
       m.averias.length <= 120 &&
-      (m.averias.length > 0 || respuesta === 'Respondió')
+      (m.averias.length > 0 || ['Respondió', 'Respuesta parcial'].includes(respuesta))
         ? m.averias.length
         : null,
     sha256: copia.verificada === true && SHA.test(huella) ? huella : null,
@@ -268,7 +257,14 @@ function prepararVehiculo(entrada, ahora, cambiosPrevios = []) {
 
     const averias = sortFaults(lista(m.averias));
     const partes = new Map();
-    const lineas = ['Estado: ' + situacion, ...detalles(m.identificacion ?? m.ident, m.id)];
+    const identidad = objeto(m.identificacion ?? m.ident);
+    const lineas = ['Estado: ' + situacion, ...detalles(identidad, m.id)];
+    if (['luces', 'confort'].includes(m.id)) {
+      for (const clave of ['origenVariante', 'ID_VARIANTE', 'ID_COD_INDEX']) {
+        const dato = limpiar(identidad[clave]);
+        if (dato) anexo.push(nombre + ' · ' + clave + ': ' + dato);
+      }
+    }
     if (m.id === 'confort' && Array.isArray(m.averias)) {
       const fechaBorrado = semanaBorrado(m.metaAverias, ahora);
       lineas.push(
@@ -291,6 +287,11 @@ function prepararVehiculo(entrada, ahora, cambiosPrevios = []) {
       lineas.push('Copia comprobada (SHA-256): ' + copia.sha256);
     if (Array.isArray(m.averias)) {
       lecturasAverias++;
+      const sinConfirmar =
+        m.id === 'luces' &&
+        (m.estadoLecturaAverias !== 'verificada en el coche' ||
+          origenComparable(origen) !== 'fisico');
+      if (sinConfirmar) lineas.push('Lectura de averías: sin confirmar en el coche.');
       if (!averias.length) lineas.push('Sin averías registradas.');
       for (const a of averias) {
         const f = objeto(a),
@@ -416,7 +417,7 @@ function prepararVehiculo(entrada, ahora, cambiosPrevios = []) {
     ]);
   if (pendientes.length) seccion(doc, 'Pendiente', pendientes);
   if (anexo.length) {
-    seccion(doc, 'Anexo técnico · texto original de BMW', anexo);
+    seccion(doc, 'Anexo técnico · datos y texto original de BMW', anexo);
     doc.secciones.at(-1).tecnica = true;
   }
   return doc;

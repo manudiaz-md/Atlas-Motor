@@ -266,6 +266,22 @@ function makeWorkshop({
   function provenance(r, m, s) {
     return { sesion, modo: r.modo, modulo: m.id, variante: s.variante, destino: r.destino };
   }
+  function copiarLecturaLsz(r, m, variante, datos) {
+    const p = provenance(r, m, { variante });
+    const copia = store.guardarCopia({ ...p, datos });
+    if (!store.verificarCopia({ ...p, ref: copia }))
+      refuse('La lectura de Luces no se pudo guardar con una copia comprobada.', 502);
+    store.registrar({
+      fecha: stamp(),
+      modo: r.modo,
+      modulo: m.id,
+      variante,
+      trabajo: 'copia automática',
+      resultado: 'guardada',
+      archivo: copia.archivo,
+    });
+    return copia;
+  }
   function stamp() {
     return new Date(clock()).toISOString();
   }
@@ -454,6 +470,11 @@ function makeWorkshop({
             if (!fallo) {
               intentosAllBlocks.push({ valor, estado: 'correcto', error: null });
               const variante = lsz.varianteRespuesta(data);
+              // Copia de lectura únicamente: no autoriza escrituras ni sustituye un IDENT.
+              const copia = copiarLecturaLsz(r, m, variante, {
+                identificacion: { variante, alcance: 'solo averías, sin IDENT' },
+                averias: data.rows,
+              });
               store.registrar({ ...audit, resultado: 'lectura verificada', variante });
               return {
                 ...answer,
@@ -462,6 +483,7 @@ function makeWorkshop({
                 grupo: lsz.grupo,
                 origenVariante: 'resolución por grupo EDIABAS',
                 estadoLectura: 'verificada en el coche',
+                copia,
                 intentosAllBlocks,
               };
             }
@@ -539,16 +561,20 @@ function makeWorkshop({
               if (modo === 'fisico' && Object.hasOwn(list, id))
                 datos[role] = (await execute(m, list[id], r, s)).rows;
             }
-            s.copia = store.guardarCopia({ ...provenance(r, m, s), datos });
-            store.registrar({
-              fecha: stamp(),
-              modo,
-              modulo,
-              variante: s.variante,
-              trabajo: 'copia automática',
-              resultado: 'guardada',
-              archivo: s.copia.archivo,
-            });
+            s.copia =
+              m.id === 'luces'
+                ? copiarLecturaLsz(r, m, variant, datos)
+                : store.guardarCopia({ ...provenance(r, m, s), datos });
+            if (m.id !== 'luces')
+              store.registrar({
+                fecha: stamp(),
+                modo,
+                modulo,
+                variante: s.variante,
+                trabajo: 'copia automática',
+                resultado: 'guardada',
+                archivo: s.copia.archivo,
+              });
             result.averias = parsed;
           }
           return { ...result, copia: s.copia };
@@ -557,15 +583,32 @@ function makeWorkshop({
           const datos = await execute(m, a, r, s);
           const deGrupo = datos.variantSource === 'grupo-simulado';
           const meta = deGrupo ? metaAveriasGrupo(datos) : null;
+          const averias = faults(datos, deGrupo);
+          let copia = s.copia;
+          if (m.id === 'luces' && modo === 'demo') {
+            const id = await execute(m, list.identificar, r, s);
+            if (id.resolvedVariant !== datos.resolvedVariant)
+              refuse('La variante de Luces cambió durante la lectura.', 502);
+            copia = copiarLecturaLsz(r, m, datos.resolvedVariant, {
+              identificacion: id.rows,
+              averias: datos.rows,
+            });
+            s.copia = copia;
+            s.identidad = identity(id);
+            s.variante = id.resolvedVariant;
+          }
           return {
             ...answer,
             variante: datos.resolvedVariant ?? s.variante ?? m.sgbd,
-            averias: faults(datos, deGrupo),
+            averias,
+            ...(m.id === 'luces' && modo === 'demo'
+              ? { estadoLectura: 'sin confirmar en el coche' }
+              : {}),
             ...(deGrupo
               ? { origenVariante: 'resolución por grupo simulada', grupo: datos.grupo }
               : {}),
             ...(meta ? { metaAverias: meta } : {}),
-            copia: s.copia,
+            copia,
           };
         }
         if (accion === 'iniciar-csv') {

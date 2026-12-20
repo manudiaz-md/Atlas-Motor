@@ -25,8 +25,8 @@ const store = () => ({
   guardarCopia(v) {
     return { archivo: 'copias/demo.json', sha256: 'simulada', modulo: v.modulo };
   },
-  verificarCopia() {
-    return false;
+  verificarCopia({ ref }) {
+    return ref?.sha256 === 'simulada';
   },
 });
 const noBridge = () => assert.fail('Los grupos no pueden tocar el puente físico.');
@@ -64,8 +64,12 @@ test('los cuatro SGBD se resuelven desde su nombre de grupo en simulación, nunc
         assert.equal(f.averias.length, 1);
         assert.deepEqual(f.metaAverias, { semana: 5, ano: 2024 });
       } else {
-        assert.equal(r.averias, undefined);
-        await assert.rejects(w.action(req(modulo, 'leer-averias')), /pendiente de ficha/);
+        assert.ok(r.copia);
+        assert.equal(r.averias.length, variante === 'LSZ' ? 0 : 1);
+        const f = await w.action(req(modulo, 'leer-averias'));
+        assert.equal(f.estadoLectura, 'sin confirmar en el coche');
+        assert.equal(f.averias.length, variante === 'LSZ' ? 0 : 1);
+        assert.ok(f.copia);
       }
     }
   }
@@ -100,7 +104,7 @@ test('rechaza variante ajena, huella alterada, ruta arbitraria, modo físico y e
     assert.throws(() => physicalAction(k, 'identificar'), /pendiente de ficha/);
   }
   assert.deepEqual(Object.keys(demoActions('confort')), ['identificar', 'leer-averias']);
-  assert.deepEqual(Object.keys(demoActions('luces')), ['identificar']);
+  assert.deepEqual(Object.keys(demoActions('luces')), ['identificar', 'leer-averias']);
   assert.equal(
     await leerGrupoSimulado({
       modulo: modules.confort,
@@ -139,7 +143,7 @@ test('panel HTTP: IDENT luces y lectura GM5 por su ruta habitual son simulados, 
   const html = await (await fetch(url)).text();
   const visible = JSON.parse(/id="rev6-catalog">([^<]+)</.exec(html)[1]);
   for (const [id, permitidas] of [
-    ['luces', ['identificar']],
+    ['luces', ['identificar', 'leer-averias']],
     ['confort', ['identificar', 'leer-averias']],
   ]) {
     const acciones = visible.find((m) => m.id === id).acciones.filter((a) => a.demo);
@@ -147,7 +151,15 @@ test('panel HTTP: IDENT luces y lectura GM5 por su ruta habitual son simulados, 
       acciones.map((a) => a.id),
       permitidas,
     );
-    assert.ok(acciones.every((a) => a.demo && a.soloSimulacion && a.fisico === false));
+    assert.ok(
+      acciones.every(
+        (a) =>
+          a.demo &&
+          (id === 'luces' && a.id === 'leer-averias'
+            ? a.fisico && !a.soloSimulacion
+            : a.soloSimulacion && a.fisico === false),
+      ),
+    );
   }
   const key = html.match(/data-session="([a-f0-9]{64})"/)?.[1] ?? html.match(/[a-f0-9]{64}/)?.[0];
   const post = async (data) => {

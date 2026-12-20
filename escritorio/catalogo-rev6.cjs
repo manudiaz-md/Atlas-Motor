@@ -125,28 +125,25 @@ function publicCatalog() {
       .map(({ id, nombre, tipo, explicacion }) => ({ id, nombre, tipo, explicacion }))
       .concat(
         esGrupoSimulado(m.id)
-          ? Object.values(demoActions(m.id)).map((a) => ({
-              ...a,
-              demo: true,
-              fisico: false,
-              soloSimulacion: true,
-              explicacion: 'Lectura de ejemplo. No se conecta al coche.',
-            }))
-          : [],
-        m.id === 'luces'
-          ? [
-              {
-                id: 'leer-averias',
-                nombre: 'Leer averías LSZ',
-                tipo: 'lectura',
-                demo: false,
-                fisico: true,
-                soloSimulacion: false,
-                estadoLectura: 'sin confirmar en el coche',
-                explicacion:
-                  'Solo lectura por el grupo LSZ. Los valores ALL_BLOCKS siguen sin confirmar en el coche.',
-              },
-            ]
+          ? Object.values(demoActions(m.id)).map((a) => {
+              if (m.id === 'luces' && a.id === 'leer-averias')
+                return {
+                  ...a,
+                  nombre: 'Leer averías LSZ',
+                  demo: true,
+                  fisico: true,
+                  soloSimulacion: false,
+                  estadoLectura: 'sin confirmar en el coche',
+                  explicacion: 'Lectura de averías de Luces, sin confirmar en el coche.',
+                };
+              return {
+                ...a,
+                demo: true,
+                fisico: false,
+                soloSimulacion: true,
+                explicacion: 'Lectura de ejemplo. No se conecta al coche.',
+              };
+            })
           : [],
       ),
     candidatas: m.variantes.map(({ sgbd }) => ({

@@ -20,18 +20,12 @@ function perfilGm5(valor) {
   const v = typeof valor === 'string' ? valor.trim().toUpperCase() : '';
   return (
     {
-      ZKE5_LOW: 'Básico',
-      ZKE5_HIGH: 'Confort',
-      ZKE5_LOW_LIN: 'Básico con LIN',
-      ZKE5_HIGH_LIN: 'Confort con LIN',
-    }[v] ?? 'No determinado'
+      ZKE5_LOW: 'básico',
+      ZKE5_HIGH: 'confort',
+      ZKE5_LOW_LIN: 'básico, con LIN',
+      ZKE5_HIGH_LIN: 'confort, con LIN',
+    }[v] ?? 'no determinado'
   );
-}
-function linGm5(valor) {
-  const v = typeof valor === 'string' ? valor.trim().toUpperCase() : '';
-  return ['ZKE5_LOW_LIN', 'ZKE5_HIGH_LIN'].includes(v)
-    ? 'Presente según ID_VARIANTE'
-    : 'No consta en la lectura';
 }
 async function recogerVehiculo({
   catalogo,
@@ -64,18 +58,19 @@ async function recogerVehiculo({
             : a.fisico !== false && a.disponible !== false && !a.soloSimulacion),
       );
     const errores = [];
-    if (!allowed('identificar')) {
+    const soloAveriasLsz =
+      m.id === 'luces' && modo === 'fisico' && !allowed('identificar') && allowed('leer-averias');
+    if (!allowed('identificar') && !soloAveriasLsz) {
       m.motivo = 'Identificación pendiente de ficha.';
       continue;
     }
+    if (soloAveriasLsz) errores.push('Identificación pendiente de ficha.');
     for (const accion of READS) {
       if (!allowed(accion)) {
         if (accion !== 'identificar')
           errores.push(
             accion === 'leer-averias'
-              ? m.id === 'luces'
-                ? 'Averías no leídas: falta confirmar ALL_BLOCKS.'
-                : 'Averías pendientes de ficha.'
+              ? 'Averías pendientes de ficha.'
               : 'Canales en vivo pendientes de ficha.',
           );
         continue;
@@ -92,6 +87,8 @@ async function recogerVehiculo({
         });
         if (data?.modulo !== m.id || data?.modo !== modo || data?.accion !== accion)
           throw Error('Se descartó una respuesta que no corresponde a este módulo y trabajo.');
+        if (/^[A-Fa-f0-9]{64}$/.test(data.copia?.sha256 ?? ''))
+          m.copia = { sha256: data.copia.sha256, verificada: true };
         if (accion === 'identificar') {
           if (!data?.identidad) throw Error('El módulo no devolvió una identificación.');
           const keys = new Set([
@@ -113,12 +110,20 @@ async function recogerVehiculo({
           if (typeof data.variante === 'string') m.identificacion.variante = data.variante;
           if (['confort', 'luces'].includes(m.id) && typeof data.origenVariante === 'string')
             m.identificacion.origenVariante = data.origenVariante;
-          if (/^[A-Fa-f0-9]{64}$/.test(data.copia?.sha256 ?? '') && data.modo === modo)
-            m.copia = { sha256: data.copia.sha256, verificada: true };
           m.estado = 'ok';
         } else if (accion === 'leer-averias') {
           if (!Array.isArray(data?.averias))
             throw Error('El módulo no devolvió averías en formato compatible.');
+          if (m.id === 'luces') {
+            m.estadoLecturaAverias =
+              modo === 'fisico' && data.estadoLectura === 'verificada en el coche'
+                ? 'verificada en el coche'
+                : 'sin confirmar en el coche';
+            if (soloAveriasLsz) {
+              m.identificacion = { variante: data.variante, origenVariante: data.origenVariante };
+              m.estado = 'parcial';
+            }
+          }
           if (m.id === 'confort') {
             const meta = semanaBorrado(data.metaAverias);
             if (meta) m.metaAverias = meta;
@@ -137,6 +142,8 @@ async function recogerVehiculo({
         if (accion === 'identificar') break;
       }
     }
+    if (['ok', 'parcial'].includes(m.estado) && !m.copia)
+      errores.push('Lectura sin copia comprobada.');
     if (errores.length) {
       if (m.estado === 'ok') m.estado = 'parcial';
       m.motivo = errores.join(' ');
@@ -144,4 +151,4 @@ async function recogerVehiculo({
   }
   return { origen: modo === 'demo' ? 'demo' : 'fisico', modulos, tension: tensionInforme };
 }
-module.exports = { recogerVehiculo, semanaBorrado, perfilGm5, linGm5 };
+module.exports = { recogerVehiculo, semanaBorrado, perfilGm5 };
