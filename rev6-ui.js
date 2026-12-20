@@ -57,18 +57,13 @@ function renderFaults(place,faults){
  }
 }
 function refresh(s){
- const demo=currentMode()==='demo';
  for(const [id,b] of s.controls){
   const definition=s.item.acciones.find(x=>x.id===id);
-  const blockedLevel=definition?.nivel===4||definition?.nivelMaximo===4||/^(?:codificaci[oó]n|programaci[oó]n|codificar|programar)$/i.test(definition?.tipo||'');
-  b.hidden=!demo&&blockedLevel||writes.has(id)&&!s.copia;
-  const available=!!definition&&(demo?definition.demo!==false:!blockedLevel&&definition.disponible===true);
-  b.disabled=busy||!available;
-  if(!available)b.title=asText(definition?.explicacion)||'Trabajo pendiente de comprobar en el catálogo.';
-  else b.removeAttribute('title');
+  b.hidden=writes.has(id)&&!s.copia;
+  b.disabled=busy;
+  if(definition?.explicacion)b.title=definition.explicacion;else b.removeAttribute("title");
  }
- const definition=s.item.acciones.find(x=>x.id==='datos-vivo');
- const canLive=!!definition&&(demo?definition.demo!==false:definition.disponible===true);
+ const canLive=s.item.acciones.some(x=>x.id==='datos-vivo');
  for(const b of [s.play,s.startCsv])b.disabled=busy||!canLive;
  s.stop.disabled=!s.playing;s.saveCsv.disabled=busy||!s.recording;
 }
@@ -178,7 +173,14 @@ function makeSection(item,index){
  s.startCsv=button('Grabar CSV',()=>action(s,'iniciar-csv'),true);
  s.saveCsv=button('Guardar CSV',()=>action(s,'guardar-csv'),true);
  line.append(s.play,s.stop,s.startCsv,s.saveCsv);
- section.append(actions,note,result,grid,line,evidence);
+ const pendientes=node('div',null,'muted');
+ if(item.pendientes?.length){
+  const ul=node('ul');for(const p of item.pendientes)ul.append(node('li',p.nombre+' · pendiente de ficha. '+p.falta));
+  pendientes.append(node('h3','Pendiente de ficha'),ul);
+ }
+ section.append(actions,note,result,grid);
+ if(item.acciones.some(a=>a.id==='datos-vivo'))section.append(line,evidence);
+ if(item.pendientes?.length)section.append(pendientes);
  if(item.banco)section.append(node('p','Pieza de banco disponible. La primera escritura de cada tipo se comprueba allí.','muted'));
  byId('modulos').append(section);states.set(item.id,s);refresh(s);
 }

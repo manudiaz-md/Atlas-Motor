@@ -21,7 +21,10 @@ function fixture(opt={}){
 test('catálogo público no expone argumentos y no acepta nombres EDIABAS como acción',async()=>{
  const v=publicCatalog();
  a.deepEqual(v.map(m=>m.id),['motor','cuadro','dsc','clima']);
- a.ok(v.every(m=>m.acciones.every(j=>!Object.hasOwn(j,'args'))));
+ a.ok(v.every(m=>m.acciones.every(j=>!Object.hasOwn(j,'args')&&!Object.hasOwn(j,'disponible'))));
+ a.deepEqual(v.flatMap(m=>m.acciones.map(j=>m.id+':'+j.id)),['motor:identificar','motor:leer-averias']);
+ a.ok(v.every(m=>m.pendientes.length>0&&m.pendientes.every(x=>typeof x.nombre==='string'&&typeof x.falta==='string'&&!Object.hasOwn(x,'trabajo'))));
+ a.ok(Object.values(modules.motor.acciones).every(x=>x.ficha.origen==='Job-Info'&&x.ficha.referencia.startsWith('docs/tool32-ms43-ms42.md#')));
  const {w}=fixture();
  await a.rejects(w.action(request('FS_LOESCHEN')),/fuera del catálogo/);
  await a.rejects(w.action(request('identificar',{modulo:'../MS430DS0'})),/no permitido/);
@@ -46,7 +49,7 @@ test('si falla el guardado o la lectura posterior del archivo, no se invoca el b
  for(const option of [{failSave:true},{verifyArchive:false}]){
   const {w,store}=fixture(option);await w.action(request('identificar'));
   await a.rejects(w.action(request('borrar-averias')),/Disco|No se guardó/);
-  a.ok(!store.reg.some(x=>x.trabajo==='FS_LOESCHEN'));
+  a.ok(!store.reg.some(x=>x.trabajo==='SIM borrar-averias'));
   a.equal((await w.action(request('leer-averias'))).averias.length,2);
  }
 });
@@ -79,7 +82,7 @@ test('JOB_STATUS distinto de OKAY conserva el texto alemán y frena la copia',as
 });
 test('lectura física rechaza menos de 12,2 V sin ejecutar el puente; programación mantiene 13,0 V con cargador',async()=>{
  const {w}=fixture();await a.rejects(w.action(request('identificar',{modo:'fisico',tension:12.1})),/12,2 V/);
- const catalog={motor:{...modules.motor,acciones:{...modules.motor.acciones,programar:{id:'programar',tipo:'programación',disponible:true}}}};
+ const catalog={motor:{...modules.motor,acciones:{...modules.motor.acciones,programar:{id:'programar',tipo:'programación'}}}};
  const advanced=fixture({catalog});
  await a.rejects(advanced.w.action(request('programar',{modo:'fisico',tension:12.9,cargador:true})),/13,0 V/);
  await a.rejects(advanced.w.action(request('programar',{modo:'fisico',tension:13.1,cargador:false})),/cargador/);
@@ -115,9 +118,17 @@ test('servidor Rev 6: panel, módulos, banco, idioma, sesión y límites de ruta
 test('puente genérico conserva conjunto 0 y textos alemanes; el catálogo bloquea escrituras sin ficha',async()=>{
  const b=require('../escritorio/ediabas-rev6.cjs'),{physicalAction}=require('../escritorio/catalogo-rev6.cjs');
  const pending=physicalAction('motor','identificar');a.equal(pending.job,'IDENT');a.equal(pending.args,'');
- await a.rejects(b.runCatalog('motor','borrar-averias'),/no habilitado/);
+ await a.rejects(b.runCatalog('motor','borrar-averias'),/pendiente de ficha/);
  await a.rejects(b.runCatalog('motor','identificar','otro argumento'),/argumentos/);
  const sample={unit:pending.sgbd,job:'IDENT',lastSet:2,rows:[{set:0,campos:{VARIANTE:pending.sgbd}},{set:1,campos:{}},{set:2,campos:{JOB_STATUS:'OKAY',VIN:'secreto',F_ORT_TEXT:'Lambdasonde sporadisch'}}],statuses:[{set:2,valor:'OKAY'}],complete:true,error:0};
  const d=b.sanitizePayload(sample,pending);a.deepEqual(d.rows.map(r=>r.set),[0,1,2]);a.equal(d.rows[2].campos.F_ORT_TEXT,'Lambdasonde sporadisch');
  a.ok(!Object.hasOwn(d.rows[2].campos,'VIN'));a.equal(d.resolvedVariant,null);
+});
+
+test('FS_LESEN físico usa directamente la ficha sin pedir IDENT, ventana o copia previa',async()=>{
+ const calls=[];const {w,store}=fixture({run:(m,j)=>{calls.push([m,j]);return realResponse('FS_LESEN','OKAY',{F_ANZ_NR:'0'});}});
+ const result=await w.action(request('leer-averias',{modo:'fisico'}));
+ a.deepEqual(calls,[['motor','leer-averias']]);a.deepEqual(result.averias,[]);a.equal(store.copias,0);
+ for(const j of ['datos-vivo','borrar-averias','iniciar-csv','adaptar-mariposa'])await a.rejects(w.action(request(j,{modo:'fisico'})),/pendiente de ficha/);
+ a.equal(calls.length,1);
 });

@@ -15,6 +15,12 @@ En Windows 10 Pro x64 de Boot Camp, abre `Abrir TITAN.cmd` desde la carpeta Rev 
 
 Parte del [inventario E46](inventario-e46-rev5.md) y de las [fichas de Tool32](tool32-ms43-ms42.md) de `IDENT` y `FS_LESEN` en MS430DS0. Las fichas no demuestran una respuesta física ni la compatibilidad de otro SGBD. Cuadro, DSC MK60 y climatización IHKA se tratan como módulos distintos. Los nombres, variantes y argumentos apuntados como candidatos no autorizan la ejecución. La primera sesión con cable alimentado sirve para contrastar fichas y respuestas; Manu revisará el catálogo antes de usar borrado, servicio o adaptaciones en el 330Ci.
 
+### Criterio de entrada
+
+El catálogo ejecutable solo contiene trabajos con ficha del propio PRG y argumentos definidos. Para MS430DS0, IDENT y FS_LESEN ya entran por las fichas Job-Info existentes: usan el SGBD fijo y no dependen de la resolución por grupo ni de marcar una aprobación en el panel. Se pueden usar por separado. Identificar guarda automáticamente la copia; la copia sigue siendo requisito para escribir, no para consultar averías.
+
+Todo lo que no tiene ficha vive en [fichas-pendientes-e46.json](../escritorio/fichas-pendientes-e46.json), como nota sin botón. La demostración usa su propio guion ficticio y no alimenta el catálogo físico. OKAY es el criterio de respuesta válido de Rev 6; el ejemplo ACK de la ficha estática no se trata como una respuesta observada ni como éxito.
+
 ## Protecciones
 
 - Solo se aceptan acciones del catálogo. No hay nombres de trabajo EDIABAS ni argumentos libres. El equipo usa K+DCAN FTDI en COM1, `EDIABAS.INI` y `OBD.INI` comprobados, huellas verificadas de PRG y `apiNET32`, y tiempo límite. No se trabaja en paralelo con programas BMW.

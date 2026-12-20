@@ -2,6 +2,7 @@
 const {randomUUID}=require('node:crypto');
 const volt=require('./voltaje.cjs');
 const gl=require('./glosario-de.json');
+const {demoActions,demoJob}=require('./simulacion-rev6.cjs');
 const SEP='traducción orientativa';
 const terms=Object.entries(gl.terminos).sort((a,b)=>b[0].length-a[0].length);
 const rx=new RegExp(String.raw`(?<![\p{L}\d])(?:`+terms.map(([k])=>k.replace(/[.*+?^\$\{\}()|[\]\\]/g,'\\$&')).join('|')+String.raw`)(?![\p{L}\d])`,'giu');
@@ -69,7 +70,7 @@ const demoFields=[
  {clave:'SIM_VELOCIDAD',etiqueta:'Velocidad',unidad:'km/h'}
 ];
 function synthetic(mod,a,state,now){
- const job=a.trabajo||({'identificar':'IDENT','leer-averias':'FS_LESEN','borrar-averias':'FS_LOESCHEN','datos-vivo':'STATUS_DEMO'}[a.id])||'SIMULACION';
+ const job=demoJob(a.id);
  const row=[{set:0,campos:{VARIANTE:mod.sgbd||mod.id}},{set:1,campos:{JOB_STATUS:'OKAY'}}];
  if(a.id==='identificar')Object.assign(row[1].campos,{ID_BMW_NR:'1234567',ID_HW_NR:'01',ID_SW_NR:'0100',ID_COD_INDEX:'02',ID_DIAG_INDEX:'03'});
  if(a.id==='leer-averias'){
@@ -101,8 +102,8 @@ function makeWorkshop({catalog,runCatalog,store,clock=Date.now}){
  function provenance(r,m,s){return {sesion,modo:r.modo,modulo:m.id,variante:s.variante,destino:r.destino};}
  function stamp(){return new Date(clock()).toISOString();}
  async function execute(m,a,r,s){
-  if(!a||r.modo==='fisico'&&a.disponible!==true)refuse('Trabajo sin verificar en el catálogo para '+m.nombre+'.');
-  const job=a.trabajo||({'identificar':'IDENT','leer-averias':'FS_LESEN','borrar-averias':'FS_LOESCHEN','datos-vivo':'STATUS_DEMO'}[a.id])||'SIMULACION';
+  if(!a)refuse('Trabajo fuera del catálogo: pendiente de ficha.');
+  const job=r.modo==='demo'?demoJob(a.id):a.trabajo;
   const base={fecha:stamp(),modo:r.modo,modulo:m.id,variante:s.variante??m.sgbd??null,trabajo:job,destino:r.destino,archivo:null};
   // Keep the audit precondition even on simulated writes.
   store.registrar({...base,resultado:'inicio'});
@@ -124,13 +125,12 @@ function makeWorkshop({catalog,runCatalog,store,clock=Date.now}){
   if(Object.keys(request).some(k=>!['modo','modulo','accion','tension','cargador','confirmado','destino'].includes(k)))refuse('No se admiten parámetros libres.',400);
   const {modo,modulo,accion,tension,cargador,confirmado,destino}=request,r=request;
   if(!['demo','fisico'].includes(modo)||!['coche','banco'].includes(destino)||typeof modulo!=='string'||!Object.hasOwn(catalog,modulo)||typeof accion!=='string')refuse('Módulo o modo no permitido.',400);
-  const m=catalog[modulo], list=m.acciones;
-  if(!Object.hasOwn(list,accion)&&!recordingIds.has(accion))refuse('Trabajo fuera del catálogo.',400);
+  const m=catalog[modulo], list=modo==='demo'?demoActions(modulo):m.acciones;
+  if(!Object.hasOwn(list,accion)&&!recordingIds.has(accion))refuse('Trabajo fuera del catálogo: pendiente de ficha.',400);
   if(modo==='fisico'&&destino==='banco'&&!m.banco)refuse('Este módulo no tiene una pieza de banco registrada.');
   const a=list[accion],s=context(r,m),writing=writeIds.has(accion);
   const tipo=a?.tipo;
-  if(modo==='fisico'&&(!recordingIds.has(accion)&&!a?.disponible||recordingIds.has(accion)&&!list['datos-vivo']?.disponible))
-   refuse(a?.explicacion||'Este trabajo todavía no está verificado en Tool32.');
+  if(recordingIds.has(accion)&&!Object.hasOwn(list,'datos-vivo'))refuse('Datos en vivo: pendiente de ficha.',400);
   if(tipo==='codificación'||tipo==='programación'||accion==='codificar'||accion==='programar'){
    if(!volt.programacion(tension,cargador))refuse('Se requieren 13,0 V o más y cargador.',422);
    refuse('Codificación y programación se desarrollan en fases posteriores.');
@@ -150,12 +150,12 @@ function makeWorkshop({catalog,runCatalog,store,clock=Date.now}){
     if(s.variante!==variant||s.binding!==binding){s.copia=null;s.samples=null;s.times=[];}
     s.identidad=id;s.variante=variant;s.binding=binding;
     const result={...answer,variante:variant,identidad:Object.entries(id).map(([clave,valor])=>({clave,etiqueta:gl.campos[clave]||clave,valor})),origenVariante:modo==='demo'?'simulación':'SGBD fijado; resolución por grupo pendiente'};
-    if(!s.copia||!store.verificarCopia({...provenance(r,m,s),ref:s.copia})){
+    if(Object.hasOwn(list,'leer-averias')&&(!s.copia||!store.verificarCopia({...provenance(r,m,s),ref:s.copia}))){
      s.copia=null;
      const f=await execute(m,list['leer-averias'],r,s),parsed=faults(f);
      const datos={identificacion:d.rows,averias:f.rows,codificacion:'sin copia de codificación',memoria:'sin lectura de memoria verificada'};
      for(const [role,id] of [['codificacion','leer-codificacion'],['memoria','leer-memoria']]){
-      if(modo==='fisico'&&list[id]?.disponible)datos[role]=(await execute(m,list[id],r,s)).rows;
+      if(modo==='fisico'&&Object.hasOwn(list,id))datos[role]=(await execute(m,list[id],r,s)).rows;
      }
      s.copia=store.guardarCopia({...provenance(r,m,s),datos});
      store.registrar({fecha:stamp(),modo,modulo,variante:s.variante,trabajo:'copia automática',resultado:'guardada',archivo:s.copia.archivo});
@@ -163,8 +163,7 @@ function makeWorkshop({catalog,runCatalog,store,clock=Date.now}){
     }
     return {...result,copia:s.copia};
    }
-   if(!s.identidad)refuse('Identifica primero el módulo en este modo y destino.');
-   if(accion==='leer-averias')return {...answer,variante:s.variante,averias:faults(await execute(m,a,r,s)),copia:s.copia};
+   if(accion==='leer-averias')return {...answer,variante:s.variante??m.sgbd,averias:faults(await execute(m,a,r,s)),copia:s.copia};
    if(accion==='iniciar-csv'){
     if(s.samples)refuse('Ya hay una grabación abierta.');
     s.samples=[];
@@ -184,15 +183,17 @@ function makeWorkshop({catalog,runCatalog,store,clock=Date.now}){
     s.times=[...s.times,time].slice(-12);
     const dt=time-s.times[0],hz=dt>0?Number(((s.times.length-1)*1000/dt).toFixed(2)):null;
     if(s.samples)s.samples.push({fecha:new Date(time).toISOString(),lectura:sample});
-    return {...answer,variante:s.variante,lectura:sample,hz,grabando:s.samples!==null,copia:s.copia};
+    return {...answer,variante:s.variante??m.sgbd,lectura:sample,hz,grabando:s.samples!==null,copia:s.copia};
    }
    if(!writing)refuse('El panel no ejecuta este trabajo directamente.',400);
+   if(!s.identidad)refuse('Identifica primero el módulo para guardar su copia antes de escribir.');
    const p=provenance(r,m,s);
    if(!s.copia||!store.verificarCopia({...p,ref:s.copia}))refuse('Falta una copia íntegra de este módulo, variante y sesión.');
    if(modo==='fisico'){
-    if(!s.binding)refuse('No consta una identidad física inequívoca para comprobar que la pieza sigue siendo la misma.');
     const actual=await execute(m,list.identificar,r,s);
-    if(actual.deviceId!==s.binding||actual.resolvedVariant!==s.variante)refuse('El módulo o destino físico ha cambiado desde la copia.');
+    const actualVariant=actual.resolvedVariant||(actual.variantSource==='sgbd-fijo'&&(actual.reportedVariant==null||actual.reportedVariant===m.sgbd)?m.sgbd:null);
+    const nowIdentity=identity(actual);
+    if(actualVariant!==s.variante||(s.binding&&actual.deviceId!==s.binding)||Object.keys(s.identidad).some(k=>nowIdentity[k]!==s.identidad[k]))refuse('La identificación del módulo no coincide con la copia de esta sesión.');
     if(m.banco&&destino==='coche'&&!store.bancoVerificado?.({...p,accion}))
      refuse('La primera escritura de este tipo debe verificarse en el banco.');
    }
@@ -209,7 +210,7 @@ function makeWorkshop({catalog,runCatalog,store,clock=Date.now}){
     catch(e){refuse('El borrado se ejecutó, pero no se pudo comprobar el después. Se conserva el antes en '+saved.archivo+'.',502,e.original);}
    }
    if(modo==='fisico'&&destino==='banco'&&(accion==='borrar-averias'?despues?.length===0:written.verificadoEfecto===true))store.registrarBanco?.({...p,accion,prueba:{exito:true,archivo:saved?.archivo??s.copia.archivo}});
-   store.registrar({fecha:stamp(),modo,modulo,variante:s.variante,trabajo:a.trabajo||a.id,resultado:modo==='demo'?'simulado':(accion==='borrar-averias'?'releído':'sin comprobar efecto'),archivo:saved?.archivo??null});
+   store.registrar({fecha:stamp(),modo,modulo,variante:s.variante,trabajo:modo==='demo'?demoJob(a.id):a.trabajo,resultado:modo==='demo'?'simulado':(accion==='borrar-averias'?'releído':'sin comprobar efecto'),archivo:saved?.archivo??null});
    return {...answer,variante:s.variante,antes,despues,archivo:saved?.archivo,copia:s.copia,mensaje:modo==='demo'?'Cambio simulado; no se ha escrito ningún módulo.':'Trabajo completado. Revisa la comprobación posterior.'};
   }finally{busy=false;}
  }};
