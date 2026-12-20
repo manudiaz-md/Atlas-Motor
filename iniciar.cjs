@@ -5,6 +5,7 @@ const bridge=require('./escritorio/bridge.cjs');
 const {modules,publicCatalog}=require('./escritorio/catalogo-rev6.cjs');
 const {makeStore}=require('./escritorio/almacen-rev6.cjs');
 const {makeWorkshop,WorkshopError,orientativa}=require('./escritorio/taller-rev6.cjs');
+const {makeEnsayos}=require('./escritorio/ensayos-e46.cjs');
 
 const demos={'/demo/ident':-1,'/demo/fallos/0':0,'/demo/fallos/1':1,'/demo/fallos/3':3};
 function legacyDemo(count){
@@ -37,6 +38,7 @@ function parseBody(req,len){
 function start(options={}){
  const key=randomBytes(32).toString('hex');
  const store=options.store||makeStore({root:options.root||__dirname});
+ const ensayo=makeEnsayos({clock:options.clock||Date.now});
  const workshop=options.workshop||makeWorkshop({catalog:options.catalog||modules,runCatalog:options.runCatalog||bridge.runCatalog,
   store,clock:options.clock||Date.now});
  const readState=options.readState||(()=>Promise.all([require('./escritorio/cables.cjs')(),bridge.check()]));
@@ -59,7 +61,7 @@ function start(options={}){
    return send(200,fs.readFileSync(file),{html:'text/html; charset=utf-8',js:'text/javascript',svg:'image/svg+xml',jpg:'image/jpeg',webp:'image/webp',mp4:'video/mp4'}[m[1]]);
   }
   if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['x-session']!==key||req.headers['transfer-encoding'])return send(403,{error:'Solicitud local no autorizada.'});
-  const routine=req.url==='/taller/accion'||req.url==='/dme/ident';
+  const routine=req.url==='/taller/accion'||req.url==='/dme/ident'||req.url==='/taller/ensayo';
   const len=Number(req.headers['content-length']);
   if(routine){
    if(!Number.isSafeInteger(len)||len<2||len>4096||req.headers['content-type']!=='application/json')return send(403,{error:'Formato de solicitud no permitido.'});
@@ -69,6 +71,9 @@ function start(options={}){
   try{
    if(routine){
     let body;try{body=await parseBody(req,len)}catch{return send(400,{error:'Datos JSON no válidos.'})}
+    if(req.url==='/taller/ensayo'){
+     try{return send(200,ensayo(body));}catch(e){if(Number.isInteger(e.status))return send(e.status,{error:e.message});throw e;}
+    }
     if(req.url==='/dme/ident'&&(body?.modo!=='fisico'||body?.modulo!=='motor'||body?.accion!=='identificar'))return send(403,{error:'Solo se admite identificación del motor.'});
     return send(200,await workshop.action(body));
    }

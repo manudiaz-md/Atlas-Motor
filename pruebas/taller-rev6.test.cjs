@@ -20,7 +20,7 @@ function fixture(opt={}){
 }
 test('catálogo público no expone argumentos y no acepta nombres EDIABAS como acción',async()=>{
  const v=publicCatalog();
- a.deepEqual(v.map(m=>m.id),['motor','cuadro','dsc','clima']);
+ a.deepEqual(v.map(m=>m.id),['motor','cuadro','dsc','clima','luces','confort','airbag','ews']);
  a.ok(v.every(m=>m.acciones.every(j=>!Object.hasOwn(j,'args')&&!Object.hasOwn(j,'disponible'))));
  a.deepEqual(v.flatMap(m=>m.acciones.map(j=>m.id+':'+j.id)),['motor:identificar','motor:leer-averias','motor:borrar-averias','motor:datos-vivo','motor:adaptar-ralenti']);
  a.ok(v.every(m=>m.pendientes.length>0&&m.pendientes.every(x=>typeof x.nombre==='string'&&typeof x.falta==='string'&&!Object.hasOwn(x,'trabajo'))));
@@ -58,7 +58,7 @@ test('no se puede usar una copia de otro módulo, destino, modo o sesión',async
  await w.action(request('identificar',{modulo:'cuadro',destino:'banco'}));
  await a.rejects(w.action(request('borrar-averias')),/copia íntegra/);
  await a.rejects(w.action(request('borrar-averias',{destino:'banco'})),/Identifica primero/);
- await a.rejects(w.action(request('borrar-averias',{modo:'fisico'})),/copia/);
+ await a.rejects(w.action(request('borrar-averias',{modo:'fisico',tension:13,cargador:true})),/copia/);
  const other=makeWorkshop({catalog:modules,runCatalog:a.fail,store});await a.rejects(other.action(request('borrar-averias')),/Identifica primero/);
 });
 test('CSV recibe muestras con unidades y frecuencia real, nunca ejecuta otro trabajo',async()=>{
@@ -156,17 +156,19 @@ test('borrado habilitado por ficha: no ocurre en coche antes del banco; en banco
  };
  const first=fixture({run});
  await first.w.action(request('identificar',{modo:'fisico'}));
- await a.rejects(first.w.action(request('borrar-averias',{modo:'fisico'})),/primera escritura.*banco/);
+ await a.rejects(first.w.action(request('borrar-averias',{modo:'fisico',tension:13,cargador:true})),/primera escritura.*banco/);
  a.ok(!log.includes('borrar-averias'));
  const f=fixture({run});let proof;
  f.store.registrarBanco=x=>{proof=x;};
  await f.w.action(request('identificar',{modo:'fisico',destino:'banco'}));
- const result=await f.w.action(request('borrar-averias',{modo:'fisico',destino:'banco'}));
+ await a.rejects(f.w.action(request('borrar-averias',{modo:'fisico',destino:'banco',tension:12.9,cargador:true})),/13,0 V/);
+ await a.rejects(f.w.action(request('borrar-averias',{modo:'fisico',destino:'banco',tension:13,cargador:false})),/cargador/);
+ const result=await f.w.action(request('borrar-averias',{modo:'fisico',destino:'banco',tension:13,cargador:true}));
  a.deepEqual(log.slice(-4),['identificar','leer-averias','borrar-averias','leer-averias']);
  a.equal(result.antes.length,1);a.deepEqual(result.despues,[]);a.ok(result.despuesArchivo);
  a.equal(f.store.archivos,2);a.equal(proof.prueba.exito,true);
  proof=null;
- await f.w.action(request('borrar-averias',{modo:'fisico',destino:'banco'}));
+ await f.w.action(request('borrar-averias',{modo:'fisico',destino:'banco',tension:13,cargador:true}));
  a.equal(proof,null);
 });
 test('datos reales en vivo conservan unidades provenientes de cada resultado del PRG',async()=>{

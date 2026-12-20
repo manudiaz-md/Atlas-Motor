@@ -80,3 +80,5 @@ Un único paso sigue exigiendo terminal aparte: la emulación comparativa de `Pr
 Los ejemplos están en `ejemplos/`. Usar alias corto, no VIN ni matrícula. `leido:false` implica `fallos:[]`; no equivale a cero averías. Los estados de las comprobaciones son `sí`, `no` o `no consta`. Seleccionar un archivo anterior y otro posterior; no mezclar una simulación con una captura real. El límite es 1 MB por JSON. Las muestras son pares `[segundos, valor]` de tiempo creciente con su unidad, sin interpolación diagnóstica.
 
 En la nube: `node --test pruebas/prueba.cjs` (23 pruebas, DOM y lienzo simulados); `PYTHONPATH=herramientas python3 -m unittest discover -s pruebas` (10 pruebas de archivos). No se ha verificado en Windows, con vehículos o con un navegador gráfico real. Revisiones y links: [auditoría inicial](docs/AUDITORIA.md).
+
+- [Ampliación de Rev 6 a ocho módulos E46](docs/ampliacion-e46-rev6.md): inventario, fichas pendientes y ensayos sin hardware.

@@ -13,6 +13,36 @@ const confirmText={
  'adaptar-ralenti':'Borra los valores aprendidos del ralentí. Después puede quedar inestable mientras la DME reaprende. Comprueba el funcionamiento y sigue el procedimiento de BMW.'
 };
 const states=new Map();
+const modules=[
+ ['motor','Motor'],['cuadro','Cuadro'],['dsc','Frenos DSC'],['clima','Climatización'],
+ ['luces','Luces'],['confort','Confort'],['airbag','Airbag'],['ews','EWS']
+];
+const actionGroups=[
+ ['diagnostico','Diagnóstico'],['vivo','Datos en vivo'],['pruebas','Pruebas'],['servicio','Servicio y ajustes']
+];
+const kind=a=>asText(a.tipo).normalize('NFD').replace(/[̀-ͯ]/g,'').trim().toLowerCase();
+function belongs(a){
+ if(['leer-codificacion','leer-memoria','iniciar-csv','guardar-csv'].includes(a.id))return '';
+ switch(kind(a)){
+  case 'lectura':case 'borrar averias':case 'diagnostico':return 'diagnostico';
+  case 'datos en vivo':return 'vivo';
+  case 'prueba':case 'pruebas':case 'prueba simulada':return 'pruebas';
+  case 'servicio':case 'adaptacion':case 'ajuste':return 'servicio';
+  default:return '';
+ }
+}
+function writesAction(a){return !!a&&(writes.has(a.id)||['borrar averias','adaptacion','servicio','ajuste'].includes(kind(a)));}
+function physicalDisabled(a){
+ return !a||a.disponible===false||a.fisico===false||a.soloSimulacion===true||a.nivel===4||a.nivelMaximo===4||
+  belongs(a)==='pruebas';
+}
+function catalogAction(s,id){return s.item.acciones.find(x=>x.id===id);}
+function allowedInView(s,id){
+ const a=catalogAction(s,id);
+ if(!a)return ['iniciar-csv','guardar-csv'].includes(id)&&allowedInView(s,'datos-vivo');
+ if(!belongs(a)&&!['iniciar-csv','guardar-csv'].includes(id))return false;
+ return currentMode()==='demo'?a.demo!==false:!physicalDisabled(a);
+}
 let busy=false, agreedPhysical=false;
 const fmt=v=>typeof v==='object'&&v!==null?JSON.stringify(v):String(v??'Sin dato');
 const asText=v=>typeof v==='string'&&v.trim()?v:'';
@@ -39,7 +69,7 @@ async function post(route,body){
 }
 const currentMode=()=>mode.value==='demo'?'demo':'fisico';
 function payload(s,id,confirmed){
- return {modo:currentMode(),modulo:s.item.id,accion:id,destino:target.value,tension:currentMode()==='demo'?12.6:volts.value===''?null:Number(volts.value),cargador:charger.checked,confirmado:writes.has(id)?confirmed===true:(confirmed===true||currentMode()==='fisico'&&agreedPhysical)};
+ return {modo:currentMode(),modulo:s.item.id,accion:id,destino:target.value,tension:currentMode()==='demo'?12.6:volts.value===''?null:Number(volts.value),cargador:charger.checked,confirmado:writesAction(catalogAction(s,id))?confirmed===true:(confirmed===true||currentMode()==='fisico'&&agreedPhysical)};
 }
 function errText(e){
  const original=asText(e.original),translated=translation(e.orientativa);
@@ -58,12 +88,13 @@ function renderFaults(place,faults){
 }
 function refresh(s){
  for(const [id,b] of s.controls){
-  const definition=s.item.acciones.find(x=>x.id===id);
-  b.hidden=writes.has(id)&&!s.copia;
-  b.disabled=busy;
-  if(definition?.explicacion)b.title=definition.explicacion;else b.removeAttribute("title");
+  const definition=catalogAction(s,id);
+  const available=allowedInView(s,id);
+  b.hidden=writesAction(definition)&&!s.copia||(currentMode()==='fisico'&&(definition?.nivel===4||definition?.nivelMaximo===4));
+  b.disabled=busy||!available;
+  if(definition?.explicacion)b.title=definition.explicacion;else b.removeAttribute('title');
  }
- const canLive=s.item.acciones.some(x=>x.id==='datos-vivo');
+ const canLive=allowedInView(s,'datos-vivo');
  for(const b of [s.play,s.startCsv])b.disabled=busy||!canLive;
  s.stop.disabled=!s.playing;s.saveCsv.disabled=busy||!s.recording;
 }
@@ -103,6 +134,7 @@ function report(s,r){
 }
 async function action(s,id,confirmed=false){
  if(busy)return false;
+ if(!allowedInView(s,id)){s.notice.textContent='Acción no disponible en este modo.';return false;}
  if(currentMode()==='fisico'&&!agreedPhysical){s.notice.textContent='Confirma la conexión física antes de continuar.';return false;}
  lock(true);
  s.notice.textContent='';
@@ -125,13 +157,14 @@ function requestConfirm(title,text){
  });
 }
 async function choose(s,id){
- const definition=s.item.acciones.find(a=>a.id===id);
- if(writes.has(id)){
+ const definition=catalogAction(s,id);
+ if(!allowedInView(s,id)||writesAction(definition)&&!s.copia)return;
+ if(writesAction(definition)){
   const accepted=await requestConfirm(definition?.nombre||'Confirmar acción',
    (currentMode()==='demo'?'SIMULACIÓN. ':'')+(confirmText[id]||'Revisa el estado del módulo antes y después.'));
   if(!accepted)return;
  }
- await action(s,id,writes.has(id));
+ await action(s,id,writesAction(definition));
 }
 function stopPolling(s){
  s.playing=false;clearTimeout(s.timer);refresh(s);
@@ -149,11 +182,10 @@ function playPolling(s){
  void tick();
 }
 function makeSection(item,index){
- const anchors=['motor','cuadro','dsc','clima'];
- const section=node('section');section.id=anchors[index]||item.id;section.tabIndex=-1;
+ const section=node('section');section.id=item.id;section.tabIndex=-1;
  const title=node('h2',item.nombre);title.id='titulo-'+item.id;section.setAttribute('aria-labelledby',title.id);
  section.append(node('span','MÓDULO '+String(index+1).padStart(2,'0'),'kicker'),title);
- const actions=node('div',null,'actions'),note=node('p','', 'note result'), result=node('p','','good result'), evidence=node('p','','muted');
+ const groups=node('div',null,'job-groups'),note=node('p','', 'note result'), result=node('p','','good result'), evidence=node('p','','muted');
  note.role='status';result.role='status';
  const grid=node('div',null,'panels');
  const card=(name,placeholder)=>{
@@ -164,28 +196,60 @@ function makeSection(item,index){
  const line=node('div',null,'control-row tools'), every=node('input');every.type='number';every.min='.2';every.max='60';every.step='.1';every.value='1';
  const el=node('label','Intervalo (s) ');el.append(every);line.append(el);
  const s={item,controls:new Map(),copia:null,recording:false,playing:false,timer:null,ident:info,copy,faults,live,capture:evidence,notice:note,result,every};
- for(const a of item.acciones){
-  if(['iniciar-csv','guardar-csv','leer-codificacion','leer-memoria'].includes(a.id))continue;
-  const b=button(a.nombre,()=>choose(s,a.id),writes.has(a.id));
-  b.dataset.accion=a.id;actions.append(b);s.controls.set(a.id,b);
+ for(const [group,label] of actionGroups){
+  const actions=item.acciones.filter(a=>belongs(a)===group);
+  if(!actions.length)continue;
+  const groupBox=node('div',null,'job-group'),groupButtons=node('div',null,'actions');
+  groupBox.dataset.grupo=group;
+  groupBox.append(node('h3',label),groupButtons);
+  for(const a of actions){
+   const b=button(a.nombre,()=>choose(s,a.id),writesAction(a));
+   b.dataset.accion=a.id;groupButtons.append(b);s.controls.set(a.id,b);
+  }
+  if(group==='pruebas')groupBox.append(node('small','Ensayo simulado. No tiene efecto sobre el vehículo.'));
+  groups.append(groupBox);
  }
  s.play=button('Iniciar lectura periódica',()=>playPolling(s),true);
  s.stop=button('Detener lectura',()=>stopPolling(s),true);
  s.startCsv=button('Grabar CSV',()=>action(s,'iniciar-csv'),true);
  s.saveCsv=button('Guardar CSV',()=>action(s,'guardar-csv'),true);
  line.append(s.play,s.stop,s.startCsv,s.saveCsv);
- const pendientes=node('div',null,'muted');
+ const pendientes=node('div',null,'muted pending-list');
  if(item.pendientes?.length){
-  const ul=node('ul');for(const p of item.pendientes)ul.append(node('li',p.nombre+' · pendiente de ficha. '+p.falta));
+  const ul=node('ul');
+  for(const p of item.pendientes){
+   const title=asText(p.nombre??p.titulo??p.id)||'Trabajo sin ficha';
+   const why=asText(p.falta??p.explicacion??p.nota);
+   ul.append(node('li',title+(why?' · '+why:'')));
+  }
   pendientes.append(node('h3','Pendiente de ficha'),ul);
  }
- section.append(actions,note,result,grid);
- if(item.acciones.some(a=>a.id==='datos-vivo'))section.append(line,evidence);
+ if(s.controls.size){
+  section.append(groups,note,result,grid);
+  if(item.acciones.some(a=>a.id==='datos-vivo'))section.append(line,evidence);
+ }else{
+  section.append(node('p','No hay trabajos con ficha aprobada para ejecutar en TITÁN.','note'));
+ }
  if(item.pendientes?.length)section.append(pendientes);
+ if(Array.isArray(item.candidatas)&&item.candidatas.length){
+  const details=node('details',null,'candidate-list'),ul=node('ul');
+  details.append(node('summary','Candidatas del inventario · sin resolver'),
+   node('p','La variante del módulo no se selecciona automáticamente. Una referencia candidata no acredita compatibilidad ni autoriza ejecutar trabajos.'));
+  for(const c of item.candidatas){
+   const name=typeof c==='string'?c:[c?.sgbd??c?.prg??c?.id??c?.archivo,c?.nombre].filter(v=>asText(v)).join(' · ');
+   const note=asText(c?.nota??c?.evidencia??c?.falta??c?.estado);
+   if(name)ul.append(node('li',name+(note?' — '+note:'')));
+  }
+  if(ul.children.length){details.append(ul);section.append(details);}
+ }
  if(item.banco)section.append(node('p','Pieza de banco disponible. La primera escritura de cada tipo se comprueba allí.','muted'));
  byId('modulos').append(section);states.set(item.id,s);refresh(s);
 }
-catalog.forEach(makeSection);
+const catalogById=new Map(catalog.map(item=>[item.id,item]));
+modules.forEach(([id,nombre],index)=>{
+ const item=catalogById.get(id);
+ makeSection({...item,id,nombre:item?.nombre||nombre,acciones:Array.isArray(item?.acciones)?item.acciones:[]},index);
+});
 function resetView(){
  for(const s of states.values()){
   stopPolling(s);s.copia=null;s.recording=false;
@@ -197,12 +261,14 @@ function resetView(){
  }
 }
 mode.addEventListener('change',async()=>{
+ if(ensayoActivo()){mode.value='demo';byId('aviso-sesion').textContent='Detén o termina antes el ensayo simulado.';return;}
+ byId('ensayo-ui').hidden=currentMode()!=='demo';
  agreedPhysical=false;
  resetView();
  if(currentMode()!=='fisico'){byId('aviso-sesion').textContent='';return;}
  const accepted=await requestConfirm('Activar diagnóstico con conexión física',
   'TITÁN leerá los módulos del catálogo que elijas. Verás su identificación, averías o datos en vivo cuando estén disponibles, sin borrar ni escribir. Si se bloquea, revisa el cable, la tensión y el aviso antes de repetir.');
- if(!accepted)mode.value='demo';
+ if(!accepted){mode.value='demo';byId('ensayo-ui').hidden=false;}
  else agreedPhysical=true;
  byId('aviso-sesion').textContent=accepted?'Conexión física autorizada para esta sesión. Las escrituras requieren su propia confirmación.':'';
  resetView();
@@ -217,10 +283,74 @@ byId('update').addEventListener('click',async()=>{
 byId('cargar-ejemplo').addEventListener('click',async()=>{
  const s=states.get('motor')||states.values().next().value;
  if(!s||busy)return;
- if(currentMode()!=='demo'){agreedPhysical=false;mode.value='demo';byId('aviso-sesion').textContent='';resetView();}
+ if(currentMode()!=='demo'){agreedPhysical=false;mode.value='demo';byId('aviso-sesion').textContent='';byId('ensayo-ui').hidden=false;resetView();}
  for(const id of ['identificar','leer-averias','datos-vivo'])if(!await action(s,id))break;
  document.getElementById('motor')?.scrollIntoView();
 });
 document.querySelectorAll('button[data-app]').forEach(b=>b.addEventListener('click',async()=>{
  const n=byId('aviso-programas');try{n.textContent=(await post('/'+b.dataset.app)).message;}catch(e){n.textContent=errText(e);}
 }));
+
+const ensayoUI={state:null,busy:false,timer:null};
+const ensayoActivo=()=>ensayoUI.state?.estado==='en curso';
+const ensayoSelect=byId('ensayo-tipo');
+const ensayoInputs=[...document.querySelectorAll('[data-ensayo-condicion]')];
+const ensayoCopy={
+ actuador:'Se representa únicamente un actuador de ejemplo, con tiempo limitado y parada visible. No se envía ningún trabajo.',
+ calibracion:'Se compararán dos valores angulares ficticios, antes y después. No se calibra ningún sensor.',
+ purga:'Se avanzará por fases ficticias, sin orden real de ruedas, instrucciones hidráulicas ni actuación del ABS.'
+};
+function ensayoRender(){
+ const r=ensayoUI.state, active=ensayoActivo();
+ const phase=Number.isInteger(r?.paso)&&Array.isArray(r?.pasos)?r.pasos[r.paso]:'';
+ ensayoSelect.disabled=active||ensayoUI.busy;
+ byId('ensayo-iniciar').disabled=active||ensayoUI.busy;
+ byId('ensayo-paso').hidden=!(active&&r?.tipo!=='actuador');
+ byId('ensayo-paso').disabled=ensayoUI.busy;
+ byId('ensayo-parar').hidden=!(active&&r?.paradaVisible);
+ byId('ensayo-parar').disabled=ensayoUI.busy;
+ byId('ensayo-estado').textContent=(r?.mensaje||'')+(phase?' Fase ficticia: '+phase+'.':'');
+ byId('ensayo-tiempo').textContent=active&&Number.isFinite(r?.restanteMs)?'Tiempo restante: '+Math.ceil(r.restanteMs/1000)+' s.':'';
+ const result=byId('ensayo-resultados');result.replaceChildren();
+ const pairs=[];
+ for(const [name,value] of [['Antes',r?.antes],['Después',r?.despues]])
+  if(value&&typeof value==='object')pairs.push([name,fmt(value.valor)+' '+fmt(value.unidad)+' (ficticio)']);
+ if(pairs.length)appendDL(result,pairs);
+}
+async function ensayoAccion(accion,confirmed=false){
+ if(currentMode()!=='demo'||ensayoUI.busy)return;
+ ensayoUI.busy=true;
+ if(accion!=='estado')ensayoRender();
+ try{
+  const tipo=ensayoSelect.value;
+  const condiciones=Object.fromEntries(ensayoInputs.map(e=>[e.dataset.ensayoCondicion,e.checked]));
+  const body={modo:'demo',tipo,accion,confirmado:confirmed,condiciones};
+  if(accion==='paso'&&Number.isInteger(ensayoUI.state?.paso))body.paso=ensayoUI.state.paso;
+  ensayoUI.state=await post('/taller/ensayo',body);
+  ensayoRender();
+ }catch(e){byId('ensayo-estado').textContent=errText(e);}
+ finally{
+  ensayoUI.busy=false;
+  ensayoSelect.disabled=ensayoActivo();
+  byId('ensayo-iniciar').disabled=ensayoActivo();
+  byId('ensayo-paso').disabled=false;
+  byId('ensayo-parar').disabled=false;
+  clearTimeout(ensayoUI.timer);
+  if(ensayoActivo()&&ensayoUI.state.tipo==='actuador')ensayoUI.timer=setTimeout(()=>ensayoAccion('estado'),350);
+ }
+}
+ensayoSelect.addEventListener('change',()=>{
+ ensayoUI.state=null;
+ for(const label of document.querySelectorAll('[data-ensayo-para]'))label.hidden=label.dataset.ensayoPara!==ensayoSelect.value;
+ for(const input of ensayoInputs)input.checked=false;
+ ensayoRender();
+});
+byId('simulacion').addEventListener('toggle',()=>{
+ if(ensayoActivo()&&!byId('simulacion').open)byId('simulacion').open=true;
+});
+byId('ensayo-iniciar').addEventListener('click',async()=>{
+ if(currentMode()!=='demo'||ensayoUI.busy||ensayoActivo())return;
+ if(await requestConfirm('Iniciar ensayo simulado',ensayoCopy[ensayoSelect.value]))await ensayoAccion('iniciar',true);
+});
+byId('ensayo-paso').addEventListener('click',()=>ensayoAccion('paso',true));
+byId('ensayo-parar').addEventListener('click',()=>ensayoAccion('parar',true));

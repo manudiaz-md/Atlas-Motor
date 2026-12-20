@@ -3,6 +3,7 @@ const {randomUUID}=require('node:crypto');
 const volt=require('./voltaje.cjs');
 const gl=require('./glosario-de.json');
 const {demoActions,demoJob}=require('./simulacion-rev6.cjs');
+const {matchPolicy,isWrite,unimplementedPhysical}=require('./seguridad-e46.cjs');
 const SEP='traducción orientativa';
 const terms=Object.entries(gl.terminos).sort((a,b)=>b[0].length-a[0].length);
 const rx=new RegExp(String.raw`(?<![\p{L}\d])(?:`+terms.map(([k])=>k.replace(/[.*+?^\$\{\}()|[\]\\]/g,'\\$&')).join('|')+String.raw`)(?![\p{L}\d])`,'giu');
@@ -105,6 +106,7 @@ function makeWorkshop({catalog,runCatalog,store,clock=Date.now}){
  function stamp(){return new Date(clock()).toISOString();}
  async function execute(m,a,r,s){
   if(!a)refuse('Trabajo fuera del catálogo: pendiente de ficha.');
+  if(r.modo==='fisico'&&!matchPolicy(m.id,a))refuse('Este módulo no admite ese trabajo en TITÁN.',403);
   const job=r.modo==='demo'?demoJob(a.id):a.trabajo;
   const base={fecha:stamp(),modo:r.modo,modulo:m.id,variante:s.variante??m.sgbd??null,trabajo:job,destino:r.destino,archivo:null};
   // Keep the audit precondition even on simulated writes.
@@ -130,14 +132,17 @@ function makeWorkshop({catalog,runCatalog,store,clock=Date.now}){
   const m=catalog[modulo], list=modo==='demo'?demoActions(modulo):m.acciones;
   if(!Object.hasOwn(list,accion)&&!recordingIds.has(accion))refuse('Trabajo fuera del catálogo: pendiente de ficha.',400);
   if(modo==='fisico'&&destino==='banco'&&!m.banco)refuse('Este módulo no tiene una pieza de banco registrada.');
-  const a=list[accion],s=context(r,m),writing=writeIds.has(accion);
+  const a=list[accion],s=context(r,m),writing=writeIds.has(accion)||isWrite(a);
+  if(a&&modo==='fisico'&&!matchPolicy(m.id,a))refuse('Este módulo no admite ese trabajo en TITÁN.',403);
   const tipo=a?.tipo;
   if(recordingIds.has(accion)&&!Object.hasOwn(list,'datos-vivo'))refuse('Datos en vivo: pendiente de ficha.',400);
   if(tipo==='codificación'||tipo==='programación'||accion==='codificar'||accion==='programar'){
    if(!volt.programacion(tension,cargador))refuse('Se requieren 13,0 V o más y cargador.',422);
    refuse('Codificación y programación se desarrollan en fases posteriores.');
   }
-  if(modo==='fisico'&&!volt.lectura(tension))refuse('Se requiere una tensión de batería de 12,2 V o más.',422);
+  if(modo==='fisico'&&writing&&!volt.programacion(tension,cargador))refuse('Para escribir se requieren 13,0 V o más y cargador conectado.',422);
+  if(modo==='fisico'&&!writing&&!volt.lectura(tension))refuse('Se requiere una tensión de batería de 12,2 V o más.',422);
+  if(modo==='fisico'&&unimplementedPhysical(a))refuse('Procedimiento físico pendiente de la ficha y sus condiciones completas.',409);
   if(modo==='fisico'&&confirmado!==true)refuse('Confirma el diagnóstico físico antes de proceder.',422);
   if(writing&&confirmado!==true)refuse('Confirma en español la acción y sus consecuencias.',422);
   if(busy)refuse('Hay otro trabajo en curso.');

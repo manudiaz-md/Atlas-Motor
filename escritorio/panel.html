@@ -13,12 +13,12 @@ main{padding-block:22px 40px}.page-head{margin:0 0 17px}
 section,details.block{scroll-margin-top:106px;margin:0 0 16px;padding:18px;border:1px solid var(--line);border-radius:15px;background:var(--card)}
 section section{scroll-margin-top:0}.panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:10px;margin-top:12px}.sub{padding:12px;border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere;background:#102036}.sub h3{color:var(--accent)}.note{color:var(--warn);border-left:3px solid #e8ad66;padding:6px 10px;background:#ffe1b30b}.note:empty,.result:empty{display:none}.result{margin:6px 0}.good{color:var(--ok)}
 .control-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:6px 0}.control-row label{display:flex;align-items:center;gap:5px}
-dl{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:4px 8px;font-size:.88rem;margin:6px 0}dd{margin:0;text-align:right}ul{padding-left:22px;margin:6px 0}li{margin:4px 0}.fault+ .fault{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}.fault p{margin:2px 0}.translations{font-size:.87rem;color:var(--accent)}.muted{color:var(--dim);font-size:.85rem}.num{font-variant-numeric:tabular-nums}.tools{margin-top:10px}code{overflow-wrap:anywhere}dialog{border:1px solid var(--line);border-radius:12px;padding:20px;background:var(--card);color:var(--ink);max-width:min(94vw,480px)}dialog::backdrop{background:#08111de0}
+dl{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:4px 8px;font-size:.88rem;margin:6px 0}dd{margin:0;text-align:right}ul{padding-left:22px;margin:6px 0}li{margin:4px 0}.fault+ .fault{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}.fault p{margin:2px 0}.translations{font-size:.87rem;color:var(--accent)}.muted{color:var(--dim);font-size:.85rem}.num{font-variant-numeric:tabular-nums}.tools{margin-top:10px}.job-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px;margin:12px 0}.job-group{padding:10px;border:1px solid var(--line);border-radius:8px;background:#102036}.job-group h3{margin:0 0 6px}.candidate-list,.pending-list{margin-top:11px}.candidate-list summary{cursor:pointer}#ensayo-condiciones{border:1px solid var(--line);border-radius:8px}#ensayo-parar{background:#ffdfaf;color:#3b250c}#ensayo-tiempo{font-variant-numeric:tabular-nums}code{overflow-wrap:anywhere}dialog{border:1px solid var(--line);border-radius:12px;padding:20px;background:var(--card);color:var(--ink);max-width:min(94vw,480px)}dialog::backdrop{background:#08111de0}
 @media(max-width:690px){.top-inner,main{padding-inline:13px}nav a{font-size:.8rem;padding:4px 8px;min-height:34px}.top-inner{padding-block:7px}section,details.block{padding:13px;scroll-margin-top:142px}.control-row{gap:7px}.actions{gap:5px}}
 </style></head>
 <body>
 <header class="top"><div class="top-inner"><span class="brand">TITÁN <span>/ REV 6 · TALLER E46</span></span><nav aria-label="Módulos de TITÁN">
-<a href="#motor">Motor</a><a href="#cuadro">Cuadro</a><a href="#dsc">Frenos DSC</a><a href="#clima">Climatización</a><a href="#banco">Banco de pruebas</a><a href="#programas">Programas BMW</a>
+<a href="#motor">Motor</a><a href="#cuadro">Cuadro</a><a href="#dsc">Frenos DSC</a><a href="#clima">Climatización</a><a href="#luces">Luces</a><a href="#confort">Confort</a><a href="#airbag">Airbag</a><a href="#ews">Inmovilizador</a><a href="#banco">Banco de pruebas</a><a href="#programas">Programas BMW</a>
 </nav></div></header>
 <main>
 <header class="page-head"><span class="kicker">BMW SERIE 3 · E46</span><h1>Taller 330Ci</h1><p>Diagnóstico y reparación por módulos · M54B30 · Siemens MS43</p><div class="actions"><a class="pill" href="/TIT%C3%81N.html">Análisis local</a><a class="pill" href="/Taller.html">Expediente de taller</a></div></header>
@@ -29,10 +29,25 @@ dl{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:4px 8px;
 <label>Tensión medida (V) <input id="tension" type="number" min="0" max="30" step="0.1" inputmode="decimal" placeholder="12,2"></label>
 <label><input id="cargador" type="checkbox"> Cargador conectado</label>
 <button class="alt" id="update" type="button">Comprobar conexión</button></div>
-<p class="muted">Lectura y diagnóstico: 12,2 V o más. Para codificar o programar: 13,0 V o más y cargador.</p>
-<details id="simulacion"><summary>Simulación · sin vehículo</summary><p>Los resultados, la copia y el registro de ejemplo no acreditan una operación física.</p><button id="cargar-ejemplo" type="button">Cargar ejemplo completo del motor</button></details>
+<p class="muted">Lectura: 12,2 V o más. Toda escritura: 13,0 V o más y cargador conectado.</p>
+<details id="simulacion"><summary>Simulación · sin vehículo</summary><p>Los resultados, la copia y el registro de ejemplo no acreditan una operación física.</p><button id="cargar-ejemplo" type="button">Cargar ejemplo completo del motor</button>
+<div class="sub tools" id="ensayo-ui"><h3>Simulación sin hardware · Pruebas y procedimientos</h3>
+<p>Este asistente trabaja solo con datos ficticios. No mueve actuadores, no calibra sensores y no describe un procedimiento real de purga.</p>
+<div class="control-row"><label>Ensayo <select id="ensayo-tipo"><option value="actuador">Actuador de ejemplo</option><option value="calibracion">Comparación de calibración</option><option value="purga">Asistente de purga ficticio</option></select></label></div>
+<fieldset id="ensayo-condiciones"><legend>Condiciones simuladas</legend>
+<div class="control-row">
+<label data-ensayo-para="actuador"><input type="checkbox" data-ensayo-condicion="contacto"> Contacto declarado</label>
+<label data-ensayo-para="actuador"><input type="checkbox" data-ensayo-condicion="motorParado"> Motor parado</label>
+<label data-ensayo-para="actuador"><input type="checkbox" data-ensayo-condicion="zonaLibre"> Zona libre</label>
+<label data-ensayo-para="calibracion" hidden><input type="checkbox" data-ensayo-condicion="llano"> Superficie llana</label>
+<label data-ensayo-para="calibracion" hidden><input type="checkbox" data-ensayo-condicion="quieto"> Vehículo quieto</label>
+<label data-ensayo-para="calibracion" hidden><input type="checkbox" data-ensayo-condicion="ruedasRectas"> Ruedas rectas</label>
+<label data-ensayo-para="purga" hidden><input type="checkbox" data-ensayo-condicion="ordenDelManual"> Consultado el manual BMW aplicable</label>
+</div></fieldset>
+<div class="actions tools"><button type="button" class="alt" id="ensayo-iniciar">Iniciar ensayo simulado</button><button type="button" class="alt" id="ensayo-paso" hidden>Confirmar este paso ficticio</button><button type="button" id="ensayo-parar" hidden>Parar ensayo simulado</button></div>
+<p id="ensayo-estado" role="status" class="result"></p><p id="ensayo-tiempo" aria-live="off" class="muted result"></p><div id="ensayo-resultados"></div></div></details>
 <p id="aviso-sesion" class="note result" role="status"></p></section>
-<div id="modulos"></div>
+<div id="modulos" aria-label="Módulos del E46"></div>
 <section id="banco" tabindex="-1" aria-labelledby="banco-title"><span class="kicker">FASE 2 · CONSULTA</span><h2 id="banco-title">Banco de pruebas</h2><p>No se graba todavía. El formato CSV de datos en vivo servirá como base para las grabaciones. Cada prueba futura quedará ligada al BIN que llevaba la DME.</p>
 <div class="panels"><div class="sub"><h3>Ralentí en caliente</h3><p>2 min con refrigerante a 80 °C o más.</p></div><div class="sub"><h3>Crucero en 5.ª</h3><p>Velocidad estable a 90 y 120 km/h, dentro de los límites aplicables.</p></div><div class="sub"><h3>Aceleración en 3.ª</h3><p>De 2.000 a 6.500 rpm, solo en circuito o banco de rodillos; nunca en vía pública.</p></div><div class="sub"><h3>Arranque en frío</h3><p>Registrar las condiciones antes y después del arranque.</p></div></div></section>
 <details class="block" id="programas"><summary><strong>Programas BMW</strong></summary><p>Programas originales en alemán. Solo si TITÁN no cubre lo que necesitas.</p><p class="note">NCS Expert y WinKFP pueden escribir en módulos. No los uses como parte de una prueba de TITÁN.</p>

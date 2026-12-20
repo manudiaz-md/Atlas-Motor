@@ -12,6 +12,10 @@
         {
           "sgbd": "MS430DS0",
           "sha256": "8C4714D638DE8E9D765A86EEC9746495883366D21126A454AB2EF28279E3A523"
+        },
+        {
+          "sgbd": "MS420DS0",
+          "sha256": "9AF307A32A83667562B0244460160740A8AD42AD16F12AD1B6C56465FD0C258F"
         }
       ],
       "acciones": {
@@ -194,7 +198,11 @@
         }
       ],
       "acciones": {},
-      "observacion": "DSC_MK60 está instalado; no identifica el ABS/DSC físico."
+      "observacion": "DSC_MK60 está instalado; no identifica el ABS/DSC físico.",
+      "grupo": {
+        "archivo": "d_abskwp.grp",
+        "sha256": "D45135C09B3503E71CE3F921FA4EA4AAA17A4E6DC4E3DAB60D89C12CDEF8084B"
+      }
     },
     "clima": {
       "id": "clima",
@@ -215,7 +223,107 @@
         }
       ],
       "acciones": {},
-      "observacion": "IHKA46/IHKA46_2/IHKA46_3 son candidatos instalados; no se ha resuelto la variante."
+      "observacion": "IHKA46/IHKA46_2/IHKA46_3 son candidatos instalados; no se ha resuelto la variante.",
+      "grupo": {
+        "archivo": "d_005b.grp",
+        "sha256": "2B1208CECAF92307018322C676A5F7206F8B359AEEDC07BDAD06FCB339F5214D"
+      }
+    },
+    "luces": {
+      "id": "luces",
+      "nombre": "Luces · LSZ",
+      "banco": false,
+      "variantes": [
+        {
+          "sgbd": "LSZ",
+          "sha256": "19BA5AF03303276BA29D2CCC41B1424875A5821D75C2348AFF03EEA0B2623CE5"
+        },
+        {
+          "sgbd": "LSZ_2",
+          "sha256": "ABA996D646547547A1EB8CBC4FEFF3CC839780F89707EBB92760106C8DB18F59"
+        }
+      ],
+      "grupo": {
+        "archivo": "d_00d0.grp",
+        "sha256": "738B2EA87CB64A1354D6E4B97633BDE94262317BDD0CB3B20B57289281D88376"
+      },
+      "observacion": "El menú E46 asocia LSZ. Los PRG LCM genéricos instalados no tienen correlación con LSZ.IPO y no se ofrecen como variantes de este E46.",
+      "acciones": {}
+    },
+    "confort": {
+      "id": "confort",
+      "nombre": "Confort · GM5/ZKE5",
+      "banco": false,
+      "variantes": [
+        {
+          "sgbd": "ZKE5",
+          "sha256": "6572A20805D2DD1C07D8B367FEDFF62109CDFBE438F2C98610CD572701118E94"
+        },
+        {
+          "sgbd": "ZKE5_S12",
+          "sha256": "DCDC4DB11DA354EDE15C7FC03FCE071C7E9E3A003FE56CC715F930FF8EAC2E7A"
+        }
+      ],
+      "grupo": {
+        "archivo": "d_zke_gm.grp",
+        "sha256": "AA56D11BF78C408F950E20BE7644932ECC8CEE36A6A9AC19F6660A709241B168"
+      },
+      "observacion": "El menú E46 asocia ZKE5. ZKE3_GM5 está instalado, pero no figura en ZKE5.IPO y no se asigna a este E46 por su nombre.",
+      "acciones": {}
+    },
+    "airbag": {
+      "id": "airbag",
+      "nombre": "Airbag · MRS",
+      "banco": false,
+      "variantes": [
+        {
+          "sgbd": "MRS2",
+          "sha256": "DABB9C7B88B9E4949454995012CF7976AD3EC92C14C740379A22B4D53A91ABC7"
+        },
+        {
+          "sgbd": "MRS3",
+          "sha256": "8F378CAA58A60D17D48A54FE1B6465CD8204029285DD0643EE89E27A9D7AEC43"
+        },
+        {
+          "sgbd": "MRS4",
+          "sha256": "BA47B7AD55630F18904D14204D340AAC4EF1F7C0F64C685E716F22A3EBB5880D"
+        },
+        {
+          "sgbd": "MRS4RD",
+          "sha256": "D86205D713D2A98EC0ECE7CEF0D5A81E904BB62CA4B74A3BBAA3B3E23D88CCD8"
+        }
+      ],
+      "grupo": {
+        "archivo": "d_00a4.grp",
+        "sha256": "B7C61261367D0C124DACC00EA201A7039133FF426B3E771FFA57010DBEAE9225"
+      },
+      "observacion": "Solo identificación y gestión ordinaria de averías tras confirmar la variante y las fichas. Ninguna otra escritura, prueba o lectura de memoria.",
+      "acciones": {}
+    },
+    "ews": {
+      "id": "ews",
+      "nombre": "Inmovilizador · EWS",
+      "banco": false,
+      "variantes": [
+        {
+          "sgbd": "EWS",
+          "sha256": "38DB416C24F5BEFE1981BDC7441756ADD75897C1A75FEEB1EC8F6DF79D32E529"
+        },
+        {
+          "sgbd": "EWS3",
+          "sha256": "177B880F5967B74AA3393AB83C33B9716EFF096E9D4FD610DAD32D472615AB26"
+        },
+        {
+          "sgbd": "EWS3D",
+          "sha256": "773DB332C23F696101A86AF894E214108074170910ADD141924E3CCDE804D2F9"
+        }
+      ],
+      "grupo": {
+        "archivo": "d_0044.grp",
+        "sha256": "78FE72199EEA5B2C3CE4602B230F9D76A8EF1D5453A794EFF2C2265B6EB0384B"
+      },
+      "observacion": "Solo identificación y lectura ordinaria de averías tras confirmar ficha; no se extraen credenciales, memorias ni datos de llaves.",
+      "acciones": {}
     }
   }
 }

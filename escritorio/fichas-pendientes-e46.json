@@ -15,6 +15,46 @@
     {
       "nombre": "Selección automática de variante por grupo",
       "falta": "Falta ficha del trabajo de d_0012.grp que identifica la variante. No impide usar el SGBD fijo MS430DS0."
+    },
+    {
+      "tipo": "lectura",
+      "nombre": "Identificación y averías de MS42",
+      "falta": "MS420DS0 es una variante candidata local; falta ficha Job-Info de la DME y no se cambia la selección fija MS430DS0."
+    },
+    {
+      "tipo": "datos en vivo",
+      "nombre": "Contadores de fallos de combustión por cilindro",
+      "falta": "Identificar trabajos exactos y resultados por cada cilindro, sin inferir nombres ni códigos."
+    },
+    {
+      "tipo": "datos en vivo",
+      "nombre": "Correcciones de mezcla y otras temperaturas",
+      "falta": "Confirmar trabajos, bancos o sensores, unidades y escalas en la ficha de cada variante."
+    },
+    {
+      "tipo": "adaptación",
+      "nombre": "Reiniciar adaptaciones de mezcla",
+      "falta": "Falta ficha exacta, efectos y condiciones de reaprendizaje; primera ejecución en la DME de banco."
+    },
+    {
+      "tipo": "prueba de actuadores",
+      "nombre": "Pruebas de inyectores, bobinas y purga del canister",
+      "falta": "Faltan ficha, condiciones, argumento fijo y método verificado de parada de cada prueba."
+    },
+    {
+      "tipo": "prueba de actuadores",
+      "nombre": "Pruebas de DISA, VANOS, electroventilador y bomba",
+      "falta": "Faltan ficha y parada verificadas; no se ofrecen órdenes de movimiento."
+    },
+    {
+      "tipo": "codificación",
+      "nombre": "Fichas de codificación",
+      "falta": "Pendientes de fichas; no hay controles de la fase 3."
+    },
+    {
+      "tipo": "programación",
+      "nombre": "Fichas de programación de la DME",
+      "falta": "Pendientes de fichas; no hay controles de la fase 4."
     }
   ],
   "cuadro": [
@@ -49,6 +89,11 @@
     {
       "nombre": "Leer copia de memoria",
       "falta": "Trabajo de lectura de memoria no confirmado. No se extrae una memoria sin alcance y formato revisados."
+    },
+    {
+      "tipo": "prueba de actuadores",
+      "nombre": "Prueba del cuadro: agujas, pantalla y testigos",
+      "falta": "Faltan variante exacta, fichas de prueba y parada comprobadas. Primera prueba en el cuadro de banco."
     }
   ],
   "dsc": [
@@ -75,6 +120,21 @@
     {
       "nombre": "Leer copia de memoria",
       "falta": "Trabajo de lectura de memoria no confirmado. No se extrae una memoria sin alcance y formato revisados."
+    },
+    {
+      "tipo": "datos en vivo",
+      "nombre": "Velocidades de rueda y temperatura del DSC, si está disponible",
+      "falta": "Faltan trabajos, resultados por rueda y unidades; confirmar el DSC físico."
+    },
+    {
+      "tipo": "calibración",
+      "nombre": "Calibrar sensor de giro y ángulo de dirección",
+      "falta": "Faltan variantes, condiciones previas y trabajos de lectura previa y posterior; no se ejecuta."
+    },
+    {
+      "tipo": "procedimiento guiado",
+      "nombre": "Purga de frenos asistida por el ABS",
+      "falta": "Falta procedimiento documentado para el DSC físico y ficha de cada paso; no se improvisa la secuencia."
     }
   ],
   "clima": [
@@ -101,6 +161,119 @@
     {
       "nombre": "Leer copia de memoria",
       "falta": "Trabajo de lectura de memoria no confirmado. No se extrae una memoria sin alcance y formato revisados."
+    },
+    {
+      "tipo": "datos en vivo",
+      "nombre": "Temperaturas y posición de compuertas",
+      "falta": "Faltan variante IHKA, nombres de resultados y unidades."
+    },
+    {
+      "tipo": "prueba de actuadores",
+      "nombre": "Prueba de compuertas de climatización",
+      "falta": "Faltan trabajos y parada verificada por variante."
+    },
+    {
+      "tipo": "calibración",
+      "nombre": "Calibrar compuertas de climatización",
+      "falta": "Faltan condiciones y ficha; confirmar posición antes y después."
+    }
+  ],
+  "luces": [
+    {
+      "tipo": "lectura",
+      "nombre": "Identificar luces y leer averías",
+      "falta": "Faltan selección de variante LSZ y fichas Job-Info para las dos operaciones."
+    },
+    {
+      "tipo": "borrar averías",
+      "nombre": "Borrar averías del módulo de luces",
+      "falta": "Falta ficha. Requiere conservar archivo y lectura posterior."
+    },
+    {
+      "tipo": "datos en vivo",
+      "nombre": "Estado de luces y entradas",
+      "falta": "Faltan resultados Job-Info, unidades y correspondencia por variante."
+    },
+    {
+      "tipo": "prueba de actuadores",
+      "nombre": "Prueba de lámparas",
+      "falta": "Faltan condiciones, argumentos y parada verificada."
+    },
+    {
+      "tipo": "lectura de codificación",
+      "nombre": "Leer copia de codificación",
+      "falta": "Sin trabajo de lectura confirmado para la variante de luces."
+    },
+    {
+      "tipo": "lectura de memoria",
+      "nombre": "Leer copia de memoria",
+      "falta": "Sin trabajo ni alcance de datos confirmados."
+    }
+  ],
+  "confort": [
+    {
+      "tipo": "lectura",
+      "nombre": "Identificar confort y leer averías",
+      "falta": "Faltan identificación de variante ZKE5 y fichas Job-Info."
+    },
+    {
+      "tipo": "borrar averías",
+      "nombre": "Borrar averías de confort",
+      "falta": "Falta ficha. Requiere conservar archivo y lectura posterior."
+    },
+    {
+      "tipo": "datos en vivo",
+      "nombre": "Estado de entradas y funciones de confort",
+      "falta": "Faltan trabajos y campos verificables en la variante montada."
+    },
+    {
+      "tipo": "lectura de codificación",
+      "nombre": "Leer copia de codificación",
+      "falta": "Sin trabajo de lectura confirmado para la variante de confort."
+    },
+    {
+      "tipo": "lectura de memoria",
+      "nombre": "Leer copia de memoria",
+      "falta": "Sin trabajo ni alcance de datos confirmados."
+    }
+  ],
+  "airbag": [
+    {
+      "tipo": "lectura",
+      "nombre": "Identificar unidad MRS",
+      "falta": "Faltan variante, ficha IDENT y alcance exacto."
+    },
+    {
+      "tipo": "lectura",
+      "nombre": "Leer averías MRS",
+      "falta": "Falta ficha FS_LESEN de la variante montada."
+    },
+    {
+      "tipo": "borrar averías",
+      "nombre": "Borrar averías MRS",
+      "falta": "Única escritura que podría considerarse tras ficha FS_LOESCHEN, archivo previo y lectura posterior; no hay otras acciones."
+    }
+  ],
+  "ews": [
+    {
+      "tipo": "lectura",
+      "nombre": "Identificar variante del inmovilizador",
+      "falta": "Falta ficha IDENT de la variante montada. Solo identificación ordinaria del módulo."
+    },
+    {
+      "tipo": "lectura",
+      "nombre": "Leer averías del inmovilizador",
+      "falta": "Falta ficha FS_LESEN de la variante montada. Sin borrado en esta entrega."
+    },
+    {
+      "tipo": "datos en vivo",
+      "nombre": "Consultar estado general de reconocimiento de llave",
+      "falta": "Solo podría añadirse una ficha que devuelva estado ordinario no sensible, sin IDs, PIN, ISN, credenciales ni datos de memoria."
+    },
+    {
+      "tipo": "servicio",
+      "nombre": "Sincronización EWS-DME",
+      "falta": "Fuera del catálogo de diagnóstico de esta entrega; no hay función de sincronización, emparejamiento, extracción o alteración del inmovilizador."
     }
   ]
 }
