@@ -79,6 +79,10 @@ Source: "{#Staging}\paginas\checksums-ms43-ui.js"; DestDir: "{app}\paginas"; Fla
 Source: "{#Staging}\paginas\checksums-ms43.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\codificacion-plan.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\codificacion-ui.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\codificacion-catalogo.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\codificacion-funciones.html"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\codificacion-funciones.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\codificacion-sesion.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\dme-oem.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\dme-vista.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\agente\contrato.cjs"; DestDir: "{app}\agente"; Flags: ignoreversion
