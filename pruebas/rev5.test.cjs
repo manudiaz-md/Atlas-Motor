@@ -74,7 +74,7 @@ test('sin registro no se ejecuta',async()=>{
  await a.rejects(call(unit,id));a.equal(called,false);
 });
 test('HTTP local sin trabajos fisicos ni parametros libres',async t=>{
- const server=require('../iniciar.cjs')();t.after(()=>server.close());
+ const server=require('../app/iniciar.cjs')();t.after(()=>server.close());
  if(!server.listening)await require('node:events').once(server,'listening');
  const origin='http://127.0.0.1:'+server.address().port;
  const html=await (await fetch(origin)).text();a.ok(!html.includes('navigator.usb'));

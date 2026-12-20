@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),a=require('node:assert/strict');
-const t=require('../banco analisis.js');
+const t=require('../paginas/banco-analisis.js');
 const meta={combustible:'gasolina 98',entorno:'rodillos',sha256:'b'.repeat(64)};
 test('protocolos fijos: demos deterministas y ventanas medidas (no potencia)',()=>{
  a.deepEqual(Object.keys(t.PROTOCOLOS),['ralenti','crucero90','crucero120','aceleracion','frio']);

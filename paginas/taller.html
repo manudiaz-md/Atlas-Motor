@@ -11,7 +11,7 @@ section{padding:18px 20px;margin-bottom:12px;border:1px solid var(--line);backgr
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;margin:6px 0}label{display:block;color:var(--low);font-size:.92rem;margin:6px 0}input,select,textarea{display:block;width:100%;margin-top:4px;padding:7px;border-radius:7px;border:1px solid var(--line);background:#10141c;color:var(--text);font:inherit}input[type=checkbox]{display:inline;width:auto;vertical-align:middle}textarea{resize:vertical}
 @media(max-width:540px){header,main{padding-inline:14px}section{padding:15px}}
 </style></head>
-<body><header><a href="/" id="panel-rev5" hidden>Panel Rev 5</a> <a href="TIT%C3%81N.html">← Volver a TITÁN</a><div class="tag">TITÁN · E46 GASOLINA DE SEIS CILINDROS</div><h1>Taller por vehículo</h1><p>Un expediente por coche. Guarda la identificación, el escaneo, las pruebas y el antes y el después.</p></header>
+<body><header><a href="/" id="panel-rev5" hidden>Panel Rev 5</a> <a href="titan.html">← Volver a TITÁN</a><div class="tag">TITÁN · E46 GASOLINA DE SEIS CILINDROS</div><h1>Taller por vehículo</h1><p>Un expediente por coche. Guarda la identificación, el escaneo, las pruebas y el antes y el después.</p></header>
 <main><form id="taller-form">
 <section><h2>Expediente</h2><div class="grid">
 <label>Alias local (no hace falta VIN)<input id="taller-alias" maxlength="100" placeholder="Ej. Coupé azul"></label>
@@ -25,14 +25,14 @@ section{padding:18px 20px;margin-bottom:12px;border:1px solid var(--line);backgr
 <p id="taller-estado" role="status" aria-live="polite"></p></section>
 <section><h2>Siguiente comprobación</h2><div id="taller-siguiente"></div></section>
 <section id="taller-personal" hidden><h2>Mi 330Ci · casos y referencias</h2><p>Cambio a manual, recuperación del cuadro Bosch M3 y comparación de las dos MS43. Las referencias del Máster no son valores por defecto para otros coches. VANOS: el propietario observó una mejora notable tras sustituir retenes; no hay una medición cuantificada asociada.</p>
-<nav><a href="Hardware.html">Inventario del 330Ci</a><a href="Performance.html#master">Máster BMW</a><a href="TIT%C3%81N.html#codificar">Caja y cuadro</a><a href="#taller-potencia">Potenciación 330Ci</a></nav></section>
+<nav><a href="hardware.html">Inventario del 330Ci</a><a href="performance.html#master">Máster BMW</a><a href="titan.html#codificar">Caja y cuadro</a><a href="#taller-potencia">Potenciación 330Ci</a></nav></section>
 <section id="taller-potencia" hidden><h2>Potenciación 330Ci · antes y después</h2>
 <p>Registra un cambio de cada vez y compara una misma medida bajo un protocolo común. Esta ficha no estima caballos a partir de las RPM ni prepara un mapa para cargar.</p>
 <label>Cambio evaluado<textarea id="taller-cambio" rows="2" maxlength="500" placeholder="Ej. Referencia de hardware o de calibración"></textarea></label>
 <div class="grid"><label>Medida<select id="taller-medida"></select></label><label>Antes<input id="taller-antes" inputmode="decimal" maxlength="12"></label><label>Después<input id="taller-despues" inputmode="decimal" maxlength="12"></label></div>
 <label>Protocolo o referencia de las pruebas<input id="taller-protocolo" maxlength="240" placeholder="Ej. mismo banco y mismo criterio de medición"></label>
 <label><input id="taller-equivalente" type="checkbox">He comprobado que las condiciones son comparables</label>
-<p id="taller-pot-res"></p><nav><a href="Performance.html">Abrir Performance y registros</a><a href="Evaluacion.html">Comprobar el motor del 330Ci</a></nav></section>
+<p id="taller-pot-res"></p><nav><a href="performance.html">Abrir Performance y registros</a><a href="evaluacion.html">Comprobar el motor del 330Ci</a></nav></section>
 <div id="taller-pasos"></div>
 </form>
 <p>Las referencias guardadas son resúmenes; conserva los registros y BIN originales aparte. Los módulos de lectura dependen de la centralita y su formato. Este taller no abre el puerto del coche ni escribe calibraciones.</p>

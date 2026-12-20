@@ -50,7 +50,7 @@ try{
   const sid=who.status===0&&/"(S-1-(?:\d+-)*\d+)"/.exec(who.stdout)?.[1];
   const aclOK=sid&&verifiedAcl(dir,false,sid)&&(!fs.existsSync(config)||verifiedAcl(config,true,sid));
   if(!aclOK)fail('No se verificaron permisos privados normales de Claude. No se modificó su configuración.');
-  const command=path.join(root,'runtime','node.exe'),server=path.join(root,'escritorio','agente','servidor-mcp.cjs');
+  const command=path.join(root,'runtime','node.exe'),server=path.join(root,'agente','servidor-mcp.cjs');
   if(!ordinary(command))fail('Falta el runtime de TITÁN.');
   if(mode==='instalar'&&(!ordinary(server)||spawnSync(command,['--check',server],{windowsHide:true,stdio:'ignore'}).status!==0))fail('Falta el servidor MCP o su sintaxis no es válida. No se modificó su configuración.');
   console.log(apply({mode,config,entry:{command,args:[server],env:{NODE_OPTIONS:'',NODE_PATH:''}}}).message);

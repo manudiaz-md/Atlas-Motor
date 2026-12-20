@@ -2,7 +2,7 @@
 const test=require('node:test'),a=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {once}=require('node:events');
-const iniciar=require('../iniciar.cjs');
+const iniciar=require('../app/iniciar.cjs');
 const cred={token:'a'.repeat(64),consulta:'b'.repeat(64)},browser='c'.repeat(64),launch='d'.repeat(64);
 async function fixture(t){
  const b=fs.realpathSync(os.tmpdir()),root=fs.mkdtempSync(path.join(b,'titan-abc-'));let clock=Date.parse('2026-12-20T14:00:00Z');

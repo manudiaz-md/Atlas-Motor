@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),a=require('node:assert/strict');
-const {crearVirtual,FORMATO}=require('../escritorio/agente/virtual.cjs');
+const {crearVirtual,FORMATO}=require('../agente/virtual.cjs');
 const reloj=()=>Date.parse('2026-12-20T12:00:00Z'),sha='a'.repeat(64),vin='WBAAB123456789012';
 const lectura=(x,tiempos=[0,1,2])=>({muestras:x.map((valor,i)=>({t:tiempos[i],valor}))});
 function ejemplo(){

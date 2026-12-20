@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path');
 const {randomUUID}=require('node:crypto');
-const {redactText}=require('../almacen-rev6.cjs');
+const {redactText}=require('../escritorio/almacen-rev6.cjs');
 const archivo='expediente agente.jsonl',cap=512000,lim=150;
 const tipos=['valor-vivo','comprobacion','actuador'];
 const humano=['confirmado','descartado','inconcluso'];

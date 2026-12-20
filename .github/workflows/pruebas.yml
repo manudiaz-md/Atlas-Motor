@@ -13,7 +13,7 @@ jobs:
         with:
           node-version: "22"
       - name: Todas las pruebas Node
-        run: node --test pruebas/*.cjs
+        run: node --test pruebas/
 
   python:
     runs-on: ubuntu-latest

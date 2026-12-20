@@ -69,7 +69,7 @@ function cli(){
  try{
   const [mode,config,root]=process.argv.slice(2);
   if(!root||!path.isAbsolute(root))throw safeError('Ruta del paquete no válida.');
-  const command=path.join(root,'runtime','node.exe'),server=path.join(root,'escritorio','agente','servidor-mcp.cjs');
+  const command=path.join(root,'runtime','node.exe'),server=path.join(root,'agente','servidor-mcp.cjs');
   if(mode==='instalar'){ordinary(command,'file');ordinary(server,'file')}
   console.log(apply({mode,config:path.resolve(config),entry:{command,args:[server],env:{NODE_OPTIONS:'',NODE_PATH:''}}}).message);
  }catch(e){console.error(e.safeTitan?e.message:'No se pudo completar la operación. Revisa permisos y cierra Claude Desktop.');process.exitCode=1}

@@ -142,9 +142,9 @@ static class Titan
     static string Arrancar(ref string pin)
     {
         string node = Path.Combine(carpeta, @"runtime\node.exe");
-        string inicio = Path.Combine(carpeta, "iniciar.cjs");
+        string inicio = Path.Combine(carpeta, @"app\iniciar.cjs");
         if (!File.Exists(node)) return "Falta runtime\\node.exe. Reinstala TITÁN.";
-        if (!File.Exists(inicio)) return "Falta iniciar.cjs. Reinstala TITÁN.";
+        if (!File.Exists(inicio)) return "Falta app\\iniciar.cjs. Reinstala TITÁN.";
         if (Huella(node) != HuellaNode) return "runtime\\node.exe no coincide con la huella fijada. TITÁN se detiene por seguridad.";
 
         ProcessStartInfo p = new ProcessStartInfo(node, "\"" + inicio + "\"");

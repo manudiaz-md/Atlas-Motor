@@ -30,7 +30,7 @@ const {
   leer,
   proponerYValidar,
   fallaAlMutar,
-} = require("../buscar-checksum.js");
+} = require("../paginas/buscar-checksum.js");
 
 function leerBinCompleto(ruta) {
   const fs = require("node:fs");

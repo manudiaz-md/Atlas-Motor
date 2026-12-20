@@ -1,5 +1,5 @@
 const assert=require("node:assert/strict"), {test}=require("node:test");
-const F=require("../firmware-ms43");
+const F=require("../paginas/firmware-ms43");
 const bytes=s=>new TextEncoder().encode(s);
 test("los seis identificadores enlazan la variante de XDF por cada tamaño",()=>{
  for(const v of F.versiones)for(const [size,suf] of [[524288,"512K"],[65536,"64K"]]){

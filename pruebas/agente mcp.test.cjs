@@ -7,7 +7,7 @@ const os=require('node:os');
 const path=require('node:path');
 const {spawn}=require('node:child_process');
 const {once}=require('node:events');
-const target=require.resolve('../escritorio/agente/servidor-mcp.cjs');
+const target=require.resolve('../agente/servidor-mcp.cjs');
 const api=require(target);
 const tool=(name,properties={})=>({name,description:'Herramienta ficticia',inputSchema:{type:'object',properties,additionalProperties:false}});
 const contract={
@@ -150,7 +150,7 @@ test('HTTP loopback: solo los métodos de consulta y rutas/token del modo; nunca
  assert.equal(hits.length,4);
 });
 test('entrada real: modo de consulta y listados se cierran dentro del contrato sin contactar con TITÁN',async()=>{
- const {tools,chatTools}=require('../escritorio/agente/contrato.cjs');
+ const {tools,chatTools}=require('../agente/contrato.cjs');
  const input=[init(1),notice,req(2,'tools/list')].map(encode);
  const probe=await child([target,'--chatgpt'],input);
  assert.equal(probe.code,0);assert.equal(probe.err,'');

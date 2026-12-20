@@ -9,7 +9,7 @@ test('plugin privado declara exactamente un servidor stdio Windows de consulta, 
  const m=JSON.parse(read('mcp.json'));m.mcpServers['titan-consulta'].args.pop();
  a.throws(()=>manifiestos(read('plugin.json'),Buffer.from(JSON.stringify(m))),/consulta/);
  a.deepEqual(Object.keys(entradas).sort(),[
-  'escritorio/agente/contrato.cjs','escritorio/agente/servidor-mcp.cjs',
+  'agente/contrato.cjs','agente/servidor-mcp.cjs',
   'mcp.json','plugin.json','runtime/LICENSE','runtime/node.exe'
  ]);
 });
@@ -39,7 +39,7 @@ test('el ZIP de Windows se genera desde una lista cerrada y no sobrescribe',{ski
  });
  const answers=Object.fromEntries(salida.trim().split('\n').map(l=>{const x=JSON.parse(l);return [x.id,x];}));
  a.equal(answers[1].result.protocolVersion,'2025-11-25');
- const {chatTools,chatResources}=require('../escritorio/agente/contrato.cjs');
+ const {chatTools,chatResources}=require('../agente/contrato.cjs');
  const herramientas=answers[2].result.tools.map(x=>x.name).sort();
  a.ok(herramientas.length>0);a.deepEqual(herramientas,[...chatTools].sort());
  a.ok(herramientas.every(x=>!(/^(preparar|aprobar|ejecutar)-/.test(x))));

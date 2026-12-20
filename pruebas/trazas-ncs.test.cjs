@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),a=require('node:assert/strict'),vm=require('node:vm');
 const fs=require('node:fs'),path=require('node:path');
-const {parsearTraza,parsearOrden,compararOpciones,modulos}=require('../trazas-ncs.js');
+const {parsearTraza,parsearOrden,compararOpciones,modulos}=require('../paginas/trazas-ncs.js');
 const vin='WBAAB123456789012';
 test('traza NCS en claro: pares indentados o en línea, conserva tokens y marca traducciones',()=>{
  const parsed=parsearTraza('\uFEFFFSW_PSW.TRC\r\n; comentario\r\nGETRIEBEART\r\n\tmanuell\r\nAbC_X = wert_01\r\n',
@@ -55,7 +55,7 @@ test('comparación por clave: sin cambios iguales, distingue altas/bajas/cambios
  a.throws(()=>compararOpciones(before,{...after,modulo:'clima'}),/mismo módulo/);
 });
 test('el mismo parser se carga sin Node y ofrece las funciones del navegador',()=>{
- const source=fs.readFileSync(path.join(__dirname,'..','trazas-ncs.js'),'utf8'),ctx=vm.createContext({});
+ const source=fs.readFileSync(path.join(__dirname,'..','paginas/trazas-ncs.js'),'utf8'),ctx=vm.createContext({});
  vm.runInContext(source,ctx);
  const r=vm.runInContext("TitanTrazasNCS.parsearTraza('SPRACHE = spanisch',{modulo:'cuadro'})",ctx);
  a.equal(r.opciones[0].nombre,'SPRACHE');a.equal(r.opciones[0].traduccion.texto,'Idioma: español');a.equal(r.pruebaFabrica,false);

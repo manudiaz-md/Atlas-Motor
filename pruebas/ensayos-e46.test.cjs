@@ -46,7 +46,7 @@ test('airbag: solo los tres trabajos exactos; EWS: diagnóstico ordinario sin es
 });
 test('la ruta de ensayo en bucle local jamás usa el puente ni el taller físico',async t=>{
  let called=0;
- const server=require('../iniciar.cjs')({store:{},readState:async()=>a.fail('No tocar hardware'),workshop:{async action(){called++;a.fail('No se llamó al motor de taller');}}});
+ const server=require('../app/iniciar.cjs')({store:{},readState:async()=>a.fail('No tocar hardware'),workshop:{async action(){called++;a.fail('No se llamó al motor de taller');}}});
  t.after(()=>server.close());if(!server.listening)await require('node:events').once(server,'listening');
  const url='http://127.0.0.1:'+server.address().port,page=await (await fetch(url)).text();
  const key=page.match(/id="rev6-session">"([a-f0-9]{64})"/)[1];
@@ -72,7 +72,7 @@ test('menú de ocho módulos, candidatos con huella y acciones solo en el SGBD c
    a.throws(()=>physicalAction(m.id,'identificar'),/pendiente de ficha|no admitido/);
   }
  }
- const html=fs.readFileSync(path.join(__dirname,'..','escritorio','panel.html'),'utf8');
+ const html=fs.readFileSync(path.join(__dirname,'..','app','panel.html'),'utf8');
  a.deepEqual([...html.split('</nav>')[0].matchAll(/<a href="#([^"]+)">/g)].map(m=>m[1]),[...expected,'codificacion','banco','reprogramacion','programas']);
  a.ok(html.includes('<a href="#ews">Inmovilizador</a>'));
 });

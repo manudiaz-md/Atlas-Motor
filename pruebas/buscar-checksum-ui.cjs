@@ -4,7 +4,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const { test } = require("node:test");
 
-const htmlPerformance = fs.readFileSync(path.join(__dirname, "..", "Performance.html"), "utf8");
+const htmlPerformance = fs.readFileSync(path.join(__dirname, "..", "paginas/performance.html"), "utf8");
 
 function archivoDesde(buffer, nombre) {
   return {
@@ -37,9 +37,9 @@ function entorno() {
     createElement: (tag) => ({ tag, textContent: "", children: [], append(...v) { this.children.push(...v); } }),
   };
   const ctx = vm.createContext({ document: doc, crypto: require("node:crypto").webcrypto, URL: { createObjectURL: () => "blob:x", revokeObjectURL: () => {} }, setTimeout });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "checksums-ms43.js"), "utf8"), ctx);
-  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "buscar-checksum.js"), "utf8"), ctx);
-  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "buscar-checksum-ui.js"), "utf8"), ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "paginas/checksums-ms43.js"), "utf8"), ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "paginas/buscar-checksum.js"), "utf8"), ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "paginas/buscar-checksum-ui.js"), "utf8"), ctx);
   // Un vm.createContext es un realm distinto: su ArrayBuffer no es el mismo constructor que el
   // de este archivo, y buscar-checksum.js comprueba "instanceof ArrayBuffer". Los BIN de prueba
   // deben construirse con el Uint8Array del propio contexto para que esa comprobación pase,
@@ -74,7 +74,7 @@ test("interfaz: todos los ids que usa buscar-checksum-ui.js existen en Performan
 
 test("interfaz: proponer con un solo BIN reporta sin_contrastar, igual que el CLI", async () => {
   const { nodes, Uint8ArrayCtx } = entorno();
-  const BC = require("../buscar-checksum.js");
+  const BC = require("../paginas/buscar-checksum.js");
   const buffer = binSintetico(Uint8ArrayCtx);
   const bloques = [[1000, 2000]];
   const v = new DataView(buffer);
@@ -97,7 +97,7 @@ test("interfaz: proponer con un solo BIN reporta sin_contrastar, igual que el CL
 
 test("interfaz: proponer con dos BIN coherentes confirma la dirección de semilla", async () => {
   const { nodes, Uint8ArrayCtx } = entorno();
-  const BC = require("../buscar-checksum.js");
+  const BC = require("../paginas/buscar-checksum.js");
   const bloques = [[1000, 2000]];
 
   function construir(semilla) {

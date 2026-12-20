@@ -1,8 +1,8 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const contrato=require('../escritorio/agente/contrato.cjs');
-const {createSession}=require('../escritorio/agente/servidor-mcp.cjs');
+const contrato=require('../agente/contrato.cjs');
+const {createSession}=require('../agente/servidor-mcp.cjs');
 const expected=[
  ['diagnosticar-averia','Diagnosticar una avería'],
  ['plan-conversion-manual','Plan de conversión a manual'],

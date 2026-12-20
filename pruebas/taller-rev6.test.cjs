@@ -100,7 +100,7 @@ test('la copia y las respuestas no conservan bastidor etiquetado ni valores con 
  a.match(d.F_ORT_TEXT,/Nockenwelle/);
 });
 test('servidor Rev 6: panel, módulos, banco, idioma, sesión y límites de ruta sin programa BMW',async t=>{
- const seen=[];const s=require('../iniciar.cjs')({store:{},readState:async()=>a.fail('no consultar equipo'),workshop:{async action(x){seen.push(x);return {modo:x.modo};}}});
+ const seen=[];const s=require('../app/iniciar.cjs')({store:{},readState:async()=>a.fail('no consultar equipo'),workshop:{async action(x){seen.push(x);return {modo:x.modo};}}});
  t.after(()=>s.close());if(!s.listening)await require('node:events').once(s,'listening');
  const url='http://127.0.0.1:'+s.address().port,page=await (await fetch(url)).text();
  const key=page.match(/id="rev6-session">"([a-f0-9]{64})"/)[1];

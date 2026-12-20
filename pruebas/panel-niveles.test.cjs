@@ -2,8 +2,7 @@
 const test=require('node:test'),a=require('node:assert/strict'),vm=require('node:vm');
 const fs=require('node:fs'),path=require('node:path');
 const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8').replace(/\r\n/g,'\n');
-const panel=read('escritorio/panel.html');
-const allowed=['/estado','/demo/ident','/demo/fallos/0','/demo/fallos/1','/demo/fallos/3','/inpa','/ncs','/winkfp','/tool32'];
+const panel=read('app/panel.html');
 test('tabla JSON cubre el inventario, documenta cada nivel y no autoriza escrituras',()=>{
  const d=JSON.parse(read('escritorio/taller-niveles.json'));
  const inventory=[...read('docs/inventario-e46-rev5.md').matchAll(/^\|([^|\n]+)\|[^|\n]*\|[^|\n]*\|[^|\n]*\|[^|\n]*\|$/gm)].map(x=>x[1]).slice(2);
@@ -23,13 +22,13 @@ test('tabla JSON cubre el inventario, documenta cada nivel y no autoriza escritu
  a.doesNotMatch(view.html(),/<(?:button|form|script)\b/);
 });
 test('las dos páginas muestran Panel Rev 5 solo en HTTP 127.0.0.1',()=>{
- for(const page of ['TITÁN.html','Taller.html']){
+ for(const page of ['paginas/titan.html','paginas/taller.html']){
   const s=read(page);
   a.match(s,/<a href="\/" id="panel-rev5" hidden>Panel Rev 5<\/a>/);
-  if(page==='Taller.html')a.match(s,/<script src="panel-rev5\.js"><\/script>/);
-  else a.equal(s.match(/<script id="panel-rev5-local">\n([\s\S]+?)<\/script>/)[1],read('panel-rev5.js'));
+  if(page==='paginas/taller.html')a.match(s,/<script src="panel-rev5\.js"><\/script>/);
+  else a.equal(s.match(/<script id="panel-rev5-local">\n([\s\S]+?)<\/script>/)[1],read('paginas/panel-rev5.js'));
  }
- const source=read('panel-rev5.js');
+ const source=read('paginas/panel-rev5.js');
  for(const url of ['file:///C:/TITAN.html','http://localhost:9000/','http://127.0.0.1.example.org/','https://127.0.0.1/','http://127.0.0.1:9000/Taller.html']){
   const link={hidden:true};vm.runInNewContext(source,{location:new URL(url),document:{getElementById:()=>link}});
   a.equal(!link.hidden,url.startsWith('http://127.0.0.1:9000/'));
@@ -44,7 +43,7 @@ test('menú principal en orden y reprogramación exclusivamente informativa',()=
   ['#banco','Banco de pruebas'],['#reprogramacion','Reprogramación'],['#programas','Programas BMW']
  ]);
  const coding=panel.match(/<section id="codificacion"[\s\S]*?<\/section>/)[0];
- a.match(coding,/href="\/Codificacion\.html"/);a.doesNotMatch(coding,/<(?:button|form|script)\b/);
+ a.match(coding,/href="\/paginas\/codificacion\.html"/);a.doesNotMatch(coding,/<(?:button|form|script)\b/);
  const flash=panel.match(/<section id="reprogramacion"[\s\S]*?<\/section>/)[0];
  a.match(flash,/Pendiente de la fase D/);
  a.doesNotMatch(flash,/<(?:a|button|form|script)\b|data-app|MS43X/i);

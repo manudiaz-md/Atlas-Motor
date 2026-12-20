@@ -2,8 +2,8 @@
 const test=require('node:test'),a=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {once}=require('node:events');
-const iniciar=require('../iniciar.cjs');
-const {publish,issue}=require('../escritorio/agente/token.cjs');
+const iniciar=require('../app/iniciar.cjs');
+const {publish,issue}=require('../agente/token.cjs');
 const cred={token:'a'.repeat(64),consulta:'b'.repeat(64)},browser='c'.repeat(64),launch='d'.repeat(64);
 function temp(t){
  const b=fs.realpathSync(os.tmpdir()),d=fs.mkdtempSync(path.join(b,'titan-agente-'));
@@ -77,7 +77,7 @@ test('cliente MCP stdio conversa con TITÁN real en modo demo usando la ACL Wind
  const root=temp(t);let now=Date.parse('2026-12-20T14:00:00Z'),opened;
  const server=iniciar({root,clock:()=>now,openBrowser:u=>{opened=u;},runCatalog:()=>a.fail('No tocar hardware.'),agentDemo:{pin:'635819',credentials:cred,localAppData:root}});
  t.after(()=>server.close());if(!server.listening)await once(server,'listening');
- const proc=require('node:child_process').spawn(process.execPath,[path.join(__dirname,'..','escritorio','agente','servidor-mcp.cjs')],
+ const proc=require('node:child_process').spawn(process.execPath,[path.join(__dirname,'..','agente','servidor-mcp.cjs')],
   {env:{...process.env,LOCALAPPDATA:root},windowsHide:true,stdio:['pipe','pipe','pipe']});
  t.after(()=>proc.kill());
  const lines=require('node:readline').createInterface({input:proc.stdout});

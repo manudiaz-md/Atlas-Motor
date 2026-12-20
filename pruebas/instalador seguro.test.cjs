@@ -21,7 +21,7 @@ test('Manifiesto Inno contiene únicamente una lista explícita de archivos de l
   assert.doesNotMatch(l,/(?:\\|")(?:(?:capturas|copias|pruebas de banco|node_modules|\.git|drivers)(?:\\|")|(?:registro.*\.jsonl|OBD\.INI|EDIABAS\.INI))/i);
   assert.doesNotMatch(l,/\.(?:bin|prg|grp|inf|sys|dll|cat|trc)(?:"|;)/i);
  }
- for(const p of ['iniciar.cjs','runtime\\node.exe','runtime\\LICENSE','escritorio\\agente\\panel.html','Abrir TITAN Agente.cmd'])assert.ok(lines.some(l=>l.includes('{#Staging}\\'+p+'"')),p);
+ for(const p of ['app\\iniciar.cjs','runtime\\node.exe','runtime\\LICENSE','agente\\panel.html','Abrir TITAN Agente.cmd'])assert.ok(lines.some(l=>l.includes('{#Staging}\\'+p+'"')),p);
  assert.equal(lines.filter(l=>l.includes('{#Launcher}')).length,1);
 });
 test('Acceso normal por usuario y acceso Agente opcional, sin arranque automático',()=>{

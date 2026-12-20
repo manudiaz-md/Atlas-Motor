@@ -6,7 +6,7 @@ param(
 $ErrorActionPreference='Stop'
 $root=(Get-Item -LiteralPath (Join-Path $PSScriptRoot '..')).FullName
 $node=Join-Path $root 'runtime\node.exe'
-$server=Join-Path $root 'escritorio\agente\servidor-mcp.cjs'
+$server=Join-Path $root 'agente\servidor-mcp.cjs'
 $instalador=Join-Path $PSScriptRoot 'agente claude config.cjs'
 if($Accion -eq 'AccesoInicio'){
  $programs=[Environment]::GetFolderPath('Programs')

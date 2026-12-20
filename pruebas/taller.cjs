@@ -1,5 +1,5 @@
 const assert=require("node:assert/strict"), {test}=require("node:test");
-const E=require("../taller.js");
+const E=require("../paginas/taller.js");
 test("expediente nuevo no presupone el coche de Manu",()=>{
  const x=E.inicial();assert.equal(x.perfil,"sin_identificar");assert.equal(x.potencia,null);assert.equal(x.dme,"");
  assert.equal(E.siguiente(x).paso,"identificar");

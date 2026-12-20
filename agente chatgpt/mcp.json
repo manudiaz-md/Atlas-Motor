@@ -5,7 +5,7 @@
       "type": "stdio",
       "command": "${PLUGIN_ROOT}/runtime/node.exe",
       "args": [
-        "${PLUGIN_ROOT}/escritorio/agente/servidor-mcp.cjs",
+        "${PLUGIN_ROOT}/agente/servidor-mcp.cjs",
         "--chatgpt"
       ],
       "cwd": "${PLUGIN_ROOT}"

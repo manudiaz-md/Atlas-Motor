@@ -48,7 +48,7 @@ function paquete({conLanzador=false}={}){
   const lanzador=conLanzador?compilarNativo(inside,finalRuntime):null;
   run(tar,['-a','-cf',zip,'-C',stage,'TITAN Agente']);
   const list=run(tar,['-tf',zip]).toString('utf8');
-  for(const n of ['runtime/node.exe','runtime/LICENSE','Abrir TITAN Agente.cmd','iniciar.cjs','escritorio/agente/servidor-mcp.cjs']){
+  for(const n of ['runtime/node.exe','runtime/LICENSE','Abrir TITAN Agente.cmd','app/iniciar.cjs','agente/servidor-mcp.cjs']){
    if(!list.includes('TITAN Agente/'+n))throw Error('Falta un componente en el ZIP.');
   }
   if(/\/(?:agente\.token|registro-local\.jsonl)$|\/(?:copias|capturas)\//mi.test(list))throw Error('El ZIP no es una instalación limpia.');

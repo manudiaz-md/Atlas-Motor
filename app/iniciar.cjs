@@ -1,25 +1,54 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {randomBytes}=require('node:crypto');
-const bridge=require('./escritorio/bridge.cjs');
-const {modules,publicCatalog}=require('./escritorio/catalogo-rev6.cjs');
-const {makeStore}=require('./escritorio/almacen-rev6.cjs');
-const {makeWorkshop,WorkshopError,orientativa}=require('./escritorio/taller-rev6.cjs');
-const {makeEnsayos}=require('./escritorio/ensayos-e46.cjs');
+const bridge=require('../escritorio/bridge.cjs');
+const {modules,publicCatalog}=require('../escritorio/catalogo-rev6.cjs');
+const {makeStore}=require('../escritorio/almacen-rev6.cjs');
+const {makeWorkshop,WorkshopError,orientativa}=require('../escritorio/taller-rev6.cjs');
+const {makeEnsayos}=require('../escritorio/ensayos-e46.cjs');
 
-const demos={'/demo/ident':-1,'/demo/fallos/0':0,'/demo/fallos/1':1,'/demo/fallos/3':3};
-function legacyDemo(count){
- const job=count<0?'IDENT':'FS_LESEN';
- const {unit,simulate}=require('./escritorio/policy.cjs');
- const sample={job,unit,origin:'sintetico',JOB_STATUS:'SIMULADO',exit:0,error:0,complete:true};
- if(count<0)sample.identity={ID_BMW_NR:'1234567',ID_HW_NR:1,ID_SW_NR:'0100',ID_COD_INDEX:'02',ID_DIAG_INDEX:'03'};
- else{
-  sample.F_ANZ_NR=count;
-  sample.faults=Array.from({length:count},(_,i)=>({F_ORT_NR:17+i,F_ORT_TEXT:'Fallo ficticio '+(i+1),F_HFK:i+2,
-   F_ART1_TEXT:i%2?'Permanente':'Intermitente',F_VORHANDEN:i%2}));
- }
- return simulate(job,sample);
-}
+const projectRoot=path.join(__dirname,'..');
+const legacyStatic=Object.freeze({
+  "Banco.html":"paginas/banco.html",
+  "Codificacion.html":"paginas/codificacion.html",
+  "DME.html":"paginas/dme.html",
+  "Evaluacion.html":"paginas/evaluacion.html",
+  "Hardware.html":"paginas/hardware.html",
+  "Instalacion.html":"paginas/instalacion.html",
+  "Performance.html":"paginas/performance.html",
+  "Preparacion.html":"paginas/preparacion.html",
+  "TITÁN.html":"paginas/titan.html",
+  "Taller.html":"paginas/taller.html",
+  "banco analisis.js":"paginas/banco-analisis.js",
+  "banco ui.js":"paginas/banco-ui.js",
+  "buscar-checksum-ui.js":"paginas/buscar-checksum-ui.js",
+  "buscar-checksum.js":"paginas/buscar-checksum.js",
+  "checksums-ms43-ui.js":"paginas/checksums-ms43-ui.js",
+  "checksums-ms43.js":"paginas/checksums-ms43.js",
+  "codificacion-plan.js":"paginas/codificacion-plan.js",
+  "codificacion-ui.js":"paginas/codificacion-ui.js",
+  "dme oem.js":"paginas/dme-oem.js",
+  "dme vista.js":"paginas/dme-vista.js",
+  "firmware-ms43-ui.js":"paginas/firmware-ms43-ui.js",
+  "firmware-ms43.js":"paginas/firmware-ms43.js",
+  "mapa-bin-ui.js":"paginas/mapa-bin-ui.js",
+  "mapa-bin.js":"paginas/mapa-bin.js",
+  "mapas-demo.js":"paginas/mapas-demo.js",
+  "mapas-ui.js":"paginas/mapas-ui.js",
+  "mapas.js":"paginas/mapas.js",
+  "panel-rev5.js":"paginas/panel-rev5.js",
+  "preparacion-ui.js":"paginas/preparacion-ui.js",
+  "preparacion.js":"paginas/preparacion.js",
+  "prevuelo.js":"paginas/prevuelo.js",
+  "taller-ui.js":"paginas/taller-ui.js",
+  "taller.js":"paginas/taller.js",
+  "testo-demo.js":"paginas/testo-demo.js",
+  "testo-ui.js":"paginas/testo-ui.js",
+  "testo.js":"paginas/testo.js",
+  "trazas-ncs.js":"paginas/trazas-ncs.js",
+  "rev6-ui.js":"app/rev6-ui.js",
+  "agente ui.js":"agente/ui.js"
+});
 const inlineJson=x=>JSON.stringify(x).replaceAll('<','\\u003c');
 function parseBody(req,len){
  return new Promise((ok,no)=>{
@@ -37,29 +66,36 @@ function parseBody(req,len){
 }
 function start(options={}){
  const key=randomBytes(32).toString('hex');
- const store=options.store||makeStore({root:options.root||__dirname});
+ const store=options.store||makeStore({root:options.root||projectRoot});
  const ensayo=makeEnsayos({clock:options.clock||Date.now});
  const workshop=options.workshop||makeWorkshop({catalog:options.catalog||modules,runCatalog:options.runCatalog||bridge.runCatalog,
   store,clock:options.clock||Date.now});
- const agent=options.agentDemo?require('./escritorio/agente/pasarela.cjs').createAgent({workshop,store,root:options.root||__dirname,clock:options.clock||Date.now,...options.agentDemo}):null;
- const readState=agent?async()=>[{pa:null,k:null},false]:(options.readState||(()=>Promise.all([require('./escritorio/cables.cjs')(),bridge.check()])));
+ const agent=options.agentDemo?require('../agente/pasarela.cjs').createAgent({workshop,store,root:options.root||projectRoot,clock:options.clock||Date.now,...options.agentDemo}):null;
+ const readState=agent?async()=>[{pa:null,k:null},false]:(options.readState||(()=>Promise.all([require('../escritorio/cables.cjs')(),bridge.check()])));
  let busy=false;
  const server=http.createServer(async(req,res)=>{
   const host='127.0.0.1:'+server.address().port;
-  const send=(code,msg,type='application/json')=>{
-   res.writeHead(code,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"});
+  const send=(code,msg,type='application/json',headers={})=>{
+   res.writeHead(code,{...headers,'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"});
    res.end(Buffer.isBuffer(msg)?msg:JSON.stringify(msg));
   };
   if(req.headers.host!==host)return send(403,{});
   if(agent?.accepts(req.url))return agent.handle(req,send,host);
-  if(req.url?.startsWith('/agente/'))return send(403,{error:'Abre TITÁN Agente en simulación.'});
+  if(req.url?.startsWith('/agente/')&&req.url!=='/agente/ui.js')return send(403,{error:'Abre TITÁN Agente en simulación.'});
   if(req.method==='GET'){
-   if(req.url==='/')return send(200,Buffer.from(fs.readFileSync(path.join(__dirname,'escritorio/panel.html'),'utf8')
+   if(req.url==='/')return send(200,Buffer.from(fs.readFileSync(path.join(__dirname,'panel.html'),'utf8')
     .replace('__SESSION__',key).replace('__AGENT_LINK__',agent?'<small>Planes del agente: abre la ventana que inició el lanzador. Para reabrirla, reinicia TITÁN Agente.</small>':'').replace('__REV6_CATALOG__',()=>inlineJson(publicCatalog()))),'text/html; charset=utf-8');
    let name;try{name=decodeURIComponent(req.url.slice(1))}catch{return send(400,{})}
-   const m=/^(?:media\/)?[\p{L}\d _.-]+\.(html|js|svg|jpg|webp|mp4)$/u.exec(name);
-   if(!m||name.startsWith('.')||name.includes('..'))return send(404,{});
-   const file=path.join(__dirname,name);
+   if(Object.hasOwn(legacyStatic,name)){
+    const target=legacyStatic[name];
+    if(target.endsWith('.html'))return send(302,{},'application/json',{Location:'/'+target});
+    name=target;
+   }
+   if(name.startsWith('app/')&&name!=='app/rev6-ui.js')return send(404,{});
+   if(name.startsWith('agente/')&&name!=='agente/ui.js')return send(404,{});
+   const m=/^(?:(?:media|paginas|app|agente)\/)?[\p{L}\d _.-]+\.(html|js|svg|jpg|webp|mp4)$/u.exec(name);
+   if(!m||!name.includes('/')||name.startsWith('.')||name.includes('..'))return send(404,{});
+   const file=path.join(projectRoot,name);
    if(!fs.existsSync(file)||fs.lstatSync(file).isSymbolicLink()||!fs.statSync(file).isFile())return send(404,{});
    return send(200,fs.readFileSync(file),{html:'text/html; charset=utf-8',js:'text/javascript',svg:'image/svg+xml',jpg:'image/jpeg',webp:'image/webp',mp4:'video/mp4'}[m[1]]);
   }
@@ -81,14 +117,13 @@ function start(options={}){
     if(req.url==='/dme/ident'&&(body?.modo!=='fisico'||body?.modulo!=='motor'||body?.accion!=='identificar'))return send(403,{error:'Solo se admite identificación del motor.'});
     return send(200,await workshop.action(body));
    }
-   if(Object.hasOwn(demos,req.url))return send(200,legacyDemo(demos[req.url]));
    if(req.url==='/estado'){
     const [c,ok]=await readState();
     return send(200,{pa:c.pa!=null,k:c.k===0,ok});
    }
    if(agent&&['/inpa','/ncs','/winkfp','/tool32'].includes(req.url))return send(403,{error:'Herramientas BMW deshabilitadas con el agente simulado.'});
-   if(req.url==='/inpa')return send(200,await require('./escritorio/inpa.cjs')(true));
-   if(['/ncs','/winkfp','/tool32'].includes(req.url))return send(200,await require('./escritorio/utilidades.cjs')(req.url.slice(1)));
+   if(req.url==='/inpa')return send(200,await require('../escritorio/inpa.cjs')(true));
+   if(['/ncs','/winkfp','/tool32'].includes(req.url))return send(200,await require('../escritorio/utilidades.cjs')(req.url.slice(1)));
    return send(403,{error:'Ruta no permitida.'});
   }catch(e){return e instanceof WorkshopError?send(e.status,{error:e.message,
    ...(e.original===undefined?{}:{original:e.original,orientativa:orientativa(e.original)})}):send(503,{error:'No se completó el trabajo o no se pudo guardar su registro local.'})}
@@ -100,7 +135,7 @@ function start(options={}){
   console.log(url); // No incluir la clave del panel en ninguna salida.
   const entry=agent?new URL(agent.launchPath(),url).href:url;
   if(!options.ventanaNativa&&(require.main===module||typeof options.openBrowser==='function'))
-   void (options.openBrowser||require('./escritorio/browser.cjs'))(entry);
+   void (options.openBrowser||require('./browser.cjs'))(entry);
   else if(options.ventanaNativa&&agent)process.stdout.write('TITAN_AGENT_READY '+entry+'\n');
  });
  if(agent){

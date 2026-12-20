@@ -6,13 +6,13 @@ const {equal,issue,publish}=require('./token.cjs');
 const {crearMotor}=require('./planes.cjs');
 const {crearVirtual}=require('./virtual.cjs');
 const {expediente}=require('./expediente-ia.cjs');
-const {redacted,redactText}=require('../almacen-rev6.cjs');
-const {orientativa}=require('../taller-rev6.cjs');
-const {analizar}=require('../../banco analisis.js');
-const limites=require('../limites-mapas.json');
-const catalogo=require('../catalogo-rev6.cjs');
-const glosario=require('../glosario-de.json');
-const fichas=require('../../docs/fichas/inventario-ampliado.json');
+const {redacted,redactText}=require('../escritorio/almacen-rev6.cjs');
+const {orientativa}=require('../escritorio/taller-rev6.cjs');
+const {analizar}=require('../paginas/banco-analisis.js');
+const limites=require('../escritorio/limites-mapas.json');
+const catalogo=require('../escritorio/catalogo-rev6.cjs');
+const glosario=require('../escritorio/glosario-de.json');
+const fichas=require('../docs/fichas/inventario-ampliado.json');
 const allowed=new Map(tools.map(x=>[x.name,x]));
 const knownRes=new Set(resources.map(x=>x.uri));
 const fixture={modelo:'BMW 330Ci E46',ano:2001,motor:'M54B30',dme:'MS43',caja:'convertida a manual',donantes:['GM5','módulo de luces'],banco:'cuadro Bosch M3'};
@@ -36,7 +36,7 @@ function leerBody(req,max=65536){
   });
  });
 }
-function createAgent({workshop,store,root=path.join(__dirname,'..','..'),pin,clock=Date.now,credentials=issue(),browserKey=issue().token,launchKey=issue().token,noTokenFile=false,localAppData}){
+function createAgent({workshop,store,root=path.join(__dirname,'..'),pin,clock=Date.now,credentials=issue(),browserKey=issue().token,launchKey=issue().token,noTokenFile=false,localAppData}){
  const copies=new Map(), history=[], simulated=new Map(), versionLog=[],capturasSalud=[],virtual=crearVirtual({clock});let bank=null,locked=false,ready=noTokenFile,clearToken=()=>{},panelAbierto=false;
  function log(x){
   const limited=redacted({fecha:new Date(clock()).toISOString(),modo:'demo',...x});

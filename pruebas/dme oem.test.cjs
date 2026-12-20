@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),a=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
-const {verificar,ejemplo}=require('../dme oem.js');
+const {verificar,ejemplo}=require('../paginas/dme-oem.js');
 const hw='1000001',market='ZZ',auto={hardware:hw,zusb:'1000011',mercado:market};
 test('el contraste exige ZUSB, hardware y mercado exactos y devuelve la variante sin programar',()=>{
  a.equal(verificar(auto,ejemplo()).estado,'automatica');
@@ -19,14 +19,14 @@ test('referencia contradictoria, bastidor o campos extra no habilitan nada',()=>
 });
 test('la interfaz de contraste no llama al vehículo ni a rutas externas',()=>{
  const root=path.join(__dirname,'..');
- const html=fs.readFileSync(path.join(root,'DME.html'),'utf8'),js=fs.readFileSync(path.join(root,'dme vista.js'),'utf8');
+ const html=fs.readFileSync(path.join(root,'paginas/dme.html'),'utf8'),js=fs.readFileSync(path.join(root,'paginas/dme-vista.js'),'utf8');
  a.match(html,/connect-src 'none'/);
- a.match(fs.readFileSync(path.join(root,'escritorio','panel.html'),'utf8'),/href="\/DME\.html"/);
+ a.match(fs.readFileSync(path.join(root,'app','panel.html'),'utf8'),/href="\/paginas\/dme\.html"/);
  a.doesNotMatch(js,/\b(?:fetch|XMLHttpRequest|WebSocket)\s*\(|navigator\.(?:serial|usb)\b|\/taller\/accion/);
 });
 
 test('acepta orden normalizada FA y ZCS, sin confundir su caja con el ZUSB leído',()=>{
- const {cruzarOrden}=require('../dme oem.js'),{parsearOrden}=require('../trazas-ncs.js');
+ const {cruzarOrden}=require('../paginas/dme-oem.js'),{parsearOrden}=require('../paginas/trazas-ncs.js');
  const manual=verificar({...auto,zusb:'1000012'},ejemplo()),automatica=verificar(auto,ejemplo());
  for(const formato of ['FA','ZCS']){
   const orden=parsearOrden({formato,modelo:'E46',caja:'manual',opciones:{GETRIEBE:'manuell'}});

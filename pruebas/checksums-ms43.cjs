@@ -1,5 +1,5 @@
 const assert=require("node:assert/strict"),{test}=require("node:test");
-const M=require("../checksums-ms43");
+const M=require("../paginas/checksums-ms43");
 test("CRC reflejado con semilla explícita y vector ARC de control",()=>{
  const b=new TextEncoder().encode("123456789");assert.equal(M.crc(0,b),0xbb3d);assert.notEqual(M.crc(0x3936,b),0xbb3d);
 });

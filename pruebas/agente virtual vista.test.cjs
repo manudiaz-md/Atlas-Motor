@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),a=require('node:assert/strict'),test=require('node:test');
-const src=fs.readFileSync(path.join(__dirname,'..','agente ui.js'),'utf8');
+const src=fs.readFileSync(path.join(__dirname,'..','agente/ui.js'),'utf8');
 class Element{
  constructor(tag){this.tagName=tag;this.textContent='';this.value='';this.dataset={};this.children=[];this.handlers={};this.classList={add(){}};}
  append(...nodes){this.children.push(...nodes)}

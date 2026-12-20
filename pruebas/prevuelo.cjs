@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {auditarPar}=require('../prevuelo.js');
-const {verificar}=require('../checksums-ms43.js');
+const {auditarPar}=require('../paginas/prevuelo.js');
+const {verificar}=require('../paginas/checksums-ms43.js');
 test('rechaza lecturas parciales',()=>assert.throws(()=>auditarPar(new ArrayBuffer(65536),new ArrayBuffer(524288),verificar),/completos/));
 test('cuenta diferencias sin mutar ni autorizar, aunque coincidan los checksums',()=>{
  const a=new ArrayBuffer(524288),b=a.slice(0);new Uint8Array(b)[20]=17;

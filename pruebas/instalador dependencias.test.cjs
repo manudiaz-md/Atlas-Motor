@@ -29,7 +29,7 @@ function inspect(manifest) {
 
   const needed = new Set();
   const visited = new Set();
-  const seed = ['iniciar.cjs', 'escritorio/agente/servidor-mcp.cjs'];
+  const seed = ['app/iniciar.cjs', 'agente/servidor-mcp.cjs'];
   const missingTarget = new Set();
   function add(file) {
     assert.ok(file && !path.posix.isAbsolute(file) && !file.startsWith('../'), 'Ruta fuera del paquete: ' + file);
@@ -62,7 +62,7 @@ function inspect(manifest) {
           const raw = attr[2].split(/[?#]/)[0];
           if (!raw || raw === '/' || /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(raw)) continue;
           const decoded = decodeURIComponent(raw);
-          // El panel del agente se sirve bajo /agente, pero sus recursos son de la raíz.
+          // Los recursos absolutos se resuelven desde la raíz del paquete.
           visit(path.posix.normalize(decoded.startsWith('/') ? decoded.slice(1) : path.posix.join(dir, decoded)));
         }
       }
@@ -77,13 +77,13 @@ function inspect(manifest) {
   }
   for (const file of seed) visit(file);
 
-  // iniciar.cjs admite los ficheros de la raíz y media con estas extensiones.
+  // El servidor admite páginas, scripts y multimedia en directorios separados con estas extensiones.
   // Los enumeramos aunque todavía no estén enlazados en el HTML.
-  const server = read('iniciar.cjs');
+  const server = read('app/iniciar.cjs');
   const staticExt = /\((html(?:\|[a-z0-9]+)+)\)\$\/u\.exec\(name\)/.exec(server);
   assert.ok(staticExt, 'Cambió la ruta estática; actualiza el rastreo de [Files]');
   const ext = new Set(staticExt[1].split('|'));
-  for (const dir of ['', 'media']) {
+  for (const dir of ['paginas', 'media']) {
     if (!exists(dir)) continue;
     for (const f of fs.readdirSync(path.join(root, dir), {withFileTypes:true})) {
       if (f.isFile() && ext.has(path.extname(f.name).slice(1))) visit(path.posix.join(dir, f.name));

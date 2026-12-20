@@ -8,8 +8,8 @@ const entradas=Object.freeze({
  'mcp.json':'agente chatgpt/mcp.json',
  'runtime/node.exe':'runtime/node.exe',
  'runtime/LICENSE':'runtime/LICENSE',
- 'escritorio/agente/servidor-mcp.cjs':'escritorio/agente/servidor-mcp.cjs',
- 'escritorio/agente/contrato.cjs':'escritorio/agente/contrato.cjs'
+ 'agente/servidor-mcp.cjs':'agente/servidor-mcp.cjs',
+ 'agente/contrato.cjs':'agente/contrato.cjs'
 });
 const sha=b=>createHash('sha256').update(b).digest('hex').toUpperCase();
 function leer(raiz,rel){
@@ -33,7 +33,7 @@ function manifiestos(manifest,mcp){
  const previsto={
   $schema:'https://agent-plugins.org/schemas/1.0.0/mcp.schema.json',
   mcpServers:{'titan-consulta':{type:'stdio',command:r+'/runtime/node.exe',
-   args:[r+'/escritorio/agente/servidor-mcp.cjs','--chatgpt'],cwd:r}}
+   args:[r+'/agente/servidor-mcp.cjs','--chatgpt'],cwd:r}}
  };
  if(!same(config,previsto))throw Error('El MCP debe iniciar solo el perfil local de consulta.');
 }

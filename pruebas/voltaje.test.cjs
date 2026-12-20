@@ -6,7 +6,7 @@ test('Lectura sin cargador desde 12,2 V',()=>{
  for(const x of [12.19,null,'','NaN','12.2e1',Infinity])assert.equal(v.lectura(x),false);
 });
 test('Programación exige cargador y conserva el mínimo heredado',()=>{
- const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'../TITÁN.html'),'utf8');
+ const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'../paginas/titan.html'),'utf8');
  const fn=html.match(/function evaluarVoltajePrevio\(valor\)\{[\s\S]*?\n\}/)[0];
  const evaluar=require('node:vm').runInNewContext('('+fn+')');
  assert.equal(v.MIN_PROGRAMACION_V,13);

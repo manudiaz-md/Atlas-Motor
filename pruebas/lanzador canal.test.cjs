@@ -3,7 +3,7 @@ const test=require('node:test'),a=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {spawn}=require('node:child_process'),{once}=require('node:events');
 const {createInterface}=require('node:readline');
-const entry=path.join(__dirname,'..','iniciar.cjs');
+const entry=path.join(__dirname,'..','app/iniciar.cjs');
 function temp(t){
  const b=fs.realpathSync(os.tmpdir()),d=fs.mkdtempSync(path.join(b,'titan-ventana-'));
  t.after(()=>{if(path.dirname(d)===b&&path.basename(d).startsWith('titan-ventana-'))fs.rmSync(d,{recursive:true,force:true});});return d;
