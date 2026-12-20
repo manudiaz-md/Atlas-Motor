@@ -98,6 +98,16 @@ function createAgent({
     return limited;
   }
   const list = () => [...copies.values()].slice(-100);
+  function registrarCopiaDemo(modulo, out) {
+    const copy = out?.copia;
+    if (out?.modo !== 'demo' || typeof copy?.sha256 !== 'string') return;
+    const same = list().find(
+      (x) => x.modulo === modulo && x.variante === out.variante && x.huella === copy.sha256,
+    );
+    if (same) copies.delete(same.id);
+    const id = same?.id ?? randomUUID();
+    copies.set(id, { id, modulo, variante: out.variante, huella: copy.sha256 });
+  }
   const panelAudit = (e) =>
     log({
       tipo: 'plan local',
@@ -138,11 +148,12 @@ function createAgent({
     actualizarCopia: async ({ modo, paso }) => {
       if (modo !== 'demo' || virtual.resumen().disponible) return false;
       const r = await workshop.refrescarCopiaAgente?.({ modulo: paso.modulo });
-      return (
+      const ok =
         r?.modo === 'demo' &&
         !!r?.identidad &&
-        workshop.verificarCopiaAgente?.({ modulo: paso.modulo, sha256: r?.copia?.sha256 }) === true
-      );
+        workshop.verificarCopiaAgente?.({ modulo: paso.modulo, sha256: r?.copia?.sha256 }) === true;
+      if (ok) registrarCopiaDemo(paso.modulo, r);
+      return ok;
     },
     runStep: async ({ modo, paso, indice }) => {
       if (modo !== 'demo') throw Error('Solo simulación.');
@@ -389,15 +400,7 @@ function createAgent({
     });
     if (out?.modo !== 'demo') throw err(502, 'Se rechazó una respuesta que no era simulada.');
     const { copia, ...safe } = out;
-    if (copia && accion === 'identificar' && typeof copia.sha256 === 'string') {
-      const same = list().find(
-        (x) => x.modulo === args.modulo && x.variante === out.variante && x.huella === copia.sha256,
-      );
-      if (!same) {
-        const id = randomUUID();
-        copies.set(id, { id, modulo: args.modulo, variante: out.variante, huella: copia.sha256 });
-      }
-    }
+    if (copia && accion === 'identificar') registrarCopiaDemo(args.modulo, out);
     return safe;
   }
   function recurso(uri) {

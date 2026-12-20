@@ -29,3 +29,9 @@ funcionamiento y se enlazan desde la sección nueva correspondiente.
 Los binarios se conservaron sin cambios. Ambas licencias SIL OFL
 se incluyen en escritorio/fuentes y en el instalador. No hay
 solicitudes de tipografía ni estilos a servicios externos en ejecución.
+
+Los planes con codificación o programación de dos módulos distintos impiden
+«Aprobar todo» también en la pasarela. Cada paso espera el PIN y, en simulación,
+el cambio de módulo exige identificar y guardar una copia nueva antes del
+siguiente. Si no puede comprobarse, se detiene el plan; no se habilitan
+trabajos físicos del agente.

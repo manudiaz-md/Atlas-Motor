@@ -141,3 +141,36 @@ test('bloqueo de aprobación: espera exponencial, décimo error terminal y propu
   }
  }
 });
+
+test('la pasarela vuelve a leer y guardar para el siguiente módulo antes de su PIN separado',async t=>{
+ const root=temp(t), values=new Map(), actions=[];
+ const nueva=(modulo)=>{const sha256=(values.get(modulo)||'')+'copia';values.set(modulo,sha256);return {modo:'demo',modulo,variante:'FICTICIA',identidad:[{clave:'PRUEBA',valor:1}],copia:{sha256}};};
+ const workshop={
+  action:async x=>{actions.push(['lectura',x.modulo,x.accion]);a.equal(x.modo,'demo');return nueva(x.modulo);},
+  refrescarCopiaAgente:async ({modulo})=>{actions.push(['copia nueva',modulo]);return nueva(modulo);},
+  verificarCopiaAgente:({modulo,sha256})=>values.get(modulo)===sha256,
+ };
+ const server=iniciar({root,workshop,agentDemo:{pin:'635819',credentials:cred,browserKey:browser,launchKey:launch,noTokenFile:true}});
+ t.after(()=>server.close());if(!server.listening)await once(server,'listening');
+ const url='http://127.0.0.1:'+server.address().port;
+ a.equal((await fetch(url+'/agente/panel?clave='+launch)).status,200);
+ const post=async(path,data,auth)=>{
+  const r=await fetch(url+path,{method:'POST',headers:{'Content-Type':'application/json',...auth},body:JSON.stringify(data)});
+  return {status:r.status,...await r.json()};
+ };
+ const std=(name,args)=>post('/agente/mcp',{method:'tools/call',params:{name,arguments:args}},{Authorization:'Bearer '+cred.token});
+ const approve=(id,alcance)=>post('/agente/panel-aprobar',{id,pin:'635819',alcance},{Origin:url,'X-Session':browser});
+ a.equal((await std('identificar-modulo',{modulo:'cuadro'})).status,200);
+ const proposed=await std('preparar-plan',{pasos:[{tipo:'codificacion',modulo:'cuadro'},{tipo:'codificacion',modulo:'luces'}]});
+ a.equal(proposed.status,200);const id=proposed.result.id;
+ a.equal((await approve(id,'todo')).status,409);
+ const first=await approve(id,'paso');
+ a.equal(first.plan.estado,'pendiente');
+ a.equal(first.plan.pasos[0].estado,'verificado');
+ a.equal(first.plan.pasos[1].estado,'pendiente');
+ a.deepEqual(actions,[['lectura','cuadro','identificar'],['copia nueva','luces']]);
+ a.equal((await approve(id,'todo')).status,409);
+ const second=await approve(id,'paso');
+ a.equal(second.plan.estado,'terminado');
+ a.deepEqual(actions,[['lectura','cuadro','identificar'],['copia nueva','luces']]);
+});

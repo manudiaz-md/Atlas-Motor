@@ -468,6 +468,14 @@
         .filter((p) => ['codificacion', 'programacion', 'reprogramacion'].includes(p.tipo))
         .map((p) => p.modulo),
     ).size <= 1;
+  const navDisclosure = document.querySelector('.nav-disclosure');
+  const narrowMenu = window.matchMedia?.('(max-width: 899px)');
+  if (navDisclosure && narrowMenu) {
+    navDisclosure.open = !narrowMenu.matches;
+    narrowMenu.addEventListener?.('change', (event) => {
+      navDisclosure.open = !event.matches;
+    });
+  }
   function request(plan, alcance) {
     if (pinLocked() || approving || auxBusy || inFlight) return;
     const latest = plans.find((p) => p.id === plan.id);

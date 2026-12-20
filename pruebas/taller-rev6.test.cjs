@@ -180,3 +180,14 @@ test('datos reales en vivo conservan unidades provenientes de cada resultado del
  const result=await w.action(request('datos-vivo',{modo:'fisico'}));
  a.equal(called.length,5);a.equal(result.lectura.length,5);a.equal(result.lectura[0].unidad,'rpm');a.equal(result.lectura[4].unidad,'unidad EDIABAS');
 });
+
+test('una transición simulada fuerza una segunda lectura y copia guardada sin exponerla como argumento HTTP',async()=>{
+ const {w,store}=fixture();
+ const r=await w.action(request('identificar',{destino:'banco',modulo:'cuadro'}));
+ a.ok(r.copia);a.equal(store.copias,1);
+ const copy=await w.refrescarCopiaAgente({modulo:'cuadro'});
+ a.equal(copy.modo,'demo');a.equal(store.copias,2);
+ a.equal(w.verificarCopiaAgente({modulo:'cuadro',sha256:copy.copia.sha256}),true);
+ await a.rejects(w.action(request('identificar',{modulo:'cuadro',renovar:true})),/parámetros libres/i);
+ a.equal(store.copias,2);
+});
