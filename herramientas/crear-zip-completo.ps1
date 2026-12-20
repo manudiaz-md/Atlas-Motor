@@ -54,7 +54,11 @@ function Nueva-CarpetaPrivadaTitan([string]$Ruta,[Security.Principal.SecurityIde
     $regla = New-Object Security.AccessControl.FileSystemAccessRule($Sid,[Security.AccessControl.FileSystemRights]::FullControl,$herencia,
         [Security.AccessControl.PropagationFlags]::None,[Security.AccessControl.AccessControlType]::Allow)
     $acl.AddAccessRule($regla)
-    [void][IO.Directory]::CreateDirectory($Ruta,$acl)
+    if ($PSVersionTable.PSEdition -eq 'Core') {
+        [void][IO.FileSystemAclExtensions]::CreateDirectory($acl,$Ruta)
+    } else {
+        [void][IO.Directory]::CreateDirectory($Ruta,$acl)
+    }
     Confirmar-ACLPrivadaTitan $Ruta $Sid
 }
 
@@ -172,6 +176,8 @@ try {
     & $csc @opcionesCsc
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $launcher -PathType Leaf) -or
         [Reflection.AssemblyName]::GetAssemblyName($launcher).Name -cne 'TITAN') { throw 'TITAN.exe no superó la verificación de compilación.' }
+    $pruebaLauncher = Start-Process -FilePath $launcher -ArgumentList '--verificar' -WindowStyle Hidden -Wait -PassThru
+    if ($pruebaLauncher.ExitCode -ne 0) { throw 'El lanzador no superó su autoprueba local.' }
     $huellaLauncher = (Get-FileHash -LiteralPath $launcher -Algorithm SHA256).Hash
     & $iscc /Qp "/DStaging=$staging" "/DLauncher=$launcher" "/DOutput=$artefactos" (Join-Path $staging 'instalador\TITAN.iss')
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $artefactos 'Instalar TITAN local 6.0.exe') -PathType Leaf) -or
@@ -229,6 +235,32 @@ try {
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $temporalZip -PathType Leaf)) { throw 'tar.exe no produjo el ZIP.' }
     & $tar -tf $temporalZip | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'tar.exe no puede leer el ZIP que creó.' }
+    # Comprueba las entradas descomprimidas, incluidos nombres UTF-8 y contenido.
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zipLeido = [IO.Compression.ZipFile]::OpenRead($temporalZip)
+    $esperadas = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
+    $lista = Get-Content -LiteralPath (Join-Path $paquete 'Manifiesto.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    foreach ($item in $lista.archivos) { $esperadas.Add($item.ruta,$item) }
+    $metaManifiesto = Get-Item -LiteralPath (Join-Path $paquete 'Manifiesto.json')
+    $esperadas.Add('Manifiesto.json',@{
+        tamano=$metaManifiesto.Length
+        sha256=(Get-FileHash -LiteralPath $metaManifiesto.FullName -Algorithm SHA256).Hash
+    })
+    $sum = [Security.Cryptography.SHA256]::Create()
+    try {
+        foreach ($entrada in $zipLeido.Entries) {
+            if (!$entrada.Name) { continue }
+            $nombre = $entrada.FullName -creplace '^\./',''
+            if (!$esperadas.ContainsKey($nombre)) { throw 'El ZIP cambió nombres o incluye archivos no previstos.' }
+            $item = $esperadas[$nombre]
+            $stream = $entrada.Open()
+            try { $h = ([BitConverter]::ToString($sum.ComputeHash($stream))).Replace('-','') }
+            finally { $stream.Dispose() }
+            if ($entrada.Length -ne $item.tamano -or $h -ine $item.sha256) { throw 'El contenido del ZIP no coincide con el manifiesto.' }
+            [void]$esperadas.Remove($nombre)
+        }
+        if ($esperadas.Count -ne 0) { throw 'El ZIP no contiene todos los archivos previstos.' }
+    } finally { $sum.Dispose(); $zipLeido.Dispose() }
     $huella = (Get-FileHash -LiteralPath $temporalZip -Algorithm SHA256).Hash
     $temporalSha = Join-Path $trabajo ($nombreZip + '.sha256')
     [IO.File]::WriteAllText($temporalSha,($huella.ToLowerInvariant()+'  '+$nombreZip+[Environment]::NewLine),[Text.Encoding]::ASCII)
