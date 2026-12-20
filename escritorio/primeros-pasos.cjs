@@ -62,32 +62,21 @@ function evaluarConexion(evidence = {}) {
     );
   else e = step('ediabas', 'pendiente', 'EDIABAS sin comprobar.', 'Pulsa «Comprobar conexión».');
 
-  const source =
-    evidence.tension?.origen === 'medida'
-      ? 'medida'
-      : evidence.tension?.origen === 'declarada'
-        ? 'declarada'
-        : null;
-  const value =
-    typeof evidence.tension?.valor === 'number' &&
-    evidence.tension.valor >= 0 &&
-    evidence.tension.valor <= 30
-      ? evidence.tension.valor
-      : null;
+  const source = origenTension(evidence.tension);
+  const value = source ? evidence.tension.valor : null;
   const v =
     source && value !== null
       ? step(
           'tension',
-          source === 'medida' ? 'ok' : 'pendiente',
-          new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 }).format(value) +
-            ' V · ' +
-            source +
-            '.',
+          value >= tensiones.lectura ? 'ok' : 'error',
+          textoTension(evidence.tension) + '.',
         )
       : step(
           'tension',
           'pendiente',
-          'Tensión sin dato.',
+          evidence.motivoTensionDme === 'sin-tension-dme-verificada'
+            ? 'DME sin dato de tensión.'
+            : 'Tensión sin dato.',
           'Si TITÁN no puede medirla, indica la tensión comprobada.',
         );
   const c =
@@ -103,7 +92,7 @@ function evaluarConexion(evidence = {}) {
           );
   const d =
     evidence.dme === 'respuesta'
-      ? step('dme', 'ok', 'La DME respondió a la identificación.')
+      ? step('dme', 'ok', 'La DME responde.')
       : evidence.dme === 'sin-respuesta'
         ? step(
             'dme',
@@ -124,4 +113,24 @@ function evaluarConexion(evidence = {}) {
     pasos: [p, e, v, c, d],
   };
 }
-module.exports = { evaluarConexion };
+function origenTension(dato) {
+  if (
+    typeof dato?.valor !== 'number' ||
+    !Number.isFinite(dato.valor) ||
+    dato.valor < 0 ||
+    dato.valor > 30
+  )
+    return null;
+  if (dato.origen === 'dme') return 'DME';
+  if (dato.origen === 'manual') return 'manual';
+  return null;
+}
+function textoTension(dato) {
+  const origen = origenTension(dato);
+  return origen
+    ? new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 }).format(dato.valor) +
+        ' V · ' +
+        origen
+    : '';
+}
+module.exports = { evaluarConexion, textoTension };

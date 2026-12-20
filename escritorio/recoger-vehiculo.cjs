@@ -8,6 +8,7 @@ async function recogerVehiculo({
   modo = 'demo',
   destino = 'coche',
   tension = null,
+  tensionInforme = null,
   cargador = false,
   confirmado = false,
 }) {
@@ -99,6 +100,6 @@ async function recogerVehiculo({
       m.motivo = errores.join(' ');
     }
   }
-  return { origen: modo === 'demo' ? 'demo' : 'fisico', modulos };
+  return { origen: modo === 'demo' ? 'demo' : 'fisico', modulos, tension: tensionInforme };
 }
 module.exports = { recogerVehiculo };

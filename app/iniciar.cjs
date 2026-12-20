@@ -12,7 +12,13 @@ const { evaluarConexion } = require('../escritorio/primeros-pasos.cjs');
 const { recogerVehiculo } = require('../escritorio/recoger-vehiculo.cjs');
 const { crearInformes } = require('../escritorio/informes.cjs');
 const { demoActions } = require('../escritorio/simulacion-rev6.cjs');
-const { lectura, crearSesionTension, leerPin16 } = require('../escritorio/voltaje.cjs');
+const {
+  lectura,
+  crearSesionTension,
+  accionTensionDme,
+  fichaTensionDme,
+  leerRespuestaDme,
+} = require('../escritorio/voltaje.cjs');
 const { obd } = require('../escritorio/config.cjs');
 
 const projectRoot = path.join(__dirname, '..');
@@ -122,24 +128,77 @@ function start(options = {}) {
     }
     return ref;
   }
-  const sesionTension = crearSesionTension();
-  async function medicion(c) {
+  const sesionTension = { coche: crearSesionTension(), banco: crearSesionTension() };
+  const fichaDme = fichaTensionDme(options.catalog || modules);
+  let ultimaSonda = null,
+    cableTension = null,
+    destinoTension = 'coche',
+    generacionCable = 0;
+  const reloj = options.clock || Date.now;
+  const TTL_SONDA_MS = 10000;
+  async function medicion(c, { destino = destinoTension, sondear = false } = {}) {
     const id = c?.k === 0 && typeof c?.idK === 'string' && c.idK !== '' ? c.idK : null;
-    let r = null;
-    if (id && !c.bmwAbiertos) {
-      try {
-        r = await (options.readSignals || leerPin16)();
-      } catch {}
+    if (id !== cableTension) {
+      generacionCable++;
+      sesionTension.coche.observar(null, null);
+      sesionTension.banco.observar(null, null);
+      ultimaSonda = null;
+      cableTension = id;
+      ultimaDme = null;
     }
+    destinoTension = destino;
+    const apto =
+      !agent && destino === 'coche' && id && c.ediabasOK === true && !c.bmwAbiertos && fichaDme;
+    if (!apto && destino === 'coche') ultimaSonda = null;
+    const transcurrido = ultimaSonda ? reloj() - ultimaSonda.fecha : Number.POSITIVE_INFINITY;
+    const vigente = transcurrido >= 0 && transcurrido < TTL_SONDA_MS;
+    if (apto && sondear && !vigente) {
+      const generacion = generacionCable;
+      let datos = null;
+      try {
+        const r = await (options.runCatalog || bridge.runCatalog)('motor', accionTensionDme);
+        datos = leerRespuestaDme(r, fichaDme);
+      } catch {}
+      if (generacion !== generacionCable)
+        return {
+          tension: { valor: null, origen: 'desconocida' },
+          tensionDmeDisponible: true,
+          motivoTensionDme: 'sin-cable',
+        };
+      ultimaSonda = { fecha: reloj(), datos };
+    }
+    // La consulta de pantalla conserva el último dato del cable actual.
+    // La admisión física siempre sondea de nuevo cuando caduca la muestra.
+    const r = apto ? ultimaSonda?.datos : null;
+    const sesion = sesionTension[destino];
     return {
-      ...(typeof r?.contacto === 'boolean' ? { contacto: r.contacto } : {}),
-      tension: sesionTension.observar(id, r?.tension),
+      ...(!agent && destino === 'coche' && id && (r?.contacto === true || ultimaDme === 'respuesta')
+        ? { contacto: true }
+        : {}),
+      tension: sesion.observar(destino === 'banco' ? id || 'banco-local' : id, r?.tension),
+      tensionDmeDisponible: !!fichaDme && !agent && destino === 'coche',
+      motivoTensionDme:
+        destino === 'banco'
+          ? 'banco-manual'
+          : agent
+            ? 'simulacion'
+            : !fichaDme
+              ? 'pendiente-ficha'
+              : !id
+                ? 'sin-cable'
+                : c.bmwAbiertos
+                  ? 'programa-bmw-abierto'
+                  : r?.tension
+                    ? null
+                    : ultimaSonda
+                      ? 'sin-tension-dme-verificada'
+                      : 'pendiente-sondeo',
     };
   }
-  async function estadoConexion() {
+  async function estadoConexion(preferencias) {
     try {
       const [c, ok] = await readState();
-      const signals = await medicion(c);
+      const signals = await medicion({ ...c, ediabasOK: ok }, preferencias);
       ultimoEstado = {
         pa: c.pa != null,
         k: c.k === 0,
@@ -149,13 +208,13 @@ function start(options = {}) {
           adaptadorOk: c.k === 0,
           ediabasOK: ok,
           programasBmwAbiertos: c.bmwAbiertos,
-          dme: ultimaDme,
+          dme: destinoTension === 'coche' ? ultimaDme : null,
           ...signals,
         }),
         ...signals,
       };
     } catch {
-      const signals = await medicion(null);
+      const signals = await medicion(null, preferencias);
       guardarErrores('No se pudo comprobar el entorno local de diagnóstico.');
       ultimoEstado = {
         pa: false,
@@ -185,22 +244,45 @@ function start(options = {}) {
   }
   async function informeVehiculo(req = { modo: 'demo' }) {
     let { modo, destino = 'coche', tension = null, cargador = false, confirmado = false } = req;
+    let tensionInforme = { valor: 13.8, origen: 'dme' };
     if (modo === 'fisico') {
-      const m = await estadoConexion();
+      const m = await estadoConexion({ destino, sondear: true });
+      tensionInforme = m.tension;
       tension = m.tension.valor;
       if (m.contacto === false) throw Object.assign(Error('Contacto quitado.'), { status: 409 });
       if (!lectura(tension))
-        throw Object.assign(Error('Tensión insuficiente para lectura.'), { status: 422 });
+        throw Object.assign(
+          Error(
+            tension == null
+              ? 'Indica la tensión medida antes de leer el coche.'
+              : 'Tensión insuficiente para lectura.',
+          ),
+          { status: 422 },
+        );
     }
     const catalogo = publicCatalog().map((m) =>
       modo === 'demo' ? { ...m, acciones: Object.values(demoActions(m.id)) } : m,
     );
     const data = await recogerVehiculo({
       catalogo,
-      ejecutar: (r) => workshop.action(r),
+      ejecutar: async (solicitud) => {
+        const resultado = await workshop.action(solicitud);
+        if (
+          cableTension &&
+          solicitud.modo === 'fisico' &&
+          solicitud.destino === 'coche' &&
+          solicitud.modulo === 'motor' &&
+          solicitud.accion === 'identificar' &&
+          resultado?.modo === 'fisico' &&
+          resultado.identidad
+        )
+          ultimaDme = 'respuesta';
+        return resultado;
+      },
       modo,
       destino,
       tension,
+      tensionInforme,
       cargador,
       confirmado,
     });
@@ -332,6 +414,7 @@ function start(options = {}) {
       return send(403, { error: 'Solicitud local no autorizada.' });
     const routine = [
       '/tension/manual',
+      '/tension/medir',
       '/taller/accion',
       '/dme/ident',
       '/taller/ensayo',
@@ -367,12 +450,24 @@ function start(options = {}) {
         } catch {
           return send(400, { error: 'Datos JSON no válidos.' });
         }
-        if (req.url === '/tension/manual') {
+        if (req.url === '/tension/manual' || req.url === '/tension/medir') {
           if (agent) return send(403, { error: 'El agente solo admite simulación.' });
-          if (!body || Object.keys(body).length !== 1 || typeof body.valor !== 'number')
-            return send(400, { error: 'Indica únicamente la tensión medida.' });
-          await estadoConexion();
-          const registro = sesionTension.declarar(body.valor);
+          const manual = req.url === '/tension/manual';
+          if (
+            !body ||
+            typeof body !== 'object' ||
+            Array.isArray(body) ||
+            Object.keys(body).some(
+              (k) => !(manual ? ['valor', 'destino'] : ['destino']).includes(k),
+            ) ||
+            (manual && typeof body.valor !== 'number') ||
+            (body.destino !== undefined && !['coche', 'banco'].includes(body.destino))
+          )
+            return send(400, { error: 'Solicitud de tensión no válida.' });
+          const destino = body.destino ?? 'coche';
+          const e = await estadoConexion({ destino, sondear: true });
+          if (!manual) return send(200, e);
+          const registro = sesionTension[destino].declarar(body.valor);
           return registro.error
             ? send(registro.status, { error: registro.error })
             : send(200, registro);
@@ -430,22 +525,36 @@ function start(options = {}) {
         )
           return send(403, { error: 'Solo se admite identificación del motor.' });
         if (body?.modo === 'fisico') {
-          const signal = await estadoConexion();
+          if (!['coche', 'banco'].includes(body.destino))
+            return send(400, { error: 'Destino no válido.' });
+          const signal = await estadoConexion({ destino: body.destino, sondear: true });
           body.tension = signal.tension.valor;
+          if (!lectura(body.tension))
+            return send(422, {
+              error:
+                body.tension == null
+                  ? 'Indica la tensión medida antes de leer.'
+                  : 'Tensión insuficiente para lectura.',
+            });
         }
         try {
           const r = await workshop.action(body);
           if (
+            cableTension &&
             body?.modo === 'fisico' &&
+            body.destino === 'coche' &&
             body.modulo === 'motor' &&
             body.accion === 'identificar' &&
-            r?.identidad
+            r?.modo === 'fisico' &&
+            r.identidad
           )
             ultimaDme = 'respuesta';
           return send(200, r);
         } catch (e) {
           if (
+            cableTension &&
             body?.modo === 'fisico' &&
+            body.destino === 'coche' &&
             body.modulo === 'motor' &&
             body.accion === 'identificar' &&
             e?.status >= 500

@@ -8,6 +8,7 @@ const {
   faultCode,
   faultFrequency,
 } = require('../app/averias-taller.js');
+const { textoTension } = require('./primeros-pasos.cjs');
 const TITULOS = { vehiculo: 'Informe del vehículo', conexion: 'Informe de conexión' };
 const NOMBRE_SEGURO =
   /^\d{4}-\d{2}-\d{2} \d{4} Informe (?:del vehículo|de conexión)(?: \((?:[2-9]|[1-9]\d+)\))?\.(?:html|pdf)$/;
@@ -221,7 +222,7 @@ function comparacion(actual, anterior, entrada) {
 }
 
 function prepararVehiculo(entrada, ahora, cambiosPrevios = []) {
-  const { modulos, motor, codificacion, historial, lecturaIA, origen } = objeto(entrada);
+  const { modulos, motor, codificacion, historial, lecturaIA, origen, tension } = objeto(entrada);
   const doc = crearDocumento('vehiculo', notaOrigen(origen), ahora);
   const ms = lista(modulos).map(objeto);
   let completados = 0,
@@ -233,6 +234,7 @@ function prepararVehiculo(entrada, ahora, cambiosPrevios = []) {
     pendientes = [],
     anexo = [];
   const md = objeto(motor);
+  const lecturaTension = textoTension(tension);
 
   for (const [i, m] of ms.entries()) {
     const nombre = limpiar(m.nombre ?? m.id) || 'Módulo ' + (i + 1);
@@ -308,7 +310,11 @@ function prepararVehiculo(entrada, ahora, cambiosPrevios = []) {
         primero.push('Revisa primero las averías presentes o estáticas de ' + nombreResumen + '.');
     }
 
-    const vivo = datos(m.datosVivos ?? (m.id === 'motor' ? md.datosVivos : undefined));
+    const canales = m.datosVivos ?? (m.id === 'motor' ? md.datosVivos : undefined);
+    const vivo = datos(canales).filter(
+      (linea) =>
+        !(m.id === 'motor' && lecturaTension && /^Tensi[oó]n(?: de bater[ií]a)?:/i.test(linea)),
+    );
     if (vivo.length) lineas.push('Datos en vivo:', ...vivo);
     if (m.id === 'motor') {
       for (const [etiqueta, valor] of [
@@ -345,7 +351,11 @@ function prepararVehiculo(entrada, ahora, cambiosPrevios = []) {
   }
   doc.secciones.unshift({
     titulo: 'Resumen',
-    lineas: [ms.length ? resumen.join(' · ') : 'No hay módulos comprobados.', ...primero],
+    lineas: [
+      ms.length ? resumen.join(' · ') : 'No hay módulos comprobados.',
+      ...(lecturaTension ? ['Tensión de batería: ' + lecturaTension] : []),
+      ...primero,
+    ],
   });
 
   const cd = objeto(codificacion),

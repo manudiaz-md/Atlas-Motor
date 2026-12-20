@@ -12,6 +12,7 @@ const plan=[
  ['senal-temperatura','Temperatura de motor','datos en vivo','STATUS_MOTORTEMPERATUR','Temperatura del motor.',{clave:'STAT_MOTORTEMPERATUR_WERT',etiqueta:'Temperatura de motor',unidadCampo:'STAT_MOTORTEMPERATUR_EINH'}],
  ['senal-velocidad','Velocidad','datos en vivo','STATUS_GESCHWINDIGKEIT','Velocidad de vehículo.',{clave:'STAT_GESCHWINDIGKEIT_WERT',etiqueta:'Velocidad',unidadCampo:'STAT_GESCHWINDIGKEIT_EINH'}],
  ['senal-caudal','Caudal de aire','datos en vivo','STATUS_LMM_MASSE','Caudal de aire.',{clave:'STAT_LMM_MASSE_WERT',etiqueta:'Caudal de aire',unidadCampo:'STAT_LMM_MASSE_EINH'}],
+ ['senal-tension','Tensión de batería','datos en vivo','STATUS_UBATT','Lectura de la tensión de batería informada por la DME.',{clave:'STAT_UBATT_WERT',alias:'STATUS_UBATT_WERT',etiqueta:'Tensión de batería',unidadCampo:'STAT_UBATT_EINH'}],
  ['senal-mariposa','Ángulo de mariposa','datos en vivo','STATUS_DKP_WINKEL','Ángulo de mariposa.',{clave:'STAT_DKP_WINKEL_WERT',etiqueta:'Ángulo de mariposa',unidadCampo:'STAT_DKP_WINKEL_EINH'}],
  ['adaptar-ralenti','Reiniciar adaptación de ralentí','adaptación','ADAPT_LEERLAUF_LOESCHEN','El actuador debe reaprender. Primera prueba en la DME de banco.']
 ];
@@ -23,7 +24,7 @@ function generarMotor(ficha,referencia,inventario){
   const job=ficha.trabajos.filter(x=>x.nombre===trabajo);
   if(job.length!==1||!Array.isArray(job[0].argumentos)||job[0].argumentos.length!==0||
      !Array.isArray(job[0].resultados)||!job[0].resultados.some(r=>r.nombre==='JOB_STATUS')||
-     campo&&(!job[0].resultados.some(r=>r.nombre===campo.clave&&r.tipo==='real')||!job[0].resultados.some(r=>r.nombre===campo.unidadCampo&&r.tipo==='string'))){
+     campo&&(!job[0].resultados.some(r=>r.nombre===campo.clave&&r.tipo==='real')||campo.alias&&!job[0].resultados.some(r=>r.nombre===campo.alias&&r.tipo==='real')||!job[0].resultados.some(r=>r.nombre===campo.unidadCampo&&r.tipo==='string'))){
    omitidos.push({nombre,falta:'No hay ficha completa sin argumentos, o faltan resultados y unidad.'});continue;
   }
   acciones[id]={id,nombre,tipo,trabajo,args:'',explicacion,

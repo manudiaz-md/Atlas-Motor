@@ -21,12 +21,20 @@ test('contacto y respuesta sin datos no se anuncian como confirmados', () => {
   assert.match(find({ ediabasOK: false }, 'ediabas').detalle, /no está comprobado/);
   assert.match(find({ programasBmwAbiertos: true }, 'ediabas').solucion, /Cierra INPA/);
 });
-test('la tensión se muestra sin avisos adicionales y no se confunde declarada con automática', () => {
-  assert.equal(evaluarConexion({ tension: { valor: 12.1, origen: 'medida' } }).puedeLeer, false);
-  assert.equal(evaluarConexion({ tension: { valor: 12.2, origen: 'medida' } }).puedeLeer, true);
-  assert.match(
-    find({ tension: { valor: 12.2, origen: 'declarada' } }, 'tension').detalle,
-    /declarada/,
+test('el asistente distingue DME y manual sin cambiar el límite de lectura', () => {
+  for (const [origen, nombre] of [
+    ['dme', 'DME'],
+    ['manual', 'manual'],
+  ]) {
+    const baja = { tension: { valor: 12.1, origen } };
+    const exacta = { tension: { valor: 12.2, origen } };
+    assert.equal(evaluarConexion(baja).puedeLeer, false);
+    assert.equal(evaluarConexion(exacta).puedeLeer, true);
+    assert.match(find(exacta, 'tension').detalle, new RegExp('12,2 V · ' + nombre));
+    assert.equal(find(baja, 'tension').solucion, '');
+  }
+  assert.equal(
+    evaluarConexion({ tension: { valor: 13.8, origen: 'desconocida' } }).puedeLeer,
+    false,
   );
-  assert.equal(find({ tension: { valor: 12.1, origen: 'medida' } }, 'tension').solucion, '');
 });

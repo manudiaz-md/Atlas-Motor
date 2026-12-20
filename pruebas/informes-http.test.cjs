@@ -96,6 +96,7 @@ test('informe de vehículo en HTML y PDF protege sesión y no expone bastidor ni
   assert.match(html, /Datos simulados/);
   assert.match(html, /Número de pieza: [0-9]/);
   const [principal, anexo] = html.split('<section class="tecnica">');
+  assert.match(principal, /Tensión de batería: 13,8 V · DME/);
   assert.match(
     principal,
     /2 averías en Motor \(1 estática, 1 intermitente\) · 4 de 8 módulos leídos · 4 sin respuesta/,

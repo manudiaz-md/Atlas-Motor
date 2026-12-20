@@ -42,7 +42,7 @@
 <p id="estado" role="status">Conexión no comprobada. El modo de simulación no usa el cable.</p>
 <div class="control-row"><label>Modo <select id="modo"><option value="demo">Simulación sin coche</option><option value="fisico">Conexión física</option></select></label>
 <label>Destino <select id="destino"><option value="coche">Coche</option><option value="banco">Banco</option></select></label>
-<div id="tension-manual" hidden><label>Tensión de batería medida a mano (V) <input id="tension" type="number" min="0" max="30" step="any" inputmode="decimal" placeholder="12,2"></label><button id="guardar-tension" type="button" class="alt">Guardar tensión para esta sesión</button><small id="tension-aviso" role="status"></small></div>
+<div id="tension-manual" hidden><label>Tensión de batería medida a mano (V) <input id="tension" type="number" min="0" max="30" step="any" inputmode="decimal" placeholder="12,2"></label><button id="guardar-tension" type="button" class="alt">Guardar tensión para esta sesión</button><small id="tension-motivo"></small><small id="tension-aviso" role="status"></small></div>
 <label><input id="cargador" type="checkbox"> Cargador conectado</label>
 <button class="alt" id="update" type="button">Comprobar conexión</button></div>
 <ol class="fields" id="asistente-pasos" aria-label="Pasos de comprobación"></ol><div class="actions tools"><a class="pill" href="/Primeros%20pasos.html">Primeros pasos</a><button type="button" class="alt" data-informe="conexion">Informe de conexión</button></div>

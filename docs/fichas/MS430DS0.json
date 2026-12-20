@@ -513,6 +513,44 @@
           "comentario": "Einheit Motortemperatur"
         }
       ]
+    },
+    {
+      "nombre": "STATUS_UBATT",
+      "comentario": "Batteriespannung nach HR auslesen",
+      "argumentos": [],
+      "resultados": [
+        {
+          "nombre": "JOB_STATUS",
+          "tipo": "string",
+          "comentario": ""
+        },
+        {
+          "nombre": "STAT_UBATT_WERT",
+          "tipo": "real",
+          "comentario": "Ergebnis Batteriespannung"
+        },
+        {
+          "nombre": "STATUS_UBATT_WERT",
+          "tipo": "real",
+          "comentario": "Ergebnis Batteriespannung"
+        },
+        {
+          "nombre": "STAT_UBATT_EINH",
+          "tipo": "string",
+          "comentario": "Einheit Batteriespannung"
+        }
+      ],
+      "procedencia": {
+        "fuente": "Metadatos EDIABAS de la PRG instalada, con Simulation=1 verificado mediante apiGetConfig y OBD.sim local.",
+        "metadatosJsonSha256": "543761EE6253D2964320D5E02EDEC9B892B8D296DE546864C7D25C072C76AB8D",
+        "consultas": [
+          "_JOBS",
+          "_JOBCOMMENTS",
+          "_ARGUMENTS",
+          "_RESULTS"
+        ],
+        "alcance": "Se comprobó el esquema, sin ejecutar STATUS_UBATT. Se desconocen el valor literal de la unidad y el reparto físico por conjuntos. MS430.IPO OEM etiqueta la señal en voltios."
+      }
     }
   ]
 }

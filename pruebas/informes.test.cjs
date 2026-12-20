@@ -151,3 +151,19 @@ test('cada página PDF reserva espacio al antetítulo y al título; anexo técni
   }
   assert.match(pdf, /\/F1 8 Tf.*Lambdasonde/);
 });
+
+test('proveniencia de la tensión en informe: solo DME o manual, sin duplicados de Motor', (t) => {
+  const informes = instancia(t);
+  const modulos = [{
+    id: 'motor', nombre: 'Motor', estado: 'ok', datosVivos: { 'Tensión': '13.8 V', 'Régimen': '750 rpm' },
+  }];
+  for (const [origen, nombre] of [['dme', 'DME'], ['manual', 'manual']]) {
+    const n = informes.vehiculo({ origen: 'demo', modulos, tension: {valor: 12.2, origen} });
+    const h = informes.leer(n.html).toString('utf8');
+    assert.match(h, new RegExp('Tensión de batería: 12,2 V · ' + nombre));
+    assert.equal((h.match(/Tensión/g) || []).length, 1);
+    assert.doesNotMatch(h, /13.8 V/);
+  }
+  const n = informes.vehiculo({ origen: 'demo', modulos, tension: { valor: 12.2, origen: 'otro' } });
+  assert.doesNotMatch(informes.leer(n.html).toString('utf8'), /Tensión de batería:/);
+});

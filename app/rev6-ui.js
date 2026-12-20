@@ -721,19 +721,25 @@ mode.addEventListener('change', async () => {
     byId('ensayo-ui').hidden = false;
   } else {
     agreedPhysical = true;
-    await comprobarTension();
+    await comprobarTension(true);
   }
   byId('aviso-sesion').textContent = accepted
     ? 'Conexión física autorizada para esta sesión. Las escrituras requieren su propia confirmación.'
     : '';
   resetView();
 });
-target.addEventListener('change', resetView);
+target.addEventListener('change', () => {
+  resetView();
+  void comprobarTension(true);
+});
 byId('update').addEventListener('click', async () => {
   const p = byId('estado');
   p.textContent = 'Comprobando cable y configuración local…';
   try {
-    const data = await post('/estado');
+    const data =
+      currentMode() === 'fisico' && agreedPhysical
+        ? await post('/tension/medir', { destino: target.value })
+        : await post('/estado');
     pintarPasos(data);
     cablePresent = typeof data.k === 'boolean' ? data.k : null;
     syncHeader();
@@ -887,7 +893,7 @@ function syncHeader() {
   const bateria = Number.isFinite(dato?.valor)
     ? String(dato.valor).replace('.', ',') +
       ' V' +
-      (dato.origen === 'manual' ? ' · medida manual' : '')
+      (dato.origen === 'manual' ? ' · manual' : ' · DME')
     : null;
   byId('chip-tension').textContent = bateria ? 'Batería ' + bateria : 'Batería sin dato';
   byId('dashboard-cable').textContent = c.textContent;
@@ -1222,17 +1228,26 @@ function pintarTension() {
   const box = byId('tension-manual');
   const mostrar =
     currentMode() === 'fisico' &&
-    conexionMedida?.k === true &&
+    (conexionMedida?.k === true || target.value === 'banco') &&
     conexionMedida?.tension?.origen === 'desconocida';
   box.hidden = !mostrar;
+  byId('tension-motivo').textContent = !mostrar
+    ? ''
+    : conexionMedida?.motivoTensionDme === 'pendiente-ficha'
+      ? 'Falta confirmar la ficha de tensión de la DME. Usa una medición manual.'
+      : conexionMedida?.motivoTensionDme === 'sin-tension-dme-verificada'
+        ? 'DME sin dato. Introduce la medición una sola vez para esta conexión.'
+        : 'Introduce la medición una sola vez para esta conexión.';
   if (!mostrar) volts.value = '';
 }
 let comprobandoTension = false;
-async function comprobarTension() {
-  if (busy || comprobandoTension || currentMode() !== 'fisico') return;
+async function comprobarTension(medir = false) {
+  if (busy || comprobandoTension || currentMode() !== 'fisico' || !agreedPhysical) return;
   comprobandoTension = true;
   try {
-    pintarPasos(await post('/estado'));
+    pintarPasos(
+      medir ? await post('/tension/medir', { destino: target.value }) : await post('/estado'),
+    );
   } catch {
     cablePresent = null;
     conexionMedida = null;
@@ -1250,7 +1265,7 @@ byId('guardar-tension').addEventListener('click', async () => {
   btn.disabled = true;
   aviso.textContent = '';
   try {
-    await post('/tension/manual', { valor: Number(volts.value) });
+    await post('/tension/manual', { valor: Number(volts.value), destino: target.value });
     await comprobarTension();
   } catch (e) {
     await comprobarTension();

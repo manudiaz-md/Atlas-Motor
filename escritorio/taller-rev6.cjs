@@ -333,6 +333,8 @@ function makeWorkshop({ catalog, runCatalog, store, clock = Date.now }) {
         refuse('Módulo o modo no permitido.', 400);
       const m = catalog[modulo],
         list = modo === 'demo' ? demoActions(modulo) : m.acciones;
+      if (accion === volt.accionTensionDme)
+        refuse('La tensión de la DME se comprueba por la ruta dedicada.', 400);
       if (!Object.hasOwn(list, accion) && !recordingIds.has(accion))
         refuse('Trabajo fuera del catálogo: pendiente de ficha.', 400);
       if (modo === 'fisico' && destino === 'banco' && !m.banco)
@@ -479,7 +481,10 @@ function makeWorkshop({ catalog, runCatalog, store, clock = Date.now }) {
               ? [
                   a,
                   ...Object.values(list).filter(
-                    (x) => x.id.startsWith('senal-') && x.tipo === 'datos en vivo',
+                    (x) =>
+                      x.id.startsWith('senal-') &&
+                      x.id !== volt.accionTensionDme &&
+                      x.tipo === 'datos en vivo',
                   ),
                 ]
               : [a];

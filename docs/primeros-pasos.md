@@ -48,12 +48,17 @@ confirmación, TITÁN abre su guía local. Esto no es una comprobación general
 de que el ordenador tenga internet.
 
 Comprobar conexión distingue FTDI, puerto, programas BMW abiertos,
-EDIABAS, contacto y DME. Se da prioridad a una muestra analógica
-acreditada del pin 16. La señal binaria UBATT de STD:OBD (BMW AG TI-538,
-§ 6.2) no es una medición en voltios y no se usa como tal.
-Si no hay muestra, introduce la tensión medida a mano. TITÁN la
-reutiliza hasta cerrar el programa o detectar que se desconectó o
-cambió el USB del K+DCAN. Si cambias de coche sin desconectar el USB,
+EDIABAS, contacto y DME. En el coche, TITÁN busca la tensión entre los
+valores en vivo de la DME MS43 (STATUS_UBATT, sin argumentos, cotejado
+con los metadatos del PRG instalado en simulación). La lectura física
+todavía no se ha probado. TITÁN exige JOB_STATUS=OKAY y una medida
+entre 6 y 18 V; si llega en mV, primero la convierte a voltios. Una
+respuesta válida de la DME confirma que el contacto está puesto.
+No se usa un valor del adaptador USB.
+En banco, con un módulo suelto o sin respuesta de la DME, introduce la
+tensión medida a mano. TITÁN la reutiliza hasta cerrar el programa o
+desconectar el USB del K+DCAN. En pantalla y en el informe se ve el
+origen: DME o manual. Si cambias de coche sin desconectar el USB,
 cierra y vuelve a abrir TITÁN para registrar otra medición.
 La lectura física pide 12,2 V o más. La programación física sigue
 fuera de este cambio.

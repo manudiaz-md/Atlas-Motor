@@ -127,6 +127,26 @@
             }
           ]
         },
+        "senal-tension": {
+          "id": "senal-tension",
+          "nombre": "Tensión de batería",
+          "tipo": "datos en vivo",
+          "trabajo": "STATUS_UBATT",
+          "args": "",
+          "explicacion": "Lectura de la tensión de batería informada por la DME.",
+          "ficha": {
+            "origen": "Job-Info",
+            "referencia": "docs/fichas/MS430DS0.json · STATUS_UBATT"
+          },
+          "campos": [
+            {
+              "clave": "STAT_UBATT_WERT",
+              "alias": "STATUS_UBATT_WERT",
+              "etiqueta": "Tensión de batería",
+              "unidadCampo": "STAT_UBATT_EINH"
+            }
+          ]
+        },
         "senal-mariposa": {
           "id": "senal-mariposa",
           "nombre": "Ángulo de mariposa",
