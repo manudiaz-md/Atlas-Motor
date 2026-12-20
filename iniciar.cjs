@@ -24,7 +24,7 @@ function start(){
    return send(200,fs.readFileSync(file),{html:'text/html; charset=utf-8',js:'text/javascript',svg:'image/svg+xml',jpg:'image/jpeg',webp:'image/webp',mp4:'video/mp4'}[m[1]]);
   }
   if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['x-session']!==key||req.headers['content-length']!=='0'||req.headers['transfer-encoding'])return send(403,{});
-  if(busy)return send(409,{error:'Operación en curso'});
+  if(busy)return send(409,{error:'Operaci�n en curso'});
   busy=true;
   try{
    if(req.url==='/estado'){
@@ -36,14 +36,14 @@ function start(){
    const job=req.url==='/dme/ident'?'IDENT':req.url==='/dme/fallos'?'FS_LESEN':null;
    if(!job||req.headers['x-confirm']!=='K+DCAN-'+job)return send(403,{error:'Bloqueado'});
    try{return send(200,{rows:await read(policy.unit,job)})}
-   catch(e){return send(422,{error:/^(Lectura|Acción)/.test(e.message)?e.message:'No se pudo registrar la operación.'})}
-  }catch{return send(503,{error:'Windows no pudo completar la operación.'})}
+   catch(e){return send(422,{error:/^(Lectura|Acci�n)/.test(e.message)?e.message:'No se pudo registrar la operaci�n.'})}
+  }catch{return send(503,{error:'Windows no pudo completar la operaci�n.'})}
   finally{busy=false}
  });
  server.listen(0,'127.0.0.1',()=>{
   const url='http://127.0.0.1:'+server.address().port+'/';
   console.log(url);
-  if(require.main===module)require('node:child_process').spawn('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',[url],{shell:false,stdio:'ignore'}).on('error',()=>console.log(url));
+  if(require.main===module)void require('./escritorio/browser.cjs')(url);
  });
  return server;
 }
