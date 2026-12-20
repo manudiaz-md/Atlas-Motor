@@ -26,16 +26,43 @@ test('PowerShell e Inno Setup con BOM UTF-8 para los acentos', () => {
     a.equal(fs.readFileSync(path.join(raiz, f)).subarray(0, 3).toString('hex'), 'efbbbf', f);
 });
 
-test('los .cmd son ASCII, piden administrador y apuntan a un script que existe', () => {
+test('los .cmd son ASCII y solo Configurar cable solicita elevación', () => {
   for (const f of cmd) {
     const t = fs.readFileSync(path.join(dir, f));
     a.ok([...t].every(x => x < 128), f + ' no es ASCII');
     const s = t.toString();
-    a.match(s, /net session/); a.match(s, /-Verb RunAs/);
+    if (f === 'Configurar cable.cmd') {
+      a.match(s, /net session/); a.match(s, /-Verb RunAs/);
+    } else {
+      a.doesNotMatch(s, /net session|RunAs|ExecutionPolicy|Set-ExecutionPolicy/i);
+      a.match(s, /exit \/b %resultado%/);
+    }
     a.ok(ps1.includes(s.match(/%~dp0([\w-]+\.ps1)/)[1]), f);
   }
   a.match(leer('.gitattributes'), /\*\.cmd text eol=crlf/);
   a.match(leer('.gitattributes'), /\*\.iss text eol=crlf/);
+});
+
+test('SinControlador no consulta ni exporta FTDI; Inno protege el componente y la comprobación no eleva', () => {
+  const c = leer('instalador/compilar.ps1');
+  a.match(c, /\[switch\]\$SinControlador/);
+  a.match(c, /if \(-not \$SinControlador\) \{\s+try \{ Exigir-Administrador/);
+  a.match(c, /if \(\$SinControlador\) \{[^}]+\} else \{[\s\S]+Get-WindowsDriver[\s\S]+pnputil\.exe \/export-driver/);
+  a.match(c, /\/DConControlador=\$conControlador/);
+  for (const fragmento of ['Name: "ftdi";', 'Source: "{#Ftdi}', 'Filename: "{sys}\\pnputil.exe";', 'configurar-cable.ps1']) {
+    const guardado = iss.split('#if ConControlador == "1"').slice(1).map(s => s.split('#endif')[0]);
+    a.ok(guardado.some(s => s.includes(fragmento)), fragmento);
+  }
+  const comprobacion = iss.split(/\r?\n/).find(s => s.startsWith('Filename:') && s.includes('comprobar.ps1'));
+  a.match(comprobacion, /runasoriginaluser/);
+  a.doesNotMatch(comprobacion, /ExecutionPolicy|Bypass/);
+});
+
+test('el ensamblado parte de archivos versionados y Node propio, no de la carpeta de trabajo', () => {
+  const c = leer('instalador/compilar.ps1');
+  for (const s of ['ls-files --cached -z', 'runtime/node.exe', '[Guid]::NewGuid()', '/DTitan=$fuentes', '/DRepositorio=$raiz']) a.ok(c.includes(s), s);
+  for (const s of ['capturas', 'copias', 'pruebas de banco', '\\.token', '\\.env']) a.ok(c.includes(s), s);
+  a.match(c, /finally \{\s+Verificar-SinEnlaces \$trabajo/);
 });
 
 test('nada se descarga: instalación y compilación sin conexión', () => {

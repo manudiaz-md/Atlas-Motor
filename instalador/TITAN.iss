@@ -10,6 +10,12 @@
 #ifndef Datos
   #define Datos "0"
 #endif
+#ifndef ConControlador
+  #define ConControlador "0"
+#endif
+#ifndef Repositorio
+  #define Repositorio Titan
+#endif
 
 [Setup]
 AppId={{5B1C1E3A-7A4F-4E36-9B0E-2D6C7A9F4E46}
@@ -47,7 +53,7 @@ ShowLanguageDialog=no
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 
 [Messages]
-es.WelcomeLabel2=Este asistente instala TITÁN {#Version} y los programas BMW que usa por debajo: EDIABAS, INPA, NCS Expert con los datos del E46, WinKFP y el controlador del cable K+DCAN.%n%nNo necesita internet. Si alguno ya existe en este portátil, se guarda una copia en C:\TITAN respaldos antes de reemplazarlo.%n%nCierra INPA, NCS Expert, Tool32 y WinKFP antes de continuar.
+es.WelcomeLabel2=Este asistente instala TITÁN {#Version} y los programas BMW que usa por debajo: EDIABAS, INPA, NCS Expert con los datos del E46 y WinKFP. El controlador K+DCAN solo se instala si aparece como componente.%n%nNo necesita internet. Si alguno ya existe en este portátil, se guarda una copia en C:\TITAN respaldos antes de reemplazarlo.%n%nCierra INPA, NCS Expert, Tool32 y WinKFP antes de continuar.
 
 [Types]
 Name: "completa"; Description: "Instalación completa"
@@ -59,7 +65,9 @@ Name: "ediabas"; Description: "EDIABAS (con todos los SGBD)"; Types: completa
 Name: "inpa"; Description: "INPA"; Types: completa
 Name: "ncs"; Description: "NCS Expert y datos de codificación"; Types: completa
 Name: "winkfp"; Description: "WinKFP"; Types: completa
+#if ConControlador == "1"
 Name: "ftdi"; Description: "Controlador del cable K+DCAN (FTDI)"; Types: completa
+#endif
 #if Datos == "1"
 Name: "datos"; Description: "Capturas, copias de módulos y pruebas del otro portátil"; Types: completa
 #endif
@@ -83,13 +91,15 @@ Source: "C:\Windows\OBD.INI"; DestDir: "{win}"; Flags: ignoreversion uninsneveru
 Source: "C:\EC-APPS\INPA\*"; DestDir: "C:\EC-APPS\INPA"; Flags: recursesubdirs createallsubdirs ignoreversion uninsneveruninstall skipifsourcedoesntexist; Components: inpa
 Source: "C:\NCSEXPER\*"; DestDir: "C:\NCSEXPER"; Flags: recursesubdirs createallsubdirs ignoreversion uninsneveruninstall skipifsourcedoesntexist; Components: ncs
 Source: "C:\EC-APPS\NFS\*"; DestDir: "C:\EC-APPS\NFS"; Flags: recursesubdirs createallsubdirs ignoreversion uninsneveruninstall skipifsourcedoesntexist; Components: winkfp
+#if ConControlador == "1"
 Source: "{#Ftdi}\*"; DestDir: "{tmp}\ftdi"; Flags: recursesubdirs createallsubdirs deleteafterinstall skipifsourcedoesntexist; Components: ftdi
+#endif
 #if Datos == "1"
 ; Datos de trabajo: nunca sobrescriben los que ya haya ni se borran al desinstalar.
-Source: "{#Titan}\capturas\*"; DestDir: "{app}\capturas"; Flags: recursesubdirs createallsubdirs onlyifdoesntexist uninsneveruninstall skipifsourcedoesntexist; Components: datos
-Source: "{#Titan}\copias\*"; DestDir: "{app}\copias"; Flags: recursesubdirs createallsubdirs onlyifdoesntexist uninsneveruninstall skipifsourcedoesntexist; Components: datos
-Source: "{#Titan}\pruebas de banco\*"; DestDir: "{app}\pruebas de banco"; Flags: recursesubdirs createallsubdirs onlyifdoesntexist uninsneveruninstall skipifsourcedoesntexist; Components: datos
-Source: "{#Titan}\registro-local.jsonl"; DestDir: "{app}"; Flags: onlyifdoesntexist uninsneveruninstall skipifsourcedoesntexist; Components: datos
+Source: "{#Repositorio}\capturas\*"; DestDir: "{app}\capturas"; Flags: recursesubdirs createallsubdirs onlyifdoesntexist uninsneveruninstall skipifsourcedoesntexist; Components: datos
+Source: "{#Repositorio}\copias\*"; DestDir: "{app}\copias"; Flags: recursesubdirs createallsubdirs onlyifdoesntexist uninsneveruninstall skipifsourcedoesntexist; Components: datos
+Source: "{#Repositorio}\pruebas de banco\*"; DestDir: "{app}\pruebas de banco"; Flags: recursesubdirs createallsubdirs onlyifdoesntexist uninsneveruninstall skipifsourcedoesntexist; Components: datos
+Source: "{#Repositorio}\registro-local.jsonl"; DestDir: "{app}"; Flags: onlyifdoesntexist uninsneveruninstall skipifsourcedoesntexist; Components: datos
 #endif
 
 [Registry]
@@ -106,9 +116,11 @@ Name: "{group}\Desinstalar TITÁN"; Filename: "{uninstallexe}"
 Name: "{commondesktop}\TITÁN"; Filename: "{app}\TITAN.exe"; WorkingDir: "{app}"; Tasks: escritorio
 
 [Run]
+#if ConControlador == "1"
 Filename: "{sys}\pnputil.exe"; Parameters: "/add-driver ""{tmp}\ftdi\*.inf"" /subdirs /install"; StatusMsg: "Instalando el controlador del cable K+DCAN..."; Flags: runhidden waituntilterminated; Components: ftdi; Check: HayControlador
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\instalador\configurar-cable.ps1"""; StatusMsg: "Configurando el cable en COM1..."; Flags: runhidden waituntilterminated
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\instalador\comprobar.ps1"""; Description: "Comprobar la instalación y abrir el informe"; Flags: postinstall waituntilterminated runhidden
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -File ""{app}\instalador\configurar-cable.ps1"""; StatusMsg: "Configurando el cable en COM1..."; Flags: runhidden waituntilterminated; Components: ftdi
+#endif
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -File ""{app}\instalador\comprobar.ps1"""; Description: "Comprobar la instalación y abrir el informe"; Flags: postinstall waituntilterminated runasoriginaluser
 Filename: "{app}\TITAN.exe"; Description: "Abrir TITÁN"; Flags: postinstall nowait skipifsilent unchecked runasoriginaluser
 
 [UninstallRun]

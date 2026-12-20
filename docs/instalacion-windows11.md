@@ -9,11 +9,11 @@ Después de instalarlo, TITÁN se abre con TITAN.exe, desde el escritorio o el m
 Solo hace falta la primera vez y cada vez que cambie TITÁN.
 
 1. Instala Inno Setup 6 una vez en este portátil. Es gratuito (jrsoftware.org).
-2. Abre `instalador\Compilar instalador.cmd` en la carpeta de TITÁN. Pide permisos de administrador.
-3. El script comprueba el Node de TITÁN, compila TITAN.exe con el compilador de .NET que trae Windows, exporta el controlador FTDI instalado, pasa las pruebas de TITÁN y compila el instalador. Si alguna prueba falla, no compila.
+2. Desde una consola normal en la carpeta de TITÁN, usa `".\instalador\Compilar instalador.cmd" -SinControlador`. No se consulta ni se exporta FTDI y no se pide elevación. Para incluir FTDI, abre PowerShell como administrador de forma explícita y ejecuta `.\instalador\compilar.ps1` sin ese parámetro.
+3. El script comprueba el Node de TITÁN, compila TITAN.exe, pasa las pruebas y compila el instalador. Si alguna prueba falla, no compila. El paquete base se prepara con los archivos versionados de la copia de trabajo y el Node validado, no con todos los archivos locales.
 4. El resultado queda en la carpeta «Instalador TITAN» del escritorio: «Instalar TITAN 6.0.exe», uno o varios «Instalar TITAN 6.0-1.bin» si el paquete es grande, y «Huellas TITAN 6.0.txt» con la huella SHA-256 de cada archivo.
 
-Para incluir tus capturas, copias de módulos y pruebas de banco, ejecuta `compilar.ps1 -IncluirDatos` desde PowerShell como administrador. Para otra versión, `-Version 6.1`.
+Para incluir tus capturas, copias de módulos y pruebas de banco, añade `-IncluirDatos` explícitamente. Para otra versión, `-Version 6.1`. Sin FTDI, el asistente no ofrece su componente ni configura COM1 automáticamente. La instalación (no la compilación sin controlador) sigue requiriendo administrador por las rutas del sistema.
 
 El instalador contiene software de BMW. Se guarda en un USB o en el Drive privado y nunca se sube a GitHub; por eso el script se niega a crearlo dentro de la carpeta del repositorio.
 
@@ -27,7 +27,7 @@ El instalador contiene software de BMW. Se guarda en un USB o en el Drive privad
 
 ## 3. Comprobar
 
-«Comprobar instalación», en el menú Inicio, revisa sin tocar el coche: Node propio, EDIABAS.INI (STD:OBD, carpeta de SGBD, sin simulación), OBD.INI (COM1 y USB), PATH, las huellas de apiNET32, Tool32, INPA, NCS Expert y WinKFP, los SGBD del catálogo, los datos de NCS del E46, el cable y las pruebas de TITÁN. Deja «Comprobacion TITAN.html» en el escritorio. Con todo en verde, el portátil está listo para el garaje.
+«Comprobar instalación», en el menú Inicio, no pide administrador ni altera la política de ejecución de PowerShell. Revisa sin tocar el coche: Node propio, EDIABAS.INI (STD:OBD, carpeta de SGBD, sin simulación), OBD.INI (COM1 y USB), PATH, las huellas de apiNET32, Tool32, INPA, NCS Expert y WinKFP, los SGBD del catálogo, los datos de NCS del E46, el cable y las pruebas de TITÁN. Deja «Comprobacion TITAN.html» en el escritorio. Con todo en verde, el portátil está listo para el garaje.
 
 ## Cable
 
