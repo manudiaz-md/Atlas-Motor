@@ -3,6 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),a=re
 const src=fs.readFileSync(path.join(__dirname,'..','agente/ui.js'),'utf8');
 class Element{
  constructor(tag){this.tagName=tag;this.textContent='';this.value='';this.dataset={};this.children=[];this.handlers={};this.classList={add(){}};}
+ setAttribute(name,value){(this.attrs??={})[name]=value;}
  append(...nodes){this.children.push(...nodes)}
  replaceChildren(...nodes){this.children=nodes}
  addEventListener(name,fn){this.handlers[name]=fn}
