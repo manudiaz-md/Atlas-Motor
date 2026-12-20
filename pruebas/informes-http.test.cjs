@@ -151,6 +151,16 @@ test('informe de vehículo en HTML y PDF protege sesión y no expone bastidor ni
   const datosLsz = JSON.parse(copiaLsz);
   assert.equal(datosLsz.modulo, 'luces');
   assert.equal(datosLsz.modo, 'demo');
+  assert.ok(datosLsz.datos.identificacion.length);
+  assert.ok(datosLsz.datos.averias.length);
+  const repetir = await post('/taller/accion', {
+    modo: 'demo',
+    destino: 'coche',
+    modulo: 'luces',
+    accion: 'leer-averias',
+  });
+  assert.equal(repetir.status, 200);
+  assert.equal((await repetir.json()).copia.cambios, 'Sin cambios.');
   assert.doesNotMatch(principal, /falta confirmar ALL_BLOCKS/);
   for (const nombre of ['Cuadro', 'Frenos DSC MK60', 'Climatización IHKA']) {
     assert.ok(secciones.has(nombre), nombre);

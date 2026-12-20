@@ -592,6 +592,8 @@ function makeWorkshop({
             copia = copiarLecturaLsz(r, m, datos.resolvedVariant, {
               identificacion: id.rows,
               averias: datos.rows,
+              codificacion: 'sin copia de codificación',
+              memoria: 'sin lectura de memoria verificada',
             });
             s.copia = copia;
             s.identidad = identity(id);
