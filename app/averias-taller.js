@@ -86,7 +86,16 @@
     const value = f?.frecuencia ?? f?.F_HFK;
     return /^(?:[0-9]{1,4})$/.test(String(value ?? '')) ? String(Number(value)) : 'Sin dato';
   }
-  const api = Object.freeze({ faultStatus, faultDescription, faultCode, faultFrequency });
+  function sortFaults(faults) {
+    return [...faults].sort((a, b) => faultStatus(b).priority - faultStatus(a).priority);
+  }
+  const api = Object.freeze({
+    faultStatus,
+    faultDescription,
+    faultCode,
+    faultFrequency,
+    sortFaults,
+  });
   if (typeof module === 'object' && module.exports) module.exports = api;
   else globalThis.titanAverias = api;
 })();

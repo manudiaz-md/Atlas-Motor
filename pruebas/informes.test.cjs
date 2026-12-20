@@ -25,8 +25,8 @@ test('informe simulado completo y parcial: evidencia, averías, traducción e in
   const informes = instancia(t);
   const nombres = informes.vehiculo({ origen:'simulado', modulos:[
     {id:'motor',nombre:'Motor',estado:'ok',identificacion:{variante:'MS43',ID_BMW_NR:'1234567',ID_HW_NR: 32,ID_SW_NR: 33},averias:[
-      {codigo:'145',activa:true,aleman:'Kurzschluss nach Masse',traduccion:'Cortocircuito a masa',frecuencia:3},
       {codigo:'155',activa:false,aleman:'sporadisch',frecuencia:1},
+      {codigo:'145',activa:true,aleman:'Kurzschluss nach Masse',traduccion:'Cortocircuito a masa',frecuencia:3},
       {codigo:'156',aleman:'unplausibel',frecuencia:2}
     ], datosVivos:[{etiqueta:'Régimen',valor:750,unidad:'rpm'}], copia:{sha256:'f'.repeat(64)}},
     {nombre:'Cuadro',estado:'parcial',motivo:'Identificación incompleta'},
@@ -44,6 +44,9 @@ test('informe simulado completo y parcial: evidencia, averías, traducción e in
     assert.ok(html.includes(palabra), palabra);
   const [principal, anexo] = html.split('<section class="tecnica">');
   assert.match(principal, /cortocircuito a masa/i);
+  assert.ok(principal.indexOf('145 ·') < principal.indexOf('155 ·'));
+  assert.match(principal, /Salud del motor \(pruebas de banco\): pendiente de ficha\./);
+  assert.doesNotMatch(principal, /sin datos de Motor/i);
   assert.doesNotMatch(principal, /Kurzschluss nach Masse|Traducción orientativa|No disponible/);
   assert.match(anexo, /Kurzschluss nach Masse/);
   const p = comprobarPdf(informes.leer(nombres.pdf));

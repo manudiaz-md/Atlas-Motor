@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const {
+  sortFaults,
   faultStatus,
   faultDescription,
   faultCode,
@@ -248,7 +249,7 @@ function prepararVehiculo(entrada, ahora, cambiosPrevios = []) {
       pendientes.push(nombre + ': ' + situacion + (motivo ? '. ' + motivo : '.'));
     if (situacion === 'Sin respuesta' || situacion === 'No comprobado') continue;
 
-    const averias = lista(m.averias);
+    const averias = sortFaults(lista(m.averias));
     const partes = new Map();
     const lineas = ['Estado: ' + situacion, ...detalles(m.identificacion ?? m.ident)];
     const copia = objeto(m.copia);
@@ -324,7 +325,7 @@ function prepararVehiculo(entrada, ahora, cambiosPrevios = []) {
       ]) {
         const l = datos(valor);
         if (l.length) lineas.push(etiqueta + ':', ...l);
-        else pendientes.push(etiqueta + ': sin datos de Motor.');
+        else pendientes.push(etiqueta + ': pendiente de ficha.');
       }
     }
     seccion(doc, nombre, lineas);

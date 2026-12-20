@@ -30,7 +30,7 @@ Primera sesión: identifica los módulos, lee las averías sin borrarlas y gener
 | «No se detecta K+DCAN en COM1.» / «El adaptador no está listo.» | Revisa el USB y si Windows reconoce el adaptador. Si falta el controlador FTDI, usa el oficial que corresponda a tu cable. |
 | «Hay programas BMW abiertos.» | Cierra INPA, Tool32, NCS Expert y WinKFP y repite. |
 | «EDIABAS no está comprobado.» | Conserva el mensaje exacto y no cambies la configuración por ensayo y error. |
-| «Contacto quitado.» / «El contacto no se ha podido comprobar.» | Pon el contacto sin arrancar. Si TITÁN no pudo comprobarlo, no significa que esté quitado. |
+| «Contacto quitado.» / «El contacto no se ha podido comprobar.» | Si la DME responde, el contacto está puesto. Si no responde, revisa la llave y el conector. |
 | «La DME no responde.» | Revisa el conector OBD y la tapa redonda si hay dos tomas. Vuelve a comprobar; si sigue sin responder, guarda el error. |
 
 Estos primeros pasos son de lectura, sin borrado ni escritura.

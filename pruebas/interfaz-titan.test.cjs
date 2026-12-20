@@ -138,6 +138,7 @@ test('las dos vistas presentan averías de taller sin copiar el texto BMW ni pub
   const root = new Element('div');
   ops.renderFaults(root, [a, b, unknown]);
   const rendered = JSON.stringify(root);
+  assert.ok(rendered.indexOf('Estática') < rendered.indexOf('Intermitente'));
   assert.match(rendered, /Sonda lambda: cable cortado o mal contacto/);
   assert.match(rendered, /Árbol de levas: señal fuera de rango o incoherente/);
   assert.match(rendered, /Sin descripción confirmada en castellano/);

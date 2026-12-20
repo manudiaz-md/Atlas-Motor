@@ -38,3 +38,16 @@ test('el asistente distingue DME y manual sin cambiar el límite de lectura', ()
     false,
   );
 });
+
+test('la guía en pantalla y en el repositorio explica qué confirma el contacto', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  for (const file of ['Primeros pasos.html', 'docs/primeros-pasos.md']) {
+    const guide = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+    assert.ok(
+      guide.includes(
+        'Si la DME responde, el contacto está puesto. Si no responde, revisa la llave y el conector.',
+      ),
+    );
+  }
+});

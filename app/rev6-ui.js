@@ -150,7 +150,8 @@ function payload(s, id, confirmed) {
 function errText(e) {
   return asText(e?.message) || 'Operación no disponible.';
 }
-const { faultStatus, faultDescription, faultCode, faultFrequency } = globalThis.titanAverias;
+const { faultStatus, faultDescription, faultCode, faultFrequency, sortFaults } =
+  globalThis.titanAverias;
 function faultPill(status) {
   return node('span', status.label, 'chip' + (status.tone ? ' ' + status.tone : ''));
 }
@@ -175,7 +176,7 @@ function renderFaults(place, faults) {
     labels.append(cell);
   }
   head.append(labels);
-  for (const f of faults) {
+  for (const f of sortFaults(faults)) {
     const row = node('tr'),
       meaning = node('td'),
       stat = node('td'),
