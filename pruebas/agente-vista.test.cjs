@@ -13,13 +13,14 @@ class Element{
  focus(){}
 }
 const all=e=>[e,...e.children.flatMap(all)];
-function fake(failure={},initial={},url,clock,active){
+function fake(failure={},initial={},url,clock,active,porModulo=false){
  const ids=new Map(),get=id=>{if(!ids.has(id))ids.set(id,new Element());return ids.get(id)};
  const calls=[],pinClear=[],history=[];
  const p={id:'ENSAYO-1',modo:'demo',estado:'propuesto',creado:'2000-01-01T10:00:00Z',expira:'2099-12-30T00:00:00Z',siguiente:1,
   pasos:[{indice:1,tipo:'simular',titulo:'Revisión',modulo:'Motor',riesgo:'<literal> Riesgo',rollback:'Volver al estado ficticio',estado:'pendiente',controles:['Verificación']},
   {indice:2,tipo:'simular',titulo:'Confirmación',modulo:'Motor',riesgo:'Confusión de registro',rollback:'Revisar el registro ficticio',estado:'pendiente',controles:[]}],
   historial:[]};
+ if(porModulo){p.aprobacionPorModulo=true;p.pasos[0].tipo='codificacion';p.pasos[0].modulo='Cuadro';p.pasos[1].tipo='codificacion';p.pasos[1].modulo='Luces';}
  const cad={...p,id:'VENCIDO',expira:'2000-01-02T10:00:00Z'};
  const nonDemo={...p,id:'NO-MOSTRAR',modo:'fisico'};
  let pinState=initial;
@@ -133,4 +134,12 @@ test('progreso activo solo con pasos informados y sin ofrecer aprobar o detener'
   a.equal(all(get('agente-planes')).filter(x=>/^Aprobar|^Detener/.test(x.textContent)).length,0);
   a.deepEqual(calls,[['/agente/panel-list',{}]]);
  }
+});
+
+test('la interfaz no ofrece aprobar todo para un plan por módulos',async()=>{
+ const {get}=fake({}, {},undefined,undefined,false,true);
+ await new Promise(resolve=>setImmediate(resolve));
+ const buttons=all(get('agente-planes'));
+ a.equal(buttons.filter(x=>x.textContent==='Aprobar todo').length,0);
+ a.equal(buttons.filter(x=>x.textContent==='Aprobar el paso 1').length,1);
 });

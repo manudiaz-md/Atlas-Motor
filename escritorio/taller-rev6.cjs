@@ -229,6 +229,7 @@ function makeWorkshop({ catalog, runCatalog, store, clock = Date.now }) {
   const sesion = randomUUID(),
     states = new Map();
   let busy = false;
+  const copiaFrescaSimulada = Symbol();
   function context(r, m) {
     const key = [r.modo, m.id, r.destino].join(':');
     if (!states.has(key))
@@ -292,7 +293,13 @@ function makeWorkshop({ catalog, runCatalog, store, clock = Date.now }) {
         store.verificarCopia({ ...provenance(r, m, s), ref: s.copia })
       );
     },
-    async action(request) {
+    async refrescarCopiaAgente({ modulo } = {}) {
+      return this.action(
+        { modo: 'demo', destino: 'banco', modulo, accion: 'identificar' },
+        copiaFrescaSimulada,
+      );
+    },
+    async action(request, permiso) {
       if (!request || typeof request !== 'object' || Array.isArray(request))
         refuse('Solicitud no válida.', 400);
       if (
@@ -393,7 +400,9 @@ function makeWorkshop({ catalog, runCatalog, store, clock = Date.now }) {
           };
           if (
             Object.hasOwn(list, 'leer-averias') &&
-            (!s.copia || !store.verificarCopia({ ...provenance(r, m, s), ref: s.copia }))
+            ((permiso === copiaFrescaSimulada && modo === 'demo') ||
+              !s.copia ||
+              !store.verificarCopia({ ...provenance(r, m, s), ref: s.copia }))
           ) {
             s.copia = null;
             const f = await execute(m, list['leer-averias'], r, s),

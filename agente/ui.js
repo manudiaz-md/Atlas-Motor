@@ -241,12 +241,20 @@
       controls.className = 'actions';
       const group = [
         btn('Aprobar el paso ' + plan.siguiente, () => request(plan, 'paso'), true),
-        btn('Aprobar todo', () => request(plan, 'todo')),
+        ...(admiteAprobarTodo(plan) ? [btn('Aprobar todo', () => request(plan, 'todo'))] : []),
       ];
       for (const button of group) button.disabled = pinLocked() || approving;
       approvalButtons.push(...group);
       controls.append(...group);
       review.append(controls);
+      if (!admiteAprobarTodo(plan))
+        review.append(
+          n(
+            'p',
+            'Un módulo cada vez: se vuelve a leer y guardar la copia del siguiente antes de aprobar su paso.',
+            'muted',
+          ),
+        );
     } else if (['propuesto', 'pendiente'].includes(stateOf(plan))) {
       review.append(
         n('p', 'Aprobación no disponible: faltan un paso válido, riesgos o vuelta atrás.'),
@@ -453,10 +461,17 @@
       refresh.disabled = false;
     }
   }
+  const admiteAprobarTodo = (plan) =>
+    plan.aprobacionPorModulo !== true &&
+    new Set(
+      (plan.pasos ?? [])
+        .filter((p) => ['codificacion', 'programacion', 'reprogramacion'].includes(p.tipo))
+        .map((p) => p.modulo),
+    ).size <= 1;
   function request(plan, alcance) {
     if (pinLocked() || approving || auxBusy || inFlight) return;
     const latest = plans.find((p) => p.id === plan.id);
-    if (!latest || !allow(latest)) {
+    if (!latest || !allow(latest) || (alcance === 'todo' && !admiteAprobarTodo(latest))) {
       render();
       return;
     }

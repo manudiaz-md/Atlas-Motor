@@ -42,6 +42,12 @@ test('pasarela real local: Claude propone, ChatGPT consulta, y solo el panel con
  a.equal(created.result.estado,'propuesto');
  a.equal((await std('aprobar',{id,pin:'635819'})).status,403);
  a.equal((await call('/agente/panel-aprobar',{id,pin:'635819',alcance:'todo'},{Origin:url,'X-Session':cred.token})).status,403);
+ const twoModules=await std('preparar-plan',{pasos:[{tipo:'codificacion',modulo:'cuadro'},{tipo:'codificacion',modulo:'luces'}]});
+ a.equal(twoModules.status,200);
+ a.equal(twoModules.result.aprobacionPorModulo,true);
+ const notBulk=await panel('aprobar',{id:twoModules.result.id,pin:'635819',alcance:'todo'});
+ a.equal(notBulk.status,409);a.match(notBulk.error,/más de un módulo/);
+ a.equal((await panel('list',{})).planes.find(p=>p.id===twoModules.result.id).estado,'propuesto');
  const wrong=await panel('aprobar',{id,pin:'123456',alcance:'todo'});a.equal(wrong.status,403);
  a.equal(wrong.pin.retryAfterMs,60000);
  a.equal((await panel('aprobar',{id,pin:'635819',alcance:'todo'})).status,429);

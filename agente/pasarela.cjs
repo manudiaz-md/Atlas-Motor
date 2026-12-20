@@ -135,6 +135,15 @@ function createAgent({
         },
       };
     },
+    actualizarCopia: async ({ modo, paso }) => {
+      if (modo !== 'demo' || virtual.resumen().disponible) return false;
+      const r = await workshop.refrescarCopiaAgente?.({ modulo: paso.modulo });
+      return (
+        r?.modo === 'demo' &&
+        !!r?.identidad &&
+        workshop.verificarCopiaAgente?.({ modulo: paso.modulo, sha256: r?.copia?.sha256 }) === true
+      );
+    },
     runStep: async ({ modo, paso, indice }) => {
       if (modo !== 'demo') throw Error('Solo simulación.');
       if (paso.tipo === 'borrado-averias') {

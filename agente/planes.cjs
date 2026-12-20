@@ -85,6 +85,7 @@ const MOTIVOS = Object.freeze({
   movimiento: 'La velocidad debe ser exactamente cero.',
   tension: 'Se requieren ' + requisitoProgramacion + ' o más y cargador conectado.',
   copia: 'Falta una copia verificada de este módulo de la sesión en curso.',
+  nuevaCopia: 'No se pudo leer y guardar una copia nueva del siguiente módulo. El plan se detuvo.',
   banco: 'Con pieza de banco, la primera ejecución del tipo debe pasar por banco.',
   ejecutor: 'No hay respuesta verificable del ejecutor simulado.',
   lectura: 'La lectura de comprobación no contiene datos comparables.',
@@ -97,6 +98,10 @@ const object = (v) =>
   !Array.isArray(v) &&
   [null, Object.prototype].includes(Object.getPrototypeOf(v));
 const fallo = (code, message) => Object.assign(Error(message), { code });
+const escrituraDeModulo = (paso) =>
+  ['codificacion', 'programacion', 'reprogramacion'].includes(paso?.tipo);
+const separaModulos = (pasos) =>
+  new Set(pasos.filter(escrituraDeModulo).map((paso) => paso.modulo)).size > 1;
 const TERMINAL = new Set(['terminado', 'bloqueado', 'caducado']);
 function frozen(v) {
   if (v !== null && typeof v === 'object') {
@@ -206,12 +211,14 @@ function crearMotor({
   pin,
   readSafety = () => ({ conectado: false }),
   runStep,
+  actualizarCopia,
   audit = () => {},
 } = {}) {
   if (
     typeof clock !== 'function' ||
     typeof readSafety !== 'function' ||
     typeof audit !== 'function' ||
+    (actualizarCopia !== undefined && typeof actualizarCopia !== 'function') ||
     (runStep !== undefined && typeof runStep !== 'function')
   )
     throw new TypeError('Configuración del motor simulado no válida.');
@@ -242,6 +249,7 @@ function crearMotor({
         creado: iso(p.creado),
         expira: iso(p.expira),
         siguiente: TERMINAL.has(p.estado) ? null : p.cursor + 1,
+        aprobacionPorModulo: p.aprobacionPorModulo,
         razon: p.razon,
         pasos: p.pasos,
         historial: p.historial,
@@ -353,6 +361,7 @@ function crearMotor({
         razon: null,
         cursor: 0,
         pasos: lista,
+        aprobacionPorModulo: separaModulos(lista),
         historial: [],
       };
     planes.set(p.id, p);
@@ -404,6 +413,15 @@ function crearMotor({
     if (!p) throw fallo('PLAN_NO_EXISTE', 'No existe la propuesta.');
     vence(p);
     if (TERMINAL.has(p.estado)) return snapshot(p);
+    if (p.aprobacionPorModulo && alcance === 'todo') {
+      throw Object.assign(
+        fallo(
+          'APROBACION_POR_MODULO',
+          'Este plan escribe en más de un módulo. Aprueba un paso cada vez con el PIN.',
+        ),
+        { status: 409 },
+      );
+    }
     if (activo) throw fallo('PLAN_EN_CURSO', 'Ya hay una simulación en curso.');
     activo = id;
     p.estado = 'en-curso';
@@ -490,6 +508,32 @@ function crearMotor({
         }
         if (invalidado()) return snapshot(p);
         if (motivo) return await detener(p, null, motivo);
+        const siguiente = p.pasos[p.cursor];
+        if (
+          p.aprobacionPorModulo &&
+          escrituraDeModulo(siguiente) &&
+          siguiente.modulo !== step.modulo
+        ) {
+          let actualizada = false;
+          try {
+            actualizada =
+              (await actualizarCopia?.(
+                frozen({ modo: 'demo', planId: id, paso: structuredClone(siguiente) }),
+              )) === true;
+          } catch {}
+          if (invalidado()) return snapshot(p);
+          if (!actualizada) return await detener(p, siguiente, 'nuevaCopia');
+          try {
+            await evento(
+              p,
+              'copia-del-siguiente-modulo',
+              'Nueva copia verificada del siguiente módulo en simulación.',
+              siguiente,
+            );
+          } catch {
+            return await detener(p, siguiente, 'registro');
+          }
+        }
       }
       p.estado = p.cursor === p.pasos.length ? 'terminado' : 'pendiente';
       try {
