@@ -72,7 +72,7 @@ test('menú de ocho módulos, candidatos con huella y acciones físicas solo en 
    a.deepEqual(m.acciones.map(x=>x.id),permitidas);a.ok(m.pendientes.length);
    for (const x of m.acciones) {
     if(m.id==='luces' && x.id==='leer-averias'){
-     a.equal(x.fisico,true);a.equal(x.demo,false);a.equal(x.estadoLectura,'sin confirmar en el coche');a.equal(x.tipo,'lectura');
+     a.equal(x.fisico,true);a.equal(x.demo,true);a.equal(x.estadoLectura,'sin confirmar en el coche');a.equal(x.tipo,'lectura');
     }else{
      a.ok(x.demo===true && x.soloSimulacion===true && x.fisico===false);
     }
