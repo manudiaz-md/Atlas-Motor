@@ -115,3 +115,12 @@ El PDF local de tres páginas muestra FORTTEXTE[6][170] con las columnas ORT, OR
 | MS420DS0 | FS_LESEN | Ficha completa, incluido JOB_STATUS, contador, código por fallo, texto y conjuntos |
 
 No se ejecutó ningún trabajo para esta revisión.
+
+## Parámetros pendientes del paso 2
+
+- `JOB_STATUS_OK = null`. Capturar el valor literal de `JOB_STATUS` para cada trabajo completado en el 330Ci. No confundirlo con `JOBSTATUS` del conjunto general de EDIABAS; si las respuestas de los dos trabajos difieren, no fijar un valor común sin revisarlo.
+- `ESQUEMA_CONJUNTOS = null`. Exportar la ventana de resultados completa de ambos trabajos, incluido el conjunto 0. Anotar dónde aparecen `JOB_STATUS`, `ID_BMW_NR` y `F_ANZ_NR`; contrastar si el contador se repite y si cada `F_ORT_NR` y sus detalles llegan juntos en su propio conjunto. Las fichas estáticas confirman nombres, no esa distribución.
+- `ID_BMW_NR`: el filtro provisional admite entre 7 y 11 caracteres decimales. Verificar el valor textual de la respuesta real, incluida longitud y ceros iniciales. `VARIANTE` solo es coherencia con el PRG cargado, no identifica el vehículo por sí sola.
+
+`SIMULADO` y la estructura de las pruebas son datos ficticios. El panel no valida lecturas físicas ni habilita la lectura de fallos con estos parámetros pendientes.
+

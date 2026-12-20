@@ -30,7 +30,7 @@ function start(){
    if(Object.hasOwn(demos,req.url)){
     const count=demos[req.url],job=count<0?'IDENT':'FS_LESEN';
     const {unit,simulate}=require('./escritorio/policy.cjs');
-    const sample={job,unit,origin:'sintetico',JOB_STATUS:'SIM_OK',exit:0,error:0,complete:true};
+    const sample={job,unit,origin:'sintetico',JOB_STATUS:'SIMULADO',exit:0,error:0,complete:true};
     if(count<0)sample.identity={ID_BMW_NR:'1234567',ID_HW_NR:1,ID_SW_NR:'0100',ID_COD_INDEX:'02',ID_DIAG_INDEX:'03'};
     else{
      sample.F_ANZ_NR=count;

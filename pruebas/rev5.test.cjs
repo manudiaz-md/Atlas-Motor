@@ -1,12 +1,12 @@
 'use strict';
 const test=require('node:test'),a=require('node:assert/strict');
 const {unit,session,verify,allowed,simulate,demoSession}=require('../escritorio/policy.cjs');
-const bridge=require('../escritorio/bridge.cjs'),contract=require('../escritorio/contrato.cjs');
+const bridge=require('../escritorio/bridge.cjs'),contract=require('../escritorio/ms43.cjs');
 const id='IDENT',fs='FS_LESEN';
 const identity={ID_BMW_NR:'1234567',ID_HW_NR:1,ID_SW_NR:'0100',ID_COD_INDEX:'02',ID_DIAG_INDEX:'03'};
 const fault={F_ORT_NR:17,F_ORT_TEXT:'Fallo ficticio',F_HFK:2,F_VORHANDEN:1,F_ART1_TEXT:'Intermitente'};
 function good(job,count=1){
- const meta={origin:'sintetico',unit,job,exit:0,error:0,JOB_STATUS:'SIM_OK',complete:true};
+ const meta={origin:'sintetico',unit,job,exit:0,error:0,JOB_STATUS:'SIMULADO',complete:true};
  return job===id?{...meta,identity:{...identity}}:
   {...meta,F_ANZ_NR:count,faults:Array.from({length:count},(_,i)=>({...fault,F_ORT_NR:17+i}))};
 }
@@ -39,7 +39,7 @@ test('FS_LESEN rechaza contador incoherente, datos incompletos y estado no conoc
  const d=good(fs);
  a.equal(simulate(fs,{...d,F_ANZ_NR:2}),null);
  a.equal(simulate(fs,{...d,JOB_STATUS:'DESCONOCIDO'}),null);
- a.equal(simulate(fs,{...d,JOB_STATUS:undefined,JOBSTATUS:'SIM_OK'}),null);
+ a.equal(simulate(fs,{...d,JOB_STATUS:undefined,JOBSTATUS:'SIMULADO'}),null);
  a.equal(simulate(fs,{...d,faults:[{...fault,F_HFK:-1}]}),null);
  a.equal(simulate(fs,{...d,faults:[{...fault,F_ORT_TEXT:'VIN: WBAAA11000AA12345'}]}),null);
  const optional={...fault,F_ART8_TEXT:'Tipo simulado'};
@@ -47,15 +47,13 @@ test('FS_LESEN rechaza contador incoherente, datos incompletos y estado no conoc
 });
 test('contrato fisico pendiente para todos los campos, incluido JOB_STATUS',async()=>{
  for(const j of [id,fs]){
-  a.equal(contract.real[j].estadoValido,null);a.equal(contract.completo(j),false);
-  a.deepEqual(Object.keys(contract.real[j].conjuntos),bridge.fields[j]);
-  a.ok(Object.values(contract.real[j].conjuntos).every(x=>x===null));
+  a.equal(contract.JOB_STATUS_OK,null);a.equal(contract.ESQUEMA_CONJUNTOS,null);
   a.equal(verify(j,{...good(j),origin:'vehiculo'}),false);
   await a.rejects(bridge.run(unit,j),/Bloqueado/);
  }
  let calls=0,logs=[];
  const call=session(()=>{calls++;return good(id)},r=>logs.push(r));
- await a.rejects(call(unit,id),/sin verificar/);
+ await a.rejects(call(unit,id),/Lectura no validada: falta el paso 2/);
  await a.rejects(call(unit,fs),/bloqueada/);
  a.equal(calls,0);a.equal(logs.at(-1).verified,false);
 });
@@ -92,3 +90,65 @@ test('sin argumentos extra',async()=>{
  await a.rejects(session(a.fail,a.fail)(unit,id,'x'));
 });
 
+const profile=Object.freeze({JOB_STATUS_OK:'SIMULADO',ESQUEMA_CONJUNTOS:'simulado'});
+function capture(job,rows=[{set:0,campos:{ID_BMW_NR:'0123456',VARIANTE:'MS430DS0'}}]){
+ return {job,unit,origin:'sintetico',complete:true,exit:0,error:0,statuses:[{set:0,valor:'SIMULADO'}],rows};
+}
+function fsRows(count){
+ return [{set:0,campos:{F_ANZ_NR:String(count)}},...Array.from({length:count},(_,i)=>(
+  {set:i+1,campos:{F_ORT_NR:String(i+1),F_ORT_TEXT:'Fallo ficticio'}}
+ ))];
+}
+test('filtro literal y recorrido del puente sin validar JOB_STATUS',()=>{
+ a.equal(Object.isFrozen(contract),true);
+ a.equal(Object.isFrozen(contract.CAMPOS_IDENT),true);
+ a.equal(Object.isFrozen(contract.CAMPOS_FS),true);
+ for(const [job,fields] of [[id,contract.CAMPOS_IDENT],[fs,contract.CAMPOS_FS]]){
+  a.deepEqual(bridge.fieldList(job).split(','),[...fields,'JOB_STATUS','VARIANTE']);
+  a.match(bridge.fieldList(job),/^[A-Z0-9_]+(,[A-Z0-9_]+)*$/);
+ }
+ a.throws(()=>bridge.fieldList('CHECK'));
+ a.throws(()=>bridge.fieldList('FS_LESEN,IDENT'));
+ a.match(bridge.script,/TITAN_CAMPOS/);a.match(bridge.script,/-cin \$fields/);
+ a.doesNotMatch(bridge.script,/\.\*|OKAY|FS_LOESCHEN|SCHREIB|CODIER|PROG/);
+ a.deepEqual([...bridge.script.matchAll(/::apiJob\('MS430DS0','([^']+)'/g)].map(x=>x[1]),[id,fs]);
+ a.match(bridge.script,/finally\{\[Ediabas\.API\]::apiEnd\(\)\}/);
+});
+test('parametros de fabrica no validan ni IDENT ni FS_LESEN',()=>{
+ for(const data of [capture(id),capture(fs,fsRows(1))]){
+  a.equal(verify(data.job,data),false);
+  a.deepEqual(require('../escritorio/policy.cjs').checkResponse(data.job,data),{valid:false,reason:'pendiente-paso-2'});
+ }
+});
+test('estado ausente, vacio, distinto, duplicado o mezclado',()=>{
+ const d=capture(id);
+ for(const statuses of [undefined,[],[{set:0,valor:''}],[{set:0,valor:'OTRO'}],
+  [{set:0,valor:'SIMULADO'},{set:1,valor:'OTRO'}],[{set:0,valor:'SIMULADO'},{set:0,valor:'SIMULADO'}]]){
+  a.equal(verify(id,{...d,statuses},profile),false);
+ }
+ a.equal(verify(id,{...d,rows:[{set:0,campos:{ID_BMW_NR:'0123456',JOB_STATUS:''}}]},profile),false);
+ a.equal(verify(id,d,profile),true);
+});
+test('IDENT no valida solo variante, formato nuevo incorrecto o nombres antiguos',()=>{
+ for(const campos of [{VARIANTE:'MS43'},{BMW_NR:'1234567'},{ID_BMW_NR:'12AB567'},
+  {ID_BMW_NR:'0123456',VARIANTE:'MS42'},{ID_BMW_NR:'0123456\n'}]){
+  a.equal(verify(id,capture(id,[{set:0,campos}]),profile),false);
+ }
+ a.equal(verify(id,capture(id),profile),true);
+});
+for(const n of [0,1,3])test('captura simulada por conjuntos: '+n+' fallos',()=>{
+ a.equal(verify(fs,capture(fs,fsRows(n)),profile),true);
+});
+test('FS_LESEN rechaza contadores y codigos invalidos sin campos antiguos equivalentes',()=>{
+ for(const rows of [
+  [{set:0,campos:{F_ANZAHL:'1'}},{set:1,campos:{F_CODE:'1',F_ORT:'1'}}],
+  [{set:0,campos:{F_ANZ_NR:'1'}},{set:1,campos:{F_CODE:'1',F_ORT:'1'}}],
+  [{set:0,campos:{F_ANZ_NR:'0'}},{set:1,campos:{F_ORT_NR:'1'}}],
+  [{set:0,campos:{F_ANZ_NR:'1'}},{set:1,campos:{F_ORT_NR:'0xA'}}],
+  [{set:0,campos:{F_ANZ_NR:'1'}},{set:1,campos:{F_ORT_NR:'A'}}],
+  [{set:0,campos:{F_ANZ_NR:'1000'}}],
+  fsRows(1).map(r=>r.set?{...r,campos:{...r.campos,F_ANZ_NR:'2'}}:r)
+ ])a.equal(verify(fs,capture(fs,rows),profile),false);
+ const rows=fsRows(1);rows[1].campos.F_ANZ_NR='1';
+ a.equal(verify(fs,capture(fs,rows),profile),true);
+});

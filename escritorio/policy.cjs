@@ -28,15 +28,62 @@ function validFields(job,data){
  }
  return true;
 }
-const contrato=require('./contrato.cjs');
-function verify(job,data){
- if(!allowed(unit,job)||!contrato.completo(job)||data?.origin!=='vehiculo')return false;
- if(data.JOB_STATUS!==contrato.real[job].estadoValido||!validFields(job,data))return false;
- // Aun con el contrato rellenado falta validar la distribución real de conjuntos.
- return false;
+const ms43=require('./ms43.cjs');
+const pendiente='Lectura no validada: falta el paso 2 en Tool32 (JOB_STATUS y conjuntos).';
+const decimal=(v,re)=>typeof v==='string' && re.test(v) && v.match(re)[0]===v;
+function checkResponse(job,data,p=ms43){
+ const refuse=(reason)=>({valid:false,reason});
+ if(p?.JOB_STATUS_OK==null||p?.ESQUEMA_CONJUNTOS==null)return refuse('pendiente-paso-2');
+ if(typeof p.JOB_STATUS_OK!=='string'||!p.JOB_STATUS_OK.trim())return refuse('contrato');
+ if(!allowed(unit,job)||data?.exit!==0||data.error!==0||data.complete!==true||data.job!==job||data.unit!==unit||
+    !Array.isArray(data.rows)||!Array.isArray(data.statuses)||!data.statuses.length)return refuse('respuesta');
+ const simulated=p!==ms43&&p.ESQUEMA_CONJUNTOS==='simulado';
+ const schema=p.ESQUEMA_CONJUNTOS;
+ if(simulated?data.origin!=='sintetico':data.origin==='sintetico')return refuse('origen');
+ if(!simulated&&(!schema||typeof schema!=='object'||!Array.isArray(schema.statusSets?.[job])||
+     !natural(job==='IDENT'?schema.ident:schema.counter)||
+     job==='FS_LESEN'&&!Array.isArray(schema.faults)))return refuse('conjuntos');
+ if(data.statuses.some(x=>!natural(x?.set)||x.valor!==p.JOB_STATUS_OK||
+    (!simulated&&!schema.statusSets[job].includes(x.set))))return refuse('estado');
+ if(new Set(data.statuses.map(x=>x.set)).size!==data.statuses.length)return refuse('estado');
+ if(data.rows.some(r=>!natural(r?.set)||!r.campos||typeof r.campos!=='object'||Array.isArray(r.campos))||
+    new Set(data.rows.map(r=>r.set)).size!==data.rows.length)return refuse('filas');
+ for(const {set,campos} of data.rows){
+  if(Object.hasOwn(campos,'JOB_STATUS')&&!data.statuses.some(s=>s.set===set&&s.valor===campos.JOB_STATUS))
+   return refuse('estado');
+  if(Object.hasOwn(campos,'VARIANTE')&&(typeof campos.VARIANTE!=='string'||!/^MS43/.test(campos.VARIANTE)))
+   return refuse('variante');
+ }
+ if(job==='IDENT'){
+  const rows=data.rows.filter(r=>Object.hasOwn(r.campos,'ID_BMW_NR'));
+  if(!rows.length||rows.some(r=>!decimal(r.campos.ID_BMW_NR,/^\d{7,11}$/))||
+     new Set(rows.map(r=>r.campos.ID_BMW_NR)).size!==1||
+     (!simulated&&!rows.some(r=>r.set===schema.ident)))return refuse('ident');
+ }else{
+  const counters=data.rows.filter(r=>Object.hasOwn(r.campos,'F_ANZ_NR'));
+  if(!counters.length||counters.some(r=>!decimal(r.campos.F_ANZ_NR,/^\d{1,3}$/))||
+     (!simulated&&!counters.some(r=>r.set===schema.counter)))return refuse('contador');
+  const n=Number(counters[0].campos.F_ANZ_NR);
+  if(counters.some(r=>Number(r.campos.F_ANZ_NR)!==n))return refuse('contador');
+  const faults=data.rows.filter(r=>Object.hasOwn(r.campos,'F_ORT_NR'));
+  if(faults.length!==n||faults.some(r=>!decimal(r.campos.F_ORT_NR,/^\d{1,5}$/)||
+     (!simulated&&!schema.faults.includes(r.set))))return refuse('fallos');
+ }
+ return {valid:true,reason:null};
 }
+function verify(job,data,p=ms43){return checkResponse(job,data,p).valid}
+const demoProfile=Object.freeze({JOB_STATUS_OK:'SIMULADO',ESQUEMA_CONJUNTOS:'simulado'});
+function fromDemo(job,data){
+ const strings=obj=>Object.fromEntries(Object.entries(filter(job,obj)).map(([k,v])=>[k,String(v)]));
+ const status={set:0,valor:'SIMULADO'};
+ const rows=job==='IDENT'?[{set:0,campos:{JOB_STATUS:status.valor,...strings(data.identity)}}]:
+  [{set:0,campos:{JOB_STATUS:status.valor,F_ANZ_NR:String(data.F_ANZ_NR)}},
+   ...data.faults.map((f,i)=>({set:i+1,campos:strings(f)}))];
+ return {...data,rows,statuses:[status]};
+}
+
 function simulate(job,data){
- if(data?.origin!=='sintetico'||data.JOB_STATUS!=='SIM_OK'||!validFields(job,data))return null;
+ if(data?.origin!=='sintetico'||data.JOB_STATUS!=='SIMULADO'||!validFields(job,data)||!verify(job,fromDemo(job,data),demoProfile))return null;
  const result={origin:'sintetico',verified:false,job};
  if(job==='IDENT')return {...result,identity:filter(job,data.identity)};
  return {...result,F_ANZ_NR:data.F_ANZ_NR,faults:data.faults.map(f=>filter(job,f))};
@@ -49,9 +96,9 @@ function makeSession(run,audit,clock,synthetic){
   try{
    const meta={date:new Date(clock()).toISOString(),port:synthetic?null:'COM1',synthetic,sgbd:u,job:j};
    audit({...meta,exit:null,event:'inicio'});
-   if(!synthetic&&!contrato.completo(j)){
+   if(!synthetic&&(ms43.JOB_STATUS_OK===null||ms43.ESQUEMA_CONJUNTOS===null)){
     audit({...meta,exit:null,error:null,verified:false});
-    throw Error('Lectura sin verificar. Contrato físico pendiente.');
+    throw Error(pendiente);
    }
    let result;
    try{result=await run(u,j)??{exit:-1}}catch{result={exit:-1}}
@@ -66,4 +113,4 @@ function makeSession(run,audit,clock,synthetic){
 }
 const session=(run,audit,clock=Date.now)=>makeSession(run,audit,clock,false);
 const demoSession=(run,audit,clock=Date.now)=>makeSession(run,audit,clock,true);
-module.exports={allowed,verify,session,unit,filter,simulate,demoSession};
+module.exports={allowed,verify,checkResponse,session,unit,filter,simulate,demoSession};
