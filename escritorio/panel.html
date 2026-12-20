@@ -1,36 +1,76 @@
-<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TITÁN · Rev 5</title>
-<style>body{background:#0b1524;color:#e7f2ff;font:16px/1.5 system-ui;margin:4vh auto;padding:0 5%;max-width:960px}section,details{background:#152439;border:1px solid #345170;padding:20px;border-radius:14px;margin:15px 0}h1,h2,p{margin:6px 0 12px}h2{font-size:20px}small,a,summary{color:#98d6ff}button{font:inherit;background:#95d6ff;color:#07182a;border:0;border-radius:8px;padding:9px 15px;margin:3px;cursor:pointer}button:disabled{opacity:.46;cursor:default}pre{white-space:pre-wrap;color:#abead8}summary{cursor:pointer}</style>
-<small>TITÁN　/　REV 5　·　DIAGNÓSTICO LOCAL</small><h1>330Ci · E46</h1>2001　·　M54B30　·　MS43　·　Conversión a manual
-<section><h2>Motor · K+DCAN</h2><p id="estado">Comprobando Windows…</p>
-<p>IDENT y FS_LESEN requieren <span id="umbral">__LECTURA__</span>. No hace falta cargador. Lectura de averías bloqueada hasta revisión.</p><button id="update">Actualizar</button><button id="ident" disabled>1 · Identificar DME</button><button id="faults" disabled>2 · Leer averías</button>
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TITÁN · Rev 5</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1524;--card:#152439;--line:#345170;--ink:#e7f2ff;--soft:#bfcee0;--accent:#98d6ff;--mint:#abead8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+a,summary{color:var(--accent)}a:hover{color:#fff}button{font:inherit;background:var(--accent);color:#07182a;border:0;border-radius:8px;padding:8px 13px;cursor:pointer}button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:2px solid #fff;outline-offset:3px}section:focus{outline:none}
+.top{position:sticky;z-index:5;top:0;background:#0d192b;border-bottom:1px solid var(--line);box-shadow:0 6px 24px #070d1866}
+.top-inner,main{max-width:1120px;margin:auto;padding-inline:24px}.top-inner{padding-block:11px}
+.brand,.eyebrow{font-size:.75rem;letter-spacing:.11em;font-weight:750;color:var(--accent)}.brand{display:block;margin-bottom:7px}.brand span{color:var(--soft);font-weight:550}
+nav{display:flex;flex-wrap:wrap;gap:6px}nav a,.link-btn{display:inline-flex;align-items:center;min-height:36px;border:1px solid var(--line);border-radius:8px;padding:5px 10px;text-decoration:none;background:#13243a}nav a:hover,nav a:focus-visible,.link-btn:hover{background:#234565}
+main{padding-block:22px 40px}.page-head{margin:0 0 17px}h1{font-size:clamp(1.9rem,5vw,3rem);line-height:1.04;letter-spacing:-.04em;margin:4px 0 8px}h2{font-size:clamp(1.3rem,3vw,1.65rem);margin:3px 0 10px}h3{font-size:1.03rem;margin:0 0 7px}p{margin:0 0 12px;color:var(--soft)}small{color:var(--soft)}
+section{scroll-margin-top:106px;margin:0 0 16px;padding:20px;border:1px solid var(--line);border-radius:15px;background:var(--card)}
+button,code,a{overflow-wrap:anywhere}.actions{display:flex;flex-wrap:wrap;align-items:center;gap:7px}.block{margin-top:12px;padding:8px 11px;border-left:3px solid #ffd088;background:#ffd0880e;color:#ffe1b3}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--mint);background:var(--bg);padding:10px 12px;border-radius:8px;margin:10px 0;font:14px/1.5 ui-monospace,monospace}
+.subpanel{margin-top:17px;border-top:1px solid var(--line);padding-top:14px}.columns{display:grid;grid-template-columns:1.35fr 1fr;gap:18px}.columns ul,.columns ol{margin:0 0 12px;padding-left:22px;color:var(--soft)}li+li{margin-top:4px}details{margin-top:14px;border:1px solid var(--line);padding:12px;border-radius:9px}summary{cursor:pointer}details p{margin:10px 0}.notice:not(:empty){margin:10px 0 0}.notice:empty{margin:0}.levels{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;list-style:none;padding:0;margin:13px 0}.levels li{margin:0;border:1px solid var(--line);background:#102036;padding:9px;border-radius:8px;line-height:1.35}.levels strong,.levels span{display:block}.levels span{color:var(--soft);font-size:.8rem;margin-top:3px}
+.inventory{width:100%;border-collapse:collapse;font-size:.86rem}.inventory th,.inventory td{padding:7px 8px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.inventory th{background:#102036;color:var(--accent)}.inventory tbody tr:nth-child(even){background:#10203688}.mobile-label{display:none}
+@media(max-width:690px){.top-inner,main{padding-inline:13px}nav a{font-size:.79rem;min-height:36px;padding:4px 7px}.brand{margin-bottom:5px}.top-inner{padding-block:8px}section{padding:14px;scroll-margin-top:156px}.columns{grid-template-columns:1fr;gap:6px}.levels{grid-template-columns:repeat(auto-fit,minmax(125px,1fr))}.inventory,.inventory tbody{display:block}.inventory thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.inventory tr{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:0 0 7px;padding:6px 8px;border:1px solid var(--line);border-radius:8px}.inventory td{display:block;padding:2px 3px;border:0}.inventory td:last-child{grid-column:1/-1}.mobile-label{display:block;color:var(--soft);font-size:.71rem}}
+</style></head>
+<body>
+<header class="top"><div class="top-inner">
+<span class="brand">TITÁN <span>/ REV 5 · DIAGNÓSTICO LOCAL</span></span>
+<nav aria-label="Secciones de TITÁN">
+<a href="#motor">Motor MS43</a><a href="#paso2">Paso 2 en Tool32</a><a href="#niveles">Taller por niveles</a><a href="/TIT%C3%81N.html">Análisis local</a><a href="#externas">Herramientas externas</a>
+</nav></div></header>
+<main>
+<header class="page-head"><span class="eyebrow">BMW SERIE 3 · E46</span><h1>330Ci · MS43</h1><p>2001 · M54B30 · Conversión a manual</p></header>
+<section id="motor" tabindex="-1" aria-labelledby="motor-title"><span class="eyebrow">01 / MOTOR</span><h2 id="motor-title">Motor MS43 · K+DCAN</h2><p id="estado" role="status">Comprobando Windows.</p>
+<p>Umbral de lectura: <span id="umbral">__LECTURA__</span>.</p>
+<div class="actions"><button type="button" id="update">Actualizar</button><button type="button" id="ident" disabled>1 · Identificar DME</button><button type="button" id="faults" disabled>2 · Leer averías</button></div>
+<p class="block">Bloqueado hasta el paso 2: falta confirmar JOB_STATUS y conjuntos en Tool32.</p>
 <pre role="status" id="report">Conexión al módulo pendiente · Lectura sin verificar</pre>
-<small>ABS/DSC, cuadro, EWS, airbag y climatización bloqueados hasta confirmar la variante.</small></section>
-<section aria-labelledby="sim-title">
-<h2 id="sim-title">Simulaci&#243;n MS43</h2>
+<small>ABS/DSC, cuadro, EWS, airbag y climatización bloqueados hasta confirmar la variante.</small>
+<div class="subpanel" aria-labelledby="sim-title"><h3 id="sim-title">Simulación MS43</h3>
 <p>Ejemplos ficticios. No se conectan al coche ni cuentan como una lectura verificada.</p>
-<button type="button" data-demo="/demo/ident">Probar IDENT</button>
-<button type="button" data-demo="/demo/fallos/0">0 fallos</button>
-<button type="button" data-demo="/demo/fallos/1">1 fallo</button>
-<button type="button" data-demo="/demo/fallos/3">3 fallos</button>
-<pre id="demo-report" role="status" aria-live="polite">Elige un ejemplo.</pre>
+<div class="actions"><button type="button" data-demo="/demo/ident">Probar IDENT</button><button type="button" data-demo="/demo/fallos/0">0 fallos</button><button type="button" data-demo="/demo/fallos/1">1 fallo</button><button type="button" data-demo="/demo/fallos/3">3 fallos</button></div>
+<pre id="demo-report" role="status" aria-live="polite">Elige un ejemplo.</pre></div></section>
+<section id="paso2" tabindex="-1" aria-labelledby="paso2-title"><span class="eyebrow">02 / GUÍA MANUAL</span><h2 id="paso2-title">Paso 2 en Tool32</h2>
+<p>Abrir Tool32 no ejecuta trabajos. La captura se hace manualmente allí.</p>
+<div class="columns"><div><h3>Lista de comprobación</h3><ol>
+<li>Contacto puesto, motor apagado y batería medida a <strong>12,2 V o más</strong>. Comprueba que TITÁN no tiene ninguna lectura en curso.</li>
+<li>Carga <code>MS430DS0</code>. Ejecuta solo <code>IDENT</code> y <code>FS_LESEN</code>.</li>
+<li>No ejecutes <code>FS_LOESCHEN</code> ni ningún trabajo de escritura.</li>
+<li>Fotografía todo el panel <strong>Results</strong>, conjunto por conjunto, incluido el 0.</li>
+<li>Repite <code>FS_LESEN</code> con la memoria tal como esté, sin borrarla.</li></ol></div>
+<div><h3>Qué anotar</h3><ul><li>Valor literal de <code>JOB_STATUS</code> y su conjunto en cada trabajo.</li><li>Número de conjuntos.</li><li>Conjunto de <code>F_ANZ_NR</code> y si se repite.</li><li>Conjunto de cada <code>F_ORT_NR</code>.</li><li>Formato de <code>ID_BMW_NR</code>.</li></ul></div></div>
+<button type="button" data-app="tool32" data-notice="tool32-notice">Abrir Tool32</button><p class="notice" id="tool32-notice" role="status"></p></section>
+<section id="niveles" tabindex="-1" aria-labelledby="niveles-title"><span class="eyebrow">03 / SOLO CONSULTA</span><h2 id="niveles-title">Taller por niveles</h2>
+<p>Propuesta para revisión. El nivel indica el límite propuesto, no habilita trabajos.</p>
+<a class="link-btn" href="/Taller.html">Abrir expediente en Taller</a>
+__TALLER_NIVELES__
 </section>
-
-<section><h2>BMW Scanner · Inventario</h2><span id="pa"></span> Lectura no disponible con este adaptador.</section>
-<section><button data-app="inpa">Abrir INPA 5.0.6</button>　<a href="TITÁN.html">Abrir taller y análisis local</a></section>
-<details><summary>Programación · Herramientas externas</summary><p>Solo abrir sin coche. Estas aplicaciones pueden escribir en módulos.</p><button data-app="ncs">NCS Expert</button><button data-app="winkfp">WinKFP</button><button data-app="tool32">Tool32</button></details><p id="notice" role="status"></p>
+<section id="externas" tabindex="-1" aria-labelledby="externas-title"><span class="eyebrow">04 / APLICACIONES BMW</span><h2 id="externas-title">Herramientas externas</h2>
+<p>BMW Scanner · 0333:0137: <span id="pa">sin comprobar.</span> Lectura no disponible con este adaptador.</p>
+<button type="button" data-app="inpa">Abrir INPA 5.0.6</button>
+<details><summary>Programación · Herramientas externas</summary><p>Solo abrir sin coche. Estas aplicaciones pueden escribir en módulos.</p>
+<div class="actions"><button type="button" data-app="ncs">NCS Expert</button><button type="button" data-app="winkfp">WinKFP</button></div></details><p class="notice" id="notice" role="status"></p></section>
+</main>
 <script>
 const el=id=>document.getElementById(id),one=el('ident'),two=el('faults'),update=el('update'),out=el('report');
-async function api(url,job,voltaje){
- const r=await fetch('/'+url,{method:'POST',headers:{'X-Session':'__SESSION__',...(job?{'X-Confirm':'K+DCAN-'+job,'X-Voltaje':voltaje}:{})}});
+const routes=new Set(['/estado','/demo/ident','/demo/fallos/0','/demo/fallos/1','/demo/fallos/3','/inpa','/ncs','/winkfp','/tool32']);
+async function api(url){
+ if(!routes.has(url))throw Error('Ruta no permitida.');
+ const r=await fetch(url,{method:'POST',headers:{'X-Session':'__SESSION__'}});
  const v=await r.json();if(!r.ok)throw Error(v.error||'Operación bloqueada');return v;
 }
 update.onclick=async()=>{
  one.disabled=two.disabled=update.disabled=true;
  out.textContent='Conexión al módulo pendiente · Lectura sin verificar';
  try{
- const v=await api('estado');
+ const v=await api('/estado');
  el('estado').textContent=(v.k?'Adaptador detectado · FTDI COM1. Confirma que es K+DCAN.':'Falta K+DCAN en COM1.')+(v.ok?' STD:OBD · MS430DS0 verificado localmente.':' Revisa EDIABAS.');
- el('pa').textContent=v.pa?'Adaptador detectado · 0333:0137.':'Adaptador ausente.';
+ el('pa').textContent=v.pa?'adaptador detectado.':'adaptador ausente.';
  one.disabled=two.disabled=true;
  }catch(e){el('estado').textContent=e.message;el('pa').textContent='Sin comprobar.'}finally{update.disabled=false}
 };
@@ -48,11 +88,11 @@ function renderDemo(v) {
 }
 for(const b of document.querySelectorAll('[data-demo]'))b.onclick=async()=>{
  const target=el('demo-report');b.disabled=true;target.textContent='Cargando ejemplo…';
- try{target.textContent=renderDemo(await api(b.dataset.demo.slice(1)))}
+ try{target.textContent=renderDemo(await api(b.dataset.demo))}
  catch(e){target.textContent=e.message}
  finally{b.disabled=false}
 };
 
-for(const b of document.querySelectorAll('[data-app]'))b.onclick=async()=>{try{el('notice').textContent=(await api(b.dataset.app)).message}catch(e){el('notice').textContent=e.message}};
+for(const b of document.querySelectorAll('[data-app]'))b.onclick=async()=>{try{el(b.dataset.notice||'notice').textContent=(await api('/'+b.dataset.app)).message}catch(e){el(b.dataset.notice||'notice').textContent=e.message}};
 update.onclick();
-</script></html>
+</script></body></html>

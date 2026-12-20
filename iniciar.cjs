@@ -14,7 +14,7 @@ function start(){
   };
   if(req.headers.host!==host)return send(403,{});
   if(req.method==='GET'){
-   if(req.url==='/')return send(200,Buffer.from(fs.readFileSync(path.join(__dirname,'escritorio/panel.html'),'utf8').replace('__SESSION__',key).replace('__LECTURA__',voltaje.requisito)),'text/html; charset=utf-8');
+   if(req.url==='/')return send(200,Buffer.from(fs.readFileSync(path.join(__dirname,'escritorio/panel.html'),'utf8').replace('__SESSION__',key).replace('__LECTURA__',voltaje.requisito).replace('__TALLER_NIVELES__',()=>require('./escritorio/taller-vista.cjs').html())),'text/html; charset=utf-8');
    let name;try{name=decodeURIComponent(req.url.slice(1))}catch{return send(400,{})}
    const m=/^(?:media\/)?[\p{L}\d _.-]+\.(html|js|svg|jpg|webp|mp4)$/u.exec(name);
    if(!m||name.startsWith('.')||name.includes('..'))return send(404,{});

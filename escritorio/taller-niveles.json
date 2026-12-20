@@ -1,0 +1,184 @@
+{
+  "niveles": [
+    {
+      "nivel": 0,
+      "nombre": "Lectura",
+      "detalle": "Identificar y consultar; no escribe. Cada módulo requiere su propia validación."
+    },
+    {
+      "nivel": 1,
+      "nombre": "Simulación",
+      "detalle": "Pruebas con datos ficticios; no cuenta como lectura real ni cambia ningún módulo."
+    },
+    {
+      "nivel": 2,
+      "nombre": "Banco · cuadro M3",
+      "detalle": "Solo cuadro M3, fuera del coche. Los trabajos pendientes no quedan habilitados."
+    },
+    {
+      "nivel": 3,
+      "nombre": "Coche · reversible",
+      "detalle": "Solo con copia verificable y reversión demostrada previamente en banco."
+    },
+    {
+      "nivel": 4,
+      "nombre": "Bloqueado",
+      "detalle": "Codificación, programación y cambios sin restauración demostrada; no se ejecutan desde el panel."
+    }
+  ],
+  "funciones": [
+    {
+      "inventario": "DME identificación",
+      "modulo": "DME MS43",
+      "funcion": "Identificación · IDENT",
+      "nivel": 0,
+      "estado": "Pendiente",
+      "requisito": "Captura del paso 2: JOB_STATUS, conjuntos y formato del identificador.",
+      "reversionDemostrada": false
+    },
+    {
+      "inventario": "DME fallos",
+      "modulo": "DME MS43",
+      "funcion": "Leer fallos · FS_LESEN",
+      "nivel": 0,
+      "estado": "Pendiente",
+      "requisito": "Captura del paso 2 y verificación de contador, códigos y conjuntos.",
+      "reversionDemostrada": false
+    },
+    {
+      "inventario": "DME fallos",
+      "modulo": "DME",
+      "funcion": "Borrar fallos · FS_LOESCHEN",
+      "nivel": 4,
+      "estado": "Bloqueado",
+      "requisito": "No hay restauración demostrada del historial de fallos.",
+      "reversionDemostrada": false
+    },
+    {
+      "inventario": "DME datos vivos",
+      "modulo": "DME",
+      "funcion": "Consultar datos vivos",
+      "nivel": 0,
+      "estado": "Pendiente",
+      "requisito": "Confirmar trabajo de lectura y resultados en el PRG de la variante.",
+      "reversionDemostrada": false
+    },
+    {
+      "inventario": "DME adaptaciones",
+      "modulo": "DME",
+      "funcion": "Reiniciar adaptaciones",
+      "nivel": 4,
+      "estado": "Bloqueado",
+      "requisito": "El reaprendizaje no restaura el estado anterior.",
+      "reversionDemostrada": false
+    },
+    {
+      "inventario": "Cuadro identificación y fallos",
+      "modulo": "Cuadro",
+      "funcion": "Identificación · IDENT",
+      "nivel": 0,
+      "estado": "Pendiente",
+      "requisito": "Confirmar variante del cuadro y ficha del trabajo.",
+      "reversionDemostrada": false
+    },
+    {
+      "inventario": "Cuadro identificación y fallos",
+      "modulo": "Cuadro",
+      "funcion": "Leer fallos",
+      "nivel": 0,
+      "estado": "Pendiente",
+      "requisito": "Confirmar que existe el trabajo de lectura y revisar sus resultados.",
+      "reversionDemostrada": false
+    },
+    {
+      "inventario": "Cuadro identificación y fallos",
+      "modulo": "Cuadro",
+      "funcion": "Borrar fallos · FS_LOESCHEN",
+      "nivel": 4,
+      "estado": "Bloqueado",
+      "requisito": "No hay restauración demostrada del historial de fallos.",
+      "reversionDemostrada": false
+    },
+    {
+      "inventario": "Cuadro servicio",
+      "modulo": "Cuadro",
+      "funcion": "Reinicios de servicio",
+      "nivel": 2,
+      "estado": "Pendiente",
+      "requisito": "Confirmar el trabajo y probar solo en el cuadro M3 de banco; sin reversión demostrada no pasa al coche.",
+      "reversionDemostrada": false
+    },
+    {
+      "inventario": "Cuadro preferencias",
+      "modulo": "Cuadro",
+      "funcion": "Preferencias de pantalla",
+      "nivel": null,
+      "estado": "Por confirmar",
+      "requisito": "Confirmar que existe un trabajo de cambio antes de asignar nivel.",
+      "reversionDemostrada": false
+    },
+    {
+      "inventario": "DSC MK60 diagnóstico",
+      "modulo": "DSC MK60",
+      "funcion": "Identificación · IDENT",
+      "nivel": 0,
+      "estado": "Pendiente",
+      "requisito": "Confirmar que el coche monta MK60 y verificar la ficha del trabajo.",
+      "reversionDemostrada": false
+    },
+    {
+      "inventario": "DSC MK60 diagnóstico",
+      "modulo": "DSC MK60",
+      "funcion": "Leer fallos · FS_LESEN",
+      "nivel": 0,
+      "estado": "Pendiente",
+      "requisito": "Confirmar variante, contador y resultados del PRG.",
+      "reversionDemostrada": false
+    },
+    {
+      "inventario": "DSC MK60 diagnóstico",
+      "modulo": "DSC MK60",
+      "funcion": "Borrar fallos · FS_LOESCHEN",
+      "nivel": 4,
+      "estado": "Bloqueado",
+      "requisito": "No hay restauración demostrada del historial de fallos.",
+      "reversionDemostrada": false
+    },
+    {
+      "inventario": "ASC/DSC alternativo",
+      "modulo": "ASC/DSC alternativo",
+      "funcion": "Identificación · IDENT",
+      "nivel": 0,
+      "estado": "Pendiente",
+      "requisito": "Confirmar la variante y la ficha; los trabajos de fallos siguen sin confirmar.",
+      "reversionDemostrada": false
+    },
+    {
+      "inventario": "Clima",
+      "modulo": "Climatización",
+      "funcion": "Identificación · IDENT",
+      "nivel": 0,
+      "estado": "Pendiente",
+      "requisito": "Confirmar la variante IHKA y la ficha del trabajo.",
+      "reversionDemostrada": false
+    },
+    {
+      "inventario": "Clima",
+      "modulo": "Climatización",
+      "funcion": "Leer fallos",
+      "nivel": 0,
+      "estado": "Pendiente",
+      "requisito": "Identificar el trabajo de lectura; no se hereda de otra variante.",
+      "reversionDemostrada": false
+    },
+    {
+      "inventario": "Clima",
+      "modulo": "Climatización",
+      "funcion": "Borrar fallos · FS_LOESCHEN",
+      "nivel": 4,
+      "estado": "Bloqueado",
+      "requisito": "No hay restauración demostrada del historial de fallos.",
+      "reversionDemostrada": false
+    }
+  ]
+}

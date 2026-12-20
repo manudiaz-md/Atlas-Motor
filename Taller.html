@@ -11,7 +11,7 @@ section{padding:18px 20px;margin-bottom:12px;border:1px solid var(--line);backgr
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;margin:6px 0}label{display:block;color:var(--low);font-size:.92rem;margin:6px 0}input,select,textarea{display:block;width:100%;margin-top:4px;padding:7px;border-radius:7px;border:1px solid var(--line);background:#10141c;color:var(--text);font:inherit}input[type=checkbox]{display:inline;width:auto;vertical-align:middle}textarea{resize:vertical}
 @media(max-width:540px){header,main{padding-inline:14px}section{padding:15px}}
 </style></head>
-<body><header><a href="TIT%C3%81N.html">← Volver a TITÁN</a><div class="tag">TITÁN · E46 GASOLINA DE SEIS CILINDROS</div><h1>Taller por vehículo</h1><p>Un expediente por coche. Guarda la identificación, el escaneo, las pruebas y el antes y el después.</p></header>
+<body><header><a href="/" id="panel-rev5" hidden>Panel Rev 5</a> <a href="TIT%C3%81N.html">← Volver a TITÁN</a><div class="tag">TITÁN · E46 GASOLINA DE SEIS CILINDROS</div><h1>Taller por vehículo</h1><p>Un expediente por coche. Guarda la identificación, el escaneo, las pruebas y el antes y el después.</p></header>
 <main><form id="taller-form">
 <section><h2>Expediente</h2><div class="grid">
 <label>Alias local (no hace falta VIN)<input id="taller-alias" maxlength="100" placeholder="Ej. Coupé azul"></label>
@@ -36,4 +36,4 @@ section{padding:18px 20px;margin-bottom:12px;border:1px solid var(--line);backgr
 <div id="taller-pasos"></div>
 </form>
 <p>Las referencias guardadas son resúmenes; conserva los registros y BIN originales aparte. Los módulos de lectura dependen de la centralita y su formato. Este taller no abre el puerto del coche ni escribe calibraciones.</p>
-</main><script src="taller.js"></script><script src="taller-ui.js"></script></body></html>
+</main><script src="panel-rev5.js"></script><script src="taller.js"></script><script src="taller-ui.js"></script></body></html>
