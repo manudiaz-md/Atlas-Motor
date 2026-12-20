@@ -12,11 +12,12 @@ const { evaluarConexion } = require('../escritorio/primeros-pasos.cjs');
 const { recogerVehiculo } = require('../escritorio/recoger-vehiculo.cjs');
 const { crearInformes } = require('../escritorio/informes.cjs');
 const { demoActions } = require('../escritorio/simulacion-rev6.cjs');
-const { lectura } = require('../escritorio/voltaje.cjs');
+const { lectura, crearSesionTension, leerPin16 } = require('../escritorio/voltaje.cjs');
 const { obd } = require('../escritorio/config.cjs');
 
 const projectRoot = path.join(__dirname, '..');
 const uiAssets = Object.freeze({
+  'app/averias-taller.js': 'text/javascript; charset=utf-8',
   'escritorio/estilo.css': 'text/css; charset=utf-8',
   'escritorio/fuentes/inter.woff2': 'font/woff2',
   'escritorio/fuentes/space-grotesk.woff2': 'font/woff2',
@@ -121,27 +122,24 @@ function start(options = {}) {
     }
     return ref;
   }
-  async function medicion() {
-    if (typeof options.readSignals !== 'function') return {};
-    try {
-      const r = await options.readSignals();
-      return {
-        ...(typeof r?.contacto === 'boolean' ? { contacto: r.contacto } : {}),
-        ...(typeof r?.tension === 'number' &&
-        Number.isFinite(r.tension) &&
-        r.tension >= 0 &&
-        r.tension <= 30
-          ? { tension: { valor: r.tension, origen: 'medida' } }
-          : {}),
-      };
-    } catch {
-      return {};
+  const sesionTension = crearSesionTension();
+  async function medicion(c) {
+    const id = c?.k === 0 && typeof c?.idK === 'string' && c.idK !== '' ? c.idK : null;
+    let r = null;
+    if (id && !c.bmwAbiertos) {
+      try {
+        r = await (options.readSignals || leerPin16)();
+      } catch {}
     }
+    return {
+      ...(typeof r?.contacto === 'boolean' ? { contacto: r.contacto } : {}),
+      tension: sesionTension.observar(id, r?.tension),
+    };
   }
   async function estadoConexion() {
-    const signals = await medicion();
     try {
       const [c, ok] = await readState();
+      const signals = await medicion(c);
       ultimoEstado = {
         pa: c.pa != null,
         k: c.k === 0,
@@ -157,6 +155,7 @@ function start(options = {}) {
         ...signals,
       };
     } catch {
+      const signals = await medicion(null);
       guardarErrores('No se pudo comprobar el entorno local de diagnóstico.');
       ultimoEstado = {
         pa: false,
@@ -187,8 +186,8 @@ function start(options = {}) {
   async function informeVehiculo(req = { modo: 'demo' }) {
     let { modo, destino = 'coche', tension = null, cargador = false, confirmado = false } = req;
     if (modo === 'fisico') {
-      const m = await medicion();
-      if (m.tension) tension = m.tension.valor;
+      const m = await estadoConexion();
+      tension = m.tension.valor;
       if (m.contacto === false) throw Object.assign(Error('Contacto quitado.'), { status: 409 });
       if (!lectura(tension))
         throw Object.assign(Error('Tensión insuficiente para lectura.'), { status: 422 });
@@ -332,6 +331,7 @@ function start(options = {}) {
     )
       return send(403, { error: 'Solicitud local no autorizada.' });
     const routine = [
+      '/tension/manual',
       '/taller/accion',
       '/dme/ident',
       '/taller/ensayo',
@@ -366,6 +366,16 @@ function start(options = {}) {
           body = await parseBody(req, len);
         } catch {
           return send(400, { error: 'Datos JSON no válidos.' });
+        }
+        if (req.url === '/tension/manual') {
+          if (agent) return send(403, { error: 'El agente solo admite simulación.' });
+          if (!body || Object.keys(body).length !== 1 || typeof body.valor !== 'number')
+            return send(400, { error: 'Indica únicamente la tensión medida.' });
+          await estadoConexion();
+          const registro = sesionTension.declarar(body.valor);
+          return registro.error
+            ? send(registro.status, { error: registro.error })
+            : send(200, registro);
         }
         if (req.url === '/informes/archivo') {
           if (!body || Object.keys(body).length !== 1 || !informesDeSesion.has(body.archivo))
@@ -420,8 +430,8 @@ function start(options = {}) {
         )
           return send(403, { error: 'Solo se admite identificación del motor.' });
         if (body?.modo === 'fisico') {
-          const signal = await medicion();
-          if (signal?.tension) body.tension = signal.tension.valor;
+          const signal = await estadoConexion();
+          body.tension = signal.tension.valor;
         }
         try {
           const r = await workshop.action(body);

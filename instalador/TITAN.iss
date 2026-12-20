@@ -125,6 +125,7 @@ Source: "{#Staging}\paginas\panel-rev5.js"; DestDir: "{app}\paginas"; Flags: ign
 Source: "{#Staging}\paginas\preparacion-ui.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\preparacion.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\prevuelo.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\app\averias-taller.js"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "{#Staging}\app\rev6-ui.js"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "{#Staging}\paginas\taller-ui.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\taller.js"; DestDir: "{app}\paginas"; Flags: ignoreversion

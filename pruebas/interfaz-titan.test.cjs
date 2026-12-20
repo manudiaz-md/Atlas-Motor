@@ -93,7 +93,7 @@ test('los textos pequeños y los estados de la paleta cumplen contraste 4,5:1', 
 test('las dos vistas presentan averías de taller sin copiar el texto BMW ni publicar traducciones parciales', () => {
   const vm = require('node:vm');
   const js = read('app/rev6-ui.js');
-  const isolated = js.slice(js.indexOf('const faultStates ='), js.indexOf('function refresh(s)'));
+  const isolated = js.slice(js.indexOf('const { faultStatus,'), js.indexOf('function refresh(s)'));
   class Element {
     constructor(tag, text, className) {
       this.tag = tag;
@@ -110,6 +110,7 @@ test('las dos vistas presentan averías de taller sin copiar el texto BMW ni pub
     }
   }
   const ops = vm.runInNewContext(isolated + ';({renderFaults,faultStatus,faultDescription})', {
+    titanAverias: require('../app/averias-taller.js'),
     asText: (x) => (typeof x === 'string' ? x : ''),
     node: (tag, text, className) => new Element(tag, text, className),
   });

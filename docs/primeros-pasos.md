@@ -5,22 +5,22 @@ Guía de respaldo para usar sin IA ni internet. Con internet y una IA conectada,
 ## 1. Prepara el equipo
 
 - Portátil o mini PC Windows con TITÁN y el cargador del equipo.
-- Cable USB K+DCAN. Si tiene interruptor, mira la etiqueta: para este E46, modo BMW anterior a 2007 (pines 7 y 8 unidos), **si el fabricante del cable lo identifica así**. La posición física no es universal: **comprobar en tu coche** y en la etiqueta del cable. No improvises puentes.
+- Cable USB K+DCAN. Pon el interruptor en la posición que une los pines 7 y 8 (BMW anterior a 2007). Si tu cable no tiene interruptor, usa uno preparado de fábrica para ese modo: mira la etiqueta del cable.
 
 ## 2. Localiza el conector OBD
 
-Busca el OBD rectangular de 16 pines bajo el salpicadero del conductor, a la izquierda de la columna del volante. Si está tras una tapa, ábrela sin forzarla. El acabado y la tapa se deben **comprobar en tu coche**. En el HTML y en el PDF hay un esquema propio.
+Busca el OBD rectangular de 16 pines bajo el salpicadero del conductor, a la izquierda de la columna del volante. Si está tras una tapa, ábrela sin forzarla. En el HTML y en el PDF hay un esquema propio.
 
-Si tu E46 también tiene una toma redonda de 20 pines en el vano motor, deja puesta su tapa al usar el OBD interior. En versiones con ambas tomas, esa tapa participa en la conexión de diagnóstico. No improvises puentes.
+Toma redonda de 20 pines en el vano motor (**comprobar en tu coche**): si la tiene, deja su tapa puesta al usar el OBD interior. En versiones con ambas tomas, esa tapa participa en la conexión de diagnóstico. No improvises puentes.
 
 ## 3. Conecta en este orden
 
 1. Enchufa el portátil o mini PC a su cargador.
 2. Conecta el K+DCAN al USB del equipo y después a la toma OBD del coche.
 3. Pon el contacto sin arrancar el motor.
-4. Abre TITÁN. En las versiones con asistente, elige **Comprobar conexión**.
+4. Abre TITÁN y elige **Comprobar conexión**.
 
-Primera sesión: identifica los módulos, lee las averías sin borrarlas y genera el **Informe del vehículo** si tu versión lo ofrece. Un módulo sin respuesta no equivale a un módulo sin averías. Si necesitas ayuda y está disponible, guarda el **Informe de conexión**.
+Primera sesión: identifica los módulos, lee las averías sin borrarlas y genera el **Informe del vehículo**. Un módulo sin respuesta no equivale a un módulo sin averías. Para pedir ayuda, guarda el **Informe de conexión**.
 
 ## 4. Si no conecta
 
@@ -48,15 +48,20 @@ confirmación, TITÁN abre su guía local. Esto no es una comprobación general
 de que el ordenador tenga internet.
 
 Comprobar conexión distingue FTDI, puerto, programas BMW abiertos,
-EDIABAS, contacto y DME. Si el cable o el lector no proporcionan una
-medición comprobada de contacto o tensión, TITÁN los deja sin confirmar.
-La lectura física solo se permite tras confirmar y con el umbral vigente.
-La programación física sigue fuera de este cambio.
+EDIABAS, contacto y DME. Se da prioridad a una muestra analógica
+acreditada del pin 16. La señal binaria UBATT de STD:OBD (BMW AG TI-538,
+§ 6.2) no es una medición en voltios y no se usa como tal.
+Si no hay muestra, introduce la tensión medida a mano. TITÁN la
+reutiliza hasta cerrar el programa o detectar que se desconectó o
+cambió el USB del K+DCAN. Si cambias de coche sin desconectar el USB,
+cierra y vuelve a abrir TITÁN para registrar otra medición.
+La lectura física pide 12,2 V o más. La programación física sigue
+fuera de este cambio.
 
 Los informes de vehículo y de conexión se guardan como HTML y PDF en
 la carpeta local informes. Los formatos de simulación y lectura física
 se identifican por separado y el historial no los mezcla. El informe
-recorre los módulos del catálogo uno a uno y muestra cuáles no pudieron
-leerse; no ejecuta borrado ni programación. Las fichas todavía no
-disponibles, la codificación no leída y los datos de banco ausentes
-se marcan como no disponibles.
+recorre los módulos del catálogo uno a uno y muestra sus propios datos
+y averías en castellano de taller. El texto de BMW queda solo en el
+anexo técnico. Lo que no se pudo leer se recoge en Pendiente.
+El informe no ejecuta borrado ni programación.

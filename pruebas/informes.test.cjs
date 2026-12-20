@@ -24,7 +24,7 @@ function comprobarPdf(bytes) {
 test('informe simulado completo y parcial: evidencia, averías, traducción e indisponibles', t => {
   const informes = instancia(t);
   const nombres = informes.vehiculo({ origen:'simulado', modulos:[
-    {nombre:'Motor',estado:'ok',identificacion:{variante:'MS43',ID_BMW_NR:'1234567',ID_HW_NR: 32,ID_SW_NR: 33},averias:[
+    {id:'motor',nombre:'Motor',estado:'ok',identificacion:{variante:'MS43',ID_BMW_NR:'1234567',ID_HW_NR: 32,ID_SW_NR: 33},averias:[
       {codigo:'145',activa:true,aleman:'Kurzschluss nach Masse',traduccion:'Cortocircuito a masa',frecuencia:3},
       {codigo:'155',activa:false,aleman:'sporadisch',frecuencia:1},
       {codigo:'156',aleman:'unplausibel',frecuencia:2}
@@ -38,9 +38,15 @@ test('informe simulado completo y parcial: evidencia, averías, traducción e in
   assert.equal(nombres.pdf, '2026-12-20 2040 Informe del vehículo.pdf');
   const html = informes.leer(nombres.html).toString('utf8');
   assert.doesNotMatch(html, /(?:src|href)=|<script\b|https?:\/\//i);
-  for (const palabra of ['Datos simulados', '1 de 4 módulos', '1 activas confirmadas', '1 sin estado confirmado', 'MS43', '1234567', 'Kurzschluss nach Masse','Traducción orientativa','750 rpm','Respuesta parcial','Sin comunicación','Climatización','No comprobado','Banco 1: 0','Caja: manual','BIN: ejemplo','Lectura de la IA']) assert.ok(html.includes(palabra), palabra);
+  for (const palabra of ['Datos simulados', '1 de 4 módulos', '1 sin estado confirmado', 'MS43',
+    '1234567', '750 rpm', 'Respuesta parcial', 'Sin comunicación', 'Climatización', 'No comprobado',
+    'Banco 1: 0', 'Caja: manual', 'BIN: ejemplo', 'Lectura de la IA', 'Pendiente'])
+    assert.ok(html.includes(palabra), palabra);
+  const [principal, anexo] = html.split('<section class="tecnica">');
+  assert.match(principal, /cortocircuito a masa/i);
+  assert.doesNotMatch(principal, /Kurzschluss nach Masse|Traducción orientativa|No disponible/);
+  assert.match(anexo, /Kurzschluss nach Masse/);
   const p = comprobarPdf(informes.leer(nombres.pdf));
-  assert.match(p, /\/Count [2-9]/);
   assert.match(p, /Kurzschluss nach Masse/);
 });
 test('informe de conexión conserva soluciones y errores sencillos', t => {
@@ -124,4 +130,24 @@ test('historial rechaza informes ajenos, alterados, renombrados y sin origen cla
   assert.doesNotMatch(informes.leer(sinOrigen.html).toString(), /TITAN-HISTORIAL-1/);
   minuto = 42;
   assert.doesNotMatch(informes.leer(informes.vehiculo(entrada).html).toString(), /Referencia local:/);
+});
+
+test('cada página PDF reserva espacio al antetítulo y al título; anexo técnico en letra menor', (t) => {
+  const informes = instancia(t);
+  const a = informes.vehiculo({
+    origen: 'demo',
+    modulos: [{
+      id: 'motor', nombre: 'Motor', estado: 'ok',
+      averias: Array.from({length: 50}, (_, i) =>
+        ({codigo: String(i), texto: 'Lambdasonde: Leitungsunterbrechung, sporadisch', frecuencia: 2})),
+    }],
+  });
+  const pdf = comprobarPdf(informes.leer(a.pdf));
+  const paginas = [...pdf.matchAll(/\nstream\n([\s\S]*?)endstream/g)];
+  assert.ok(paginas.length > 1);
+  for (const [, pagina] of paginas) {
+    const [, antetitulo, titulo] = /\/F2 11 Tf 1 0 0 1 44 (\d+) Tm .*?\n.*?\/F2 20 Tf 1 0 0 1 44 (\d+) Tm/.exec(pagina);
+    assert.ok(Number(antetitulo) - Number(titulo) >= 26);
+  }
+  assert.match(pdf, /\/F1 8 Tf.*Lambdasonde/);
 });

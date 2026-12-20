@@ -7,6 +7,7 @@
   "agente/token.cjs",
   "agente/ui.js",
   "agente/virtual.cjs",
+  "app/averias-taller.js",
   "app/browser.cjs",
   "app/iniciar.cjs",
   "app/rev6-ui.js",

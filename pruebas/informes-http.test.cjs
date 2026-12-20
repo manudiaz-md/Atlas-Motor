@@ -50,6 +50,10 @@ test('primer arranque local sirve guía y PDF offline, no anuncia IA sin conexi�
   const guida = await fetch(url + arranque.guia);
   assert.equal(guida.status, 200);
   const text = await guida.text();
+  assert.equal((text.match(/comprobar en tu coche/gi) || []).length, 1);
+  assert.match(text, /posición que une los pines 7 y 8/);
+  assert.match(text, /#17618f/i);
+  assert.doesNotMatch(text, /si tu versión lo ofrece|en las versiones con asistente/i);
   assert.doesNotMatch(text, /(?:src|href)=["']https?:\/\//i);
   const pdf = await fetch(url + '/Primeros%20pasos.pdf');
   assert.equal(pdf.status, 200);
@@ -66,7 +70,7 @@ test('el asistente y el informe de conexión muestran COM alternativo sin invent
   assert.equal(r.asistente.puertoDetectado, 'COM3');
   assert.match(r.asistente.pasos.find((p) => p.id === 'cable').detalle, /COM3/);
   assert.equal(r.asistente.pasos.find((p) => p.id === 'contacto').estado, 'pendiente');
-  assert.equal(r.tension, undefined);
+  assert.deepEqual(r.tension, { valor: null, origen: 'desconocida' });
   const result = await (await post('/informes/conexion')).json();
   const html = await (await post('/informes/archivo', { archivo: result.html })).text();
   assert.match(html, /Informe de conexión/);
@@ -91,7 +95,38 @@ test('informe de vehículo en HTML y PDF protege sesión y no expone bastidor ni
   const html = await (await post('/informes/archivo', { archivo: ref.html })).text();
   assert.match(html, /Datos simulados/);
   assert.match(html, /Número de pieza: [0-9]/);
-  assert.match(html, /Original \(alemán\): Lambdasonde/);
+  const [principal, anexo] = html.split('<section class="tecnica">');
+  assert.match(
+    principal,
+    /2 averías en Motor \(1 estática, 1 intermitente\) · 4 de 8 módulos leídos · 4 sin respuesta/,
+  );
+  assert.match(
+    principal,
+    /Sonda lambda: cable cortado o mal contacto.*Intermitente.*Frecuencia: 2/,
+  );
+  assert.match(
+    principal,
+    /Árbol de levas: señal fuera de rango o incoherente.*Estática.*Frecuencia: 1/,
+  );
+  assert.doesNotMatch(principal, /Lambdasonde|Nockenwelle|No disponible/);
+  assert.match(anexo, /Anexo técnico.*Lambdasonde/);
+  const secciones = new Map(
+    Array.from(principal.matchAll(/<section><h2>(.*?)<\/h2>(.*?)<\/section>/g), (m) => [
+      m[1],
+      m[2],
+    ]),
+  );
+  for (const nombre of ['Cuadro', 'Frenos DSC MK60', 'Climatización IHKA']) {
+    assert.ok(secciones.has(nombre), nombre);
+    assert.match(secciones.get(nombre), /Sin averías registradas/);
+    assert.doesNotMatch(
+      secciones.get(nombre),
+      /Sonda lambda|Árbol de levas|Régimen del motor|refrigerante/,
+    );
+  }
+  assert.equal((principal.match(/Régimen del motor/g) || []).length, 1);
+  assert.match(secciones.get('Motor MS43'), /Régimen del motor/);
+  assert.match(secciones.get('Pendiente'), /Inmovilizador · EWS: Sin respuesta/);
   assert.match(html, /Inmovilizador/);
   assert.doesNotMatch(html, /\b[A-HJ-NPR-Z0-9]{17}\b/i);
   const pdf = await post('/informes/archivo', { archivo: ref.pdf });
@@ -120,15 +155,20 @@ test('ningún segundo trabajo comienza mientras el informe ocupa el vehículo', 
   let calls = 0;
   const { post } = await prueba(t, {
     workshop: {
-      action: async ({ accion }) => {
+      action: async ({ accion, modo, modulo }) => {
         calls++;
         if (calls === 1) {
           signal();
           await wait;
         }
         if (accion === 'identificar')
-          return { modo: 'demo', identidad: [{ clave: 'ID_SW_NR', valor: '1000' }] };
-        return accion === 'leer-averias' ? { averias: [] } : { lectura: [] };
+          return { modo, modulo, accion, identidad: [{ clave: 'ID_SW_NR', valor: '1000' }] };
+        return {
+          modo,
+          modulo,
+          accion,
+          ...(accion === 'leer-averias' ? { averias: [] } : { lectura: [] }),
+        };
       },
     },
   });

@@ -2,6 +2,12 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
+const {
+  faultStatus,
+  faultDescription,
+  faultCode,
+  faultFrequency,
+} = require('../app/averias-taller.js');
 const TITULOS = { vehiculo: 'Informe del vehículo', conexion: 'Informe de conexión' };
 const NOMBRE_SEGURO =
   /^\d{4}-\d{2}-\d{2} \d{4} Informe (?:del vehículo|de conexión)(?: \((?:[2-9]|[1-9]\d+)\))?\.(?:html|pdf)$/;
@@ -99,25 +105,7 @@ function detalles(x) {
     ['Número de pieza', d.numeroPieza ?? d.numeroBMW ?? d.ID_BMW_NR],
     ['Hardware', d.hardware ?? d.numeroHW ?? d.ID_HW_NR],
     ['Software', d.software ?? d.numeroSW ?? d.ID_SW_NR],
-  ].map(([k, v]) => k + ': ' + mostrar(v));
-}
-function mostrarAveria(entrada) {
-  const x = objeto(entrada);
-  const traduccion = limpiar(x.traduccion);
-  const presencia = x.activa ?? x.presente;
-  return [
-    'Código ' +
-      mostrar(x.codigo ?? x.F_ORT_NR) +
-      ' · ' +
-      (presencia === true
-        ? 'Activa'
-        : presencia === false
-          ? 'No activa'
-          : 'Actividad no confirmada'),
-    'Original (alemán): ' + mostrar(x.aleman ?? x.original ?? x.texto ?? x.F_ORT_TEXT),
-    ...(traduccion ? ['Traducción orientativa: ' + traduccion] : []),
-    'Frecuencia: ' + mostrar(x.frecuencia ?? x.F_HFK),
-  ];
+  ].flatMap(([k, v]) => (limpiar(v) ? [k + ': ' + limpiar(v)] : []));
 }
 const VEHICULO_HTML =
   /^(\d{4}-\d{2}-\d{2} \d{4}) Informe del vehículo(?: \((?:[2-9]|[1-9]\d+)\))?\.html$/;
@@ -237,110 +225,159 @@ function prepararVehiculo(entrada, ahora, cambiosPrevios = []) {
   const doc = crearDocumento('vehiculo', notaOrigen(origen), ahora);
   const ms = lista(modulos).map(objeto);
   let completados = 0,
-    activos = 0;
+    sinRespuesta = 0,
+    parciales = 0;
+  let lecturasAverias = 0;
   const resumen = [],
-    primero = [];
+    primero = [],
+    pendientes = [],
+    anexo = [];
+  const md = objeto(motor);
+
   for (const [i, m] of ms.entries()) {
     const nombre = limpiar(m.nombre ?? m.id) || 'Módulo ' + (i + 1);
+    const nombreResumen = m.id === 'motor' ? 'Motor' : nombre;
     const situacion = estado(m.estado);
-    const averias = lista(m.averias);
-    const n = averias.filter((a) => a && (a.activa ?? a.presente) === true).length;
-    const desconocidas = averias.filter(
-      (a) => a && typeof (a.activa ?? a.presente) !== 'boolean',
-    ).length;
-    completados += situacion === 'Respondió' ? 1 : 0;
-    activos += n;
-    resumen.push(
-      nombre +
-        ' · ' +
-        situacion +
-        (Array.isArray(m.averias) &&
-        (!['No comprobado', 'Sin respuesta'].includes(situacion) || averias.length)
-          ? ' · ' +
-            n +
-            ' activas confirmadas' +
-            (desconocidas ? ' · ' + desconocidas + ' sin estado confirmado' : '')
-          : ' · averías no leídas'),
-    );
-    if (n) primero.push('Revisar las averías activas de ' + nombre + '.');
+    if (situacion === 'Respondió') completados++;
+    else if (situacion === 'Respuesta parcial') parciales++;
+    else if (situacion === 'Sin respuesta') sinRespuesta++;
+    const motivo = limpiar(m.motivo);
     if (situacion !== 'Respondió')
-      primero.push('Comprobar la comunicación con ' + nombre + ' antes de darlo por revisado.');
-    const copia = typeof m.copia === 'string' ? m.copia : objeto(m.copia).sha256;
-    const lineas = [
-      'Estado: ' + situacion,
-      ...(limpiar(m.motivo) ? ['Motivo: ' + limpiar(m.motivo)] : []),
-      ...detalles(m.identificacion ?? m.ident),
-      'Copia (SHA-256): ' +
-        (typeof copia === 'string' && /^[a-f0-9]{64}$/i.test(copia) ? copia : SIN_DATOS),
-      'Averías: ' +
-        (averias.length
-          ? averias.length + ' registradas'
-          : Array.isArray(m.averias) && !['No comprobado', 'Sin respuesta'].includes(situacion)
-            ? 'sin registros en la lectura recibida'
-            : SIN_DATOS),
-      ...averias.flatMap(mostrarAveria),
-      'Datos en vivo:',
-      ...(datos(m.datosVivos).length ? datos(m.datosVivos) : [SIN_DATOS]),
-    ];
+      pendientes.push(nombre + ': ' + situacion + (motivo ? '. ' + motivo : '.'));
+    if (situacion === 'Sin respuesta' || situacion === 'No comprobado') continue;
+
+    const averias = lista(m.averias);
+    const partes = new Map();
+    const lineas = ['Estado: ' + situacion, ...detalles(m.identificacion ?? m.ident)];
+    const copia = objeto(m.copia);
+    if (
+      copia.verificada === true &&
+      typeof copia.sha256 === 'string' &&
+      SHA.test(copia.sha256.toLowerCase())
+    )
+      lineas.push('Copia comprobada (SHA-256): ' + copia.sha256);
+    if (Array.isArray(m.averias)) {
+      lecturasAverias++;
+      if (!averias.length) lineas.push('Sin averías registradas.');
+      for (const a of averias) {
+        const f = objeto(a),
+          codigo = faultCode(f),
+          frecuencia = faultFrequency(f);
+        const situacionAveria = faultStatus(f).label;
+        const clave = situacionAveria.toLowerCase();
+        partes.set(clave, (partes.get(clave) || 0) + 1);
+        lineas.push(
+          codigo +
+            ' · ' +
+            faultDescription(f).replace(/\.$/, '') +
+            ' · ' +
+            situacionAveria +
+            ' · Frecuencia: ' +
+            frecuencia,
+        );
+        const original = limpiar(f.aleman ?? f.original ?? f.texto ?? f.F_ORT_TEXT);
+        if (original) anexo.push(nombre + ' · ' + codigo + ' · ' + original);
+      }
+    }
+    const cantidad = (nombre, etiqueta) => {
+      const n = partes.get(nombre) || 0;
+      return n ? n + ' ' + etiqueta + (n === 1 ? '' : 's') : '';
+    };
+    if (averias.length) {
+      const estados = [
+        cantidad('estática', 'estática'),
+        cantidad('intermitente', 'intermitente'),
+        ...(partes.has('presente ahora')
+          ? [partes.get('presente ahora') + ' presente(s) ahora']
+          : []),
+        ...(partes.has('no presente ahora')
+          ? [partes.get('no presente ahora') + ' no presente(s) ahora']
+          : []),
+        ...(partes.has('estado sin confirmar')
+          ? [partes.get('estado sin confirmar') + ' sin estado confirmado']
+          : []),
+      ].filter(Boolean);
+      resumen.push(
+        averias.length +
+          (averias.length === 1 ? ' avería' : ' averías') +
+          ' en ' +
+          nombreResumen +
+          (estados.length ? ' (' + estados.join(', ') + ')' : ''),
+      );
+      if (partes.has('estática') || partes.has('presente ahora'))
+        primero.push('Revisa primero las averías presentes o estáticas de ' + nombreResumen + '.');
+    }
+
+    const vivo = datos(m.datosVivos ?? (m.id === 'motor' ? md.datosVivos : undefined));
+    if (vivo.length) lineas.push('Datos en vivo:', ...vivo);
+    if (m.id === 'motor') {
+      for (const [etiqueta, valor] of [
+        ['Correcciones de mezcla', md.correccionesMezcla],
+        ['Adaptaciones', md.adaptaciones],
+        ['Salud del motor (pruebas de banco)', md.salud],
+      ]) {
+        const l = datos(valor);
+        if (l.length) lineas.push(etiqueta + ':', ...l);
+        else pendientes.push(etiqueta + ': sin datos de Motor.');
+      }
+    }
     seccion(doc, nombre, lineas);
+  }
+
+  if (
+    !ms.some(
+      (m) => m.id === 'motor' && ['Respondió', 'Respuesta parcial'].includes(estado(m.estado)),
+    )
+  )
+    pendientes.push('Adaptaciones y salud del motor: pendientes de lectura.');
+  if (ms.length) {
+    if (!resumen.length)
+      resumen.push(
+        lecturasAverias ? 'Sin averías en las lecturas recibidas' : 'No se han leído averías',
+      );
+    resumen.push(completados + ' de ' + ms.length + ' módulos leídos');
+    if (parciales)
+      resumen.push(parciales + (parciales === 1 ? ' lectura parcial' : ' lecturas parciales'));
+    if (sinRespuesta) resumen.push(sinRespuesta + ' sin respuesta');
+    const noComprobados = ms.length - completados - parciales - sinRespuesta;
+    if (noComprobados)
+      resumen.push(noComprobados + (noComprobados === 1 ? ' no comprobado' : ' no comprobados'));
   }
   doc.secciones.unshift({
     titulo: 'Resumen',
-    lineas: [
-      ms.length
-        ? completados +
-          ' de ' +
-          ms.length +
-          ' módulos con respuesta completa · ' +
-          activos +
-          ' averías activas confirmadas en los datos recibidos.'
-        : 'No hay módulos comprobados.',
-      ...resumen,
-      'Qué revisar primero:',
-      ...(primero.length
-        ? primero
-        : [
-            ms.length
-              ? 'Sin prioridades confirmadas en los datos recibidos.'
-              : 'Obtener una primera lectura.',
-          ]),
-    ],
+    lineas: [ms.length ? resumen.join(' · ') : 'No hay módulos comprobados.', ...primero],
   });
-  const md = objeto(motor);
-  seccion(doc, 'Motor', [
-    ...datos(md.datosVivos),
-    'Correcciones de mezcla:',
-    ...(datos(md.correccionesMezcla).length ? datos(md.correccionesMezcla) : [SIN_DATOS]),
-    'Adaptaciones:',
-    ...(datos(md.adaptaciones).length ? datos(md.adaptaciones) : [SIN_DATOS]),
-    'Salud del motor (pruebas de banco):',
-    ...(datos(md.salud).length ? datos(md.salud) : [SIN_DATOS]),
+
+  const cd = objeto(codificacion),
+    hd = objeto(historial);
+  const listar = (titulo, grupos) => {
+    const lineas = [];
+    for (const [etiqueta, valor] of grupos) {
+      const l = datos(valor);
+      if (l.length) lineas.push(etiqueta + ':', ...l);
+      else pendientes.push(titulo + ' · ' + etiqueta + ': sin datos.');
+    }
+    if (lineas.length) seccion(doc, titulo, lineas);
+  };
+  listar('Codificación', [
+    ['Orden de fabricación', cd.ordenFabricacion],
+    ['Opciones relevantes', cd.opciones],
+    ['Diferencias con la configuración manual', cd.diferenciasManual],
   ]);
-  const cd = objeto(codificacion);
-  seccion(doc, 'Codificación', [
-    'Orden de fabricación:',
-    ...(datos(cd.ordenFabricacion).length ? datos(cd.ordenFabricacion) : [SIN_DATOS]),
-    'Opciones relevantes:',
-    ...(datos(cd.opciones).length ? datos(cd.opciones) : [SIN_DATOS]),
-    'Diferencias con la configuración manual:',
-    ...(datos(cd.diferenciasManual).length ? datos(cd.diferenciasManual) : [SIN_DATOS]),
-  ]);
-  const hd = objeto(historial);
-  seccion(doc, 'Historial', [
-    'Versiones de BIN y codificación:',
-    ...(datos(hd.versiones).length ? datos(hd.versiones) : [SIN_DATOS]),
-    'Cambios desde el informe anterior:',
-    ...(cambiosPrevios.length
-      ? cambiosPrevios
-      : datos(hd.cambios).length
-        ? datos(hd.cambios)
-        : [SIN_DATOS]),
+  listar('Historial', [
+    ['Versiones de BIN y codificación', hd.versiones],
+    ['Cambios desde el informe anterior', cambiosPrevios.length ? cambiosPrevios : hd.cambios],
   ]);
   if (limpiar(lecturaIA))
     seccion(doc, 'Lectura de la IA', [
       'Interpretación orientativa, independiente de los datos leídos.',
       limpiar(lecturaIA),
     ]);
+  if (pendientes.length) seccion(doc, 'Pendiente', pendientes);
+  if (anexo.length) {
+    seccion(doc, 'Anexo técnico · texto original de BMW', anexo);
+    doc.secciones.at(-1).tecnica = true;
+  }
   return doc;
 }
 function prepararConexion(entrada, ahora) {
@@ -379,8 +416,8 @@ const escapar = (s) =>
 function html(doc) {
   const bloques = doc.secciones
     .map(
-      ({ titulo, lineas }) =>
-        '<section><h2>' +
+      ({ titulo, lineas, tecnica }) =>
+        (tecnica ? '<section class="tecnica"><h2>' : '<section><h2>') +
         escapar(titulo) +
         '</h2><ul>' +
         lineas.map((l) => '<li>' + escapar(l) + '</li>').join('') +
@@ -390,7 +427,7 @@ function html(doc) {
   return (
     '<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'"><title>' +
     escapar(doc.titulo) +
-    '</title><style>body{margin:0;background:#f1f5f9;color:#14243a;font:16px/1.5 system-ui,sans-serif}main{max-width:920px;margin:auto;padding:28px 20px}header{background:#122b49;color:white;border-radius:12px;padding:24px}header b{letter-spacing:.14em}h1{margin:.5em 0}section{background:#fff;margin-top:16px;padding:14px 20px;border-radius:10px;border:1px solid #ccd7e4}h2{font-size:1.15rem;margin:0}ul{margin:8px 0;padding-left:22px}li{overflow-wrap:anywhere;white-space:pre-wrap}@media print{body{background:white;color:black}main{padding:0}header{background:white;color:black;border:1px solid #777}section{border:0;padding:4px 0}h2{break-after:avoid}}</style><main><header><b>TITÁN · INFORME LOCAL</b><h1>' +
+    '</title><style>body{margin:0;background:#fff;color:#14243a;font:16px/1.5 system-ui,sans-serif}main{max-width:920px;margin:auto;padding:28px 20px}header{background:white;border:1px solid #ccd7e4;border-top:5px solid #17618f;border-radius:12px;padding:24px}header b,h2{color:#17618f}header b{letter-spacing:.14em}section.tecnica{font-size:.8rem}h1{margin:.5em 0}section{background:#fff;margin-top:16px;padding:14px 20px;border-radius:10px;border:1px solid #ccd7e4}h2{font-size:1.15rem;margin:0}ul{margin:8px 0;padding-left:22px}li{overflow-wrap:anywhere;white-space:pre-wrap}@media print{body{background:white;color:black}main{padding:0}header{break-inside:avoid}section{border:0;padding:4px 0}h2{break-after:avoid}}</style><main><header><b>TITÁN · INFORME LOCAL</b><h1>' +
     escapar(doc.titulo) +
     '</h1><p>' +
     escapar(doc.fecha) +
@@ -451,13 +488,42 @@ function partir(s, ancho) {
   }
   return [...res, xs.join('')];
 }
+// Conservative Helvetica widths in em (accents use the base letter width).
+function anchoPdf(s, pt) {
+  let total = 0;
+  for (const c of s.normalize('NFD').replace(/\p{M}/gu, '')) {
+    if (/[ilI.,:; !'|·]/.test(c)) total += 0.32;
+    else if (/[rftj()]/.test(c)) total += 0.4;
+    else if (/[MWmw@%&]/.test(c)) total += 1.02;
+    else if (/[A-Z]/.test(c)) total += 0.79;
+    else if (/[a-z\d]/.test(c)) total += 0.57;
+    else total += 0.9;
+  }
+  return total * pt;
+}
+function envolverPdf(s, pt) {
+  const trozos = [];
+  let resto = s;
+  while (anchoPdf(resto, pt) > 498) {
+    const chars = [...resto];
+    let lugar = 1;
+    while (lugar < chars.length && anchoPdf(chars.slice(0, lugar + 1).join(''), pt) <= 498) lugar++;
+    const corte = chars.slice(0, lugar + 1).lastIndexOf(' ');
+    const n = corte > 0 ? corte : lugar;
+    trozos.push(chars.slice(0, n).join(''));
+    resto = chars.slice(n).join('').trimStart();
+  }
+  return [...trozos, resto];
+}
 function pdf(doc) {
   const paginas = [];
   let cmds = [],
     y;
-  const linea = (s, pt, negrita, margen = 44) => {
+  const linea = (s, pt, negrita, margen = 44, azul = false) => {
+    const tinta = azul ? '0.0902 0.3804 0.5608' : '0.0784 0.1412 0.2275';
     cmds.push(
-      'BT /' +
+      tinta +
+        ' rg BT /' +
         (negrita ? 'F2' : 'F1') +
         ' ' +
         pt +
@@ -474,7 +540,8 @@ function pdf(doc) {
   const empezar = () => {
     cmds = [];
     y = 794;
-    linea('TITÁN · INFORME LOCAL', 11, true);
+    linea('TITÁN · INFORME LOCAL', 11, true, 44, true);
+    y -= 13;
     for (const trozo of partir(doc.titulo, 45)) linea(trozo, 20, true);
     linea(doc.fecha, 10, false);
     for (const trozo of partir(doc.nota, 89)) linea(trozo, 10, false);
@@ -486,26 +553,30 @@ function pdf(doc) {
     paginas.push(cmds.join('\n') + '\n');
   };
   empezar();
-  for (const { titulo, lineas } of doc.secciones) {
-    if (y < 110) {
+  for (const { titulo, lineas, tecnica } of doc.secciones) {
+    const tituloPartes = partir(titulo, 56);
+    const pt = tecnica ? 8 : 10;
+    const cuerpo = lineas.flatMap((l) => envolverPdf(l, pt));
+    const alto = tituloPartes.length * (tecnica ? 15 : 18) + cuerpo.length * (pt + 5) + 11;
+    if (y < 110 || (alto <= 615 && y - alto < 58)) {
       cerrar();
       empezar();
     }
-    for (const trozo of partir(titulo, 56)) {
+    for (const trozo of tituloPartes) {
       if (y < 65) {
         cerrar();
         empezar();
       }
-      linea(trozo, 13, true);
+      linea(trozo, tecnica ? 10 : 13, true, 44, true);
     }
-    for (const l of lineas)
-      for (const trozo of partir(l, 84)) {
-        if (y < 62) {
-          cerrar();
-          empezar();
-        }
-        linea(trozo, 10, false, 48);
+    for (const trozo of cuerpo) {
+      if (y < 62) {
+        cerrar();
+        empezar();
+        linea(titulo + ' (continuación)', tecnica ? 10 : 13, true, 44, true);
       }
+      linea(trozo, pt, false, 48);
+    }
     y -= 11;
   }
   cerrar();

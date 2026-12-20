@@ -33,7 +33,7 @@ async function recogerVehiculo({
       );
     const errores = [];
     if (!allowed('identificar')) {
-      m.motivo = 'Identificación pendiente de ficha para este modo.';
+      m.motivo = 'Identificación pendiente de ficha.';
       continue;
     }
     for (const accion of READS) {
@@ -56,6 +56,8 @@ async function recogerVehiculo({
           cargador: modo === 'fisico' && cargador,
           confirmado,
         });
+        if (data?.modulo !== m.id || data?.modo !== modo || data?.accion !== accion)
+          throw Error('Se descartó una respuesta que no corresponde a este módulo y trabajo.');
         if (accion === 'identificar') {
           if (!data?.identidad) throw Error('El módulo no devolvió una identificación.');
           const keys = new Set([
@@ -97,11 +99,6 @@ async function recogerVehiculo({
       m.motivo = errores.join(' ');
     }
   }
-  const motor = modulos.find((x) => x.id === 'motor');
-  return {
-    origen: modo === 'demo' ? 'demo' : 'fisico',
-    modulos,
-    ...(motor?.datosVivos ? { motor: { datosVivos: motor.datosVivos } } : {}),
-  };
+  return { origen: modo === 'demo' ? 'demo' : 'fisico', modulos };
 }
 module.exports = { recogerVehiculo };

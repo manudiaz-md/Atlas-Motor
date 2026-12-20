@@ -141,7 +141,6 @@ function payload(s, id, confirmed) {
     modulo: s.item.id,
     accion: id,
     destino: target.value,
-    tension: currentMode() === 'demo' ? 12.6 : volts.value === '' ? null : Number(volts.value),
     cargador: charger.checked,
     confirmado: writesAction(catalogAction(s, id))
       ? confirmed === true
@@ -151,82 +150,7 @@ function payload(s, id, confirmed) {
 function errText(e) {
   return asText(e?.message) || 'Operación no disponible.';
 }
-const faultStates = Object.freeze({
-  statica: { label: 'Estática', tone: 'danger', priority: 3 },
-  intermitente: { label: 'Intermitente', tone: 'warning', priority: 1 },
-  presente: { label: 'Presente ahora', tone: 'danger', priority: 2 },
-  noPresente: { label: 'No presente ahora', tone: '', priority: 0 },
-  desconocida: { label: 'Estado sin confirmar', tone: '', priority: 0 },
-});
-function faultStatus(f) {
-  const patternStatic = /\b(?:statisch(?:e[rsn]?)?|est[aá]tica|permanente)\b/i;
-  const patternIntermittent = /\b(?:sporadisch(?:e[rsn]?)?|intermitente|espor[aá]dica)\b/i;
-  for (const source of [f?.tipo, f?.texto]) {
-    const est = patternStatic.test(asText(source));
-    const int = patternIntermittent.test(asText(source));
-    if (est && int) break;
-    if (est) return faultStates.statica;
-    if (int) return faultStates.intermitente;
-  }
-  const p = asText(f?.presente).trim();
-  if (f?.presente === true || /^(?:s[ií]|vorhanden|presente)$/i.test(p))
-    return faultStates.presente;
-  if (f?.presente === false || /^(?:no|nicht vorhanden|no presente)$/i.test(p))
-    return faultStates.noPresente;
-  return faultStates.desconocida;
-}
-const workshopParts = [
-  [/lambdasonde|sonda lambda/i, 'Sonda lambda'],
-  [/luftmassenmesser|caudal[ií]metro/i, 'Caudalímetro'],
-  [/nockenwelle|[aá]rbol de levas/i, 'Árbol de levas'],
-  [/kurbelwelle|cig[uü]e[nñ]al/i, 'Cigüeñal'],
-  [/drosselklappe|mariposa/i, 'Mariposa de admisión'],
-  [/einspritzventil|inyector/i, 'Inyector'],
-  [/z[uü]ndspule|bobina de encendido/i, 'Bobina de encendido'],
-  [/klopfsensor|sensor de picado/i, 'Sensor de picado'],
-  [/leerlaufsteller|actuador de ralent[ií]/i, 'Actuador de ralentí'],
-  [/tankentl[uü]ftung|ventilaci[oó]n del dep[oó]sito/i, 'Ventilación del depósito'],
-  [/k[uü]hlmitteltemperatur|temperatura del refrigerante/i, 'Temperatura del refrigerante'],
-  [/ansauglufttemperatur|temperatura del aire de admisi[oó]n/i, 'Temperatura del aire de admisión'],
-  [/fahrpedalmodul|pedal del acelerador/i, 'Pedal del acelerador'],
-  [/getriebe|caja de cambios/i, 'Caja de cambios'],
-  [/\bews\b|inmovilizador/i, 'Inmovilizador'],
-  [/batterie|bater[ií]a/i, 'Batería'],
-];
-const workshopSymptoms = [
-  [/kurzschluss nach masse|cortocircuito a masa/i, 'cortocircuito a masa'],
-  [/kurzschluss nach plus|cortocircuito a positivo/i, 'cortocircuito a positivo'],
-  [
-    /leitungsunterbrechung|interrupci[oó]n de cableado|circuito abierto/i,
-    'cable cortado o mal contacto',
-  ],
-  [/unplausibel|se[nñ]al no plausible/i, 'señal fuera de rango o incoherente'],
-  [/grenzwert|valor l[ií]mite/i, 'valor límite detectado'],
-  [/aussetzer|fallo de combusti[oó]n/i, 'fallo de combustión'],
-];
-function faultDescription(f) {
-  // Select whole Spanish phrases; never interpolate the BMW source or a partial translation.
-  const source = [f?.texto, f?.tipo, f?.orientativa].map(asText).join(' ');
-  const part = workshopParts.find(([pattern]) => pattern.test(source))?.[1];
-  const symptoms = workshopSymptoms
-    .filter(([pattern]) => pattern.test(source))
-    .map(([, phrase]) => phrase);
-  if (!symptoms.length) {
-    return part
-      ? part + ': avería registrada sin detalle confirmado en castellano.'
-      : 'Avería registrada. Sin descripción confirmada en castellano para este código.';
-  }
-  const detail = symptoms.join('; ');
-  return part ? part + ': ' + detail + '.' : detail[0].toUpperCase() + detail.slice(1) + '.';
-}
-function faultCode(f) {
-  const code = String(f?.codigo ?? '');
-  return /^(?:[0-9]{1,5}|[PCBU][0-9A-F]{4})$/i.test(code) ? code.toUpperCase() : 'Sin código';
-}
-function faultFrequency(f) {
-  const value = f?.frecuencia;
-  return /^(?:[0-9]{1,4})$/.test(String(value ?? '')) ? String(Number(value)) : 'Sin dato';
-}
+const { faultStatus, faultDescription, faultCode, faultFrequency } = globalThis.titanAverias;
 function faultPill(status) {
   return node('span', status.label, 'chip' + (status.tone ? ' ' + status.tone : ''));
 }
@@ -783,6 +707,7 @@ mode.addEventListener('change', async () => {
   byId('ensayo-ui').hidden = currentMode() !== 'demo';
   agreedPhysical = false;
   resetView();
+  pintarTension();
   if (currentMode() !== 'fisico') {
     byId('aviso-sesion').textContent = '';
     return;
@@ -794,7 +719,10 @@ mode.addEventListener('change', async () => {
   if (!accepted) {
     mode.value = 'demo';
     byId('ensayo-ui').hidden = false;
-  } else agreedPhysical = true;
+  } else {
+    agreedPhysical = true;
+    await comprobarTension();
+  }
   byId('aviso-sesion').textContent = accepted
     ? 'Conexión física autorizada para esta sesión. Las escrituras requieren su propia confirmación.'
     : '';
@@ -817,11 +745,13 @@ byId('update').addEventListener('click', async () => {
           : 'Cable sin comprobación concluyente.') +
       ' ' +
       (data.ok ? 'Configuración de EDIABAS comprobada.' : 'EDIABAS no está comprobado.') +
-      (volts.value !== ''
-        ? ' Tensión declarada: ' + volts.value.replace('.', ',') + ' V.'
-        : ' Tensión no indicada.');
+      (data.tension?.origen === 'desconocida' && data.k
+        ? ' Indica la tensión medida si vas a leer el coche.'
+        : '');
   } catch (e) {
     cablePresent = null;
+    conexionMedida = null;
+    pintarTension();
     syncHeader();
     p.textContent = errText(e);
   }
@@ -953,19 +883,15 @@ function syncHeader() {
         ? 'K+DCAN · COM1'
         : 'K+DCAN no detectado';
   c.className = 'chip ' + (cablePresent ? 'ok' : 'unread');
-  byId('chip-tension').textContent =
-    !simulated && volts.value !== ''
-      ? volts.value.replace('.', ',') + ' V · declarada'
-      : 'Batería sin dato';
+  const dato = !simulated ? conexionMedida?.tension : null;
+  const bateria = Number.isFinite(dato?.valor)
+    ? String(dato.valor).replace('.', ',') +
+      ' V' +
+      (dato.origen === 'manual' ? ' · medida manual' : '')
+    : null;
+  byId('chip-tension').textContent = bateria ? 'Batería ' + bateria : 'Batería sin dato';
   byId('dashboard-cable').textContent = c.textContent;
-  // The physical state endpoint does not return a battery measurement.
-  // Never reuse a demo value or a user-declared threshold as a measured voltage.
-  const bateria =
-    currentMode() === 'fisico' && conexionMedida?.tension?.origen === 'medida'
-      ? String(conexionMedida.tension.valor).replace('.', ',') + ' V'
-      : null;
   byId('dashboard-bateria').textContent = bateria ?? 'Sin medición verificada';
-  if (bateria) byId('chip-tension').textContent = 'Batería ' + bateria;
   byId('leer-todo').disabled = busy || !!activeRead || availableReads().length === 0;
 }
 function showTask(label, percent = null, stop = false) {
@@ -1156,6 +1082,8 @@ function pintarPasos(d) {
   const box = byId('asistente-pasos');
   if (!d?.asistente || !box) return;
   conexionMedida = d;
+  cablePresent = typeof d.k === 'boolean' ? d.k : null;
+  pintarTension();
   box.replaceChildren();
   for (const p of d.asistente.pasos) {
     const row = node('li', null, 'field');
@@ -1170,8 +1098,6 @@ function pintarPasos(d) {
     if (p.solucion) row.append(node('p', p.solucion, 'muted'));
     box.append(row);
   }
-  volts.readOnly = d.tension?.origen === 'medida';
-  if (volts.readOnly) volts.value = d.tension.valor;
   byId('chip-contacto').textContent =
     d.contacto === true
       ? 'Contacto puesto'
@@ -1269,7 +1195,6 @@ async function pedirInforme(tipo) {
         : {
             modo: currentMode(),
             destino: target.value,
-            tension: currentMode() === 'demo' ? 12.6 : ssTension(),
             cargador: charger.checked,
             confirmado: fisico,
           };
@@ -1285,9 +1210,6 @@ async function pedirInforme(tipo) {
     for (const b of controls) b.disabled = false;
   }
 }
-function ssTension() {
-  return volts.value === '' ? null : Number(volts.value);
-}
 
 byId('leer-todo').addEventListener('click', readAllModules);
 byId('tarea-detener').addEventListener('click', () => {
@@ -1296,7 +1218,49 @@ byId('tarea-detener').addEventListener('click', () => {
   byId('tarea-detener').hidden = true;
   byId('tarea-nombre').textContent = 'Deteniendo antes de la siguiente lectura…';
 });
-volts.addEventListener('input', syncHeader);
+function pintarTension() {
+  const box = byId('tension-manual');
+  const mostrar =
+    currentMode() === 'fisico' &&
+    conexionMedida?.k === true &&
+    conexionMedida?.tension?.origen === 'desconocida';
+  box.hidden = !mostrar;
+  if (!mostrar) volts.value = '';
+}
+let comprobandoTension = false;
+async function comprobarTension() {
+  if (busy || comprobandoTension || currentMode() !== 'fisico') return;
+  comprobandoTension = true;
+  try {
+    pintarPasos(await post('/estado'));
+  } catch {
+    cablePresent = null;
+    conexionMedida = null;
+    pintarTension();
+    syncHeader();
+  } finally {
+    comprobandoTension = false;
+  }
+}
+byId('guardar-tension').addEventListener('click', async () => {
+  const btn = byId('guardar-tension'),
+    aviso = byId('tension-aviso');
+  if (btn.disabled || busy || currentMode() !== 'fisico') return;
+  if (!volts.value || !volts.checkValidity()) return volts.reportValidity();
+  btn.disabled = true;
+  aviso.textContent = '';
+  try {
+    await post('/tension/manual', { valor: Number(volts.value) });
+    await comprobarTension();
+  } catch (e) {
+    await comprobarTension();
+    aviso.textContent = errText(e);
+  } finally {
+    btn.disabled = false;
+  }
+});
+const timerTension = setInterval(comprobarTension, 5000);
+window.addEventListener('pagehide', () => clearInterval(timerTension));
 window.addEventListener('hashchange', openView);
 openView();
 dashboard();

@@ -27,9 +27,10 @@ test('el informe reúne cada módulo secuencialmente y solo opera en lectura', a
       await Promise.resolve();
       active--;
       if (x.modulo === 'cuadro') throw Error('El módulo no responde.');
-      if (x.accion === 'identificar') return { identidad: { ID_SW_NR: '1000' }, variante: 'MS43' };
-      if (x.accion === 'leer-averias') return { averias: [] };
-      return { lectura: [{ etiqueta: 'Régimen', valor: 800, unidad: 'rpm' }] };
+      if (x.accion === 'identificar')
+        return { ...x, identidad: { ID_SW_NR: '1000' }, variante: 'MS43' };
+      if (x.accion === 'leer-averias') return { ...x, averias: [] };
+      return { ...x, lectura: [{ etiqueta: 'Régimen', valor: 800, unidad: 'rpm' }] };
     },
   });
   assert.deepEqual(calls, [
@@ -53,13 +54,33 @@ test('la recogida física se rechaza sin confirmación y un error de averías no
   );
   const r = await recogerVehiculo({
     catalogo: [{ id: 'motor', acciones: actions }],
-    ejecutar: async ({ accion }) => {
-      if (accion === 'identificar') return { identidad: { ID_SW_NR: '1000' } };
+    ejecutar: async (x) => {
+      const { accion } = x;
+      if (accion === 'identificar') return { ...x, identidad: { ID_SW_NR: '1000' } };
       if (accion === 'leer-averias') throw Error('Averías no disponibles');
-      return { lectura: [] };
+      return { ...x, lectura: [] };
     },
   });
   assert.equal(r.modulos[0].estado, 'parcial');
   assert.equal(r.modulos[0].averias, undefined);
   assert.match(r.modulos[0].motivo, /Averías no disponibles/);
+});
+
+test('no atribuye a otro módulo averías ni canales con procedencia distinta', async () => {
+  const catalogo = ['motor', 'cuadro'].map((id) => ({ id, nombre: id, acciones: actions }));
+  const r = await recogerVehiculo({
+    catalogo,
+    ejecutar: async (x) => {
+      if (x.accion === 'identificar') return { ...x, identidad: { ID_SW_NR: '1000' } };
+      if (x.accion === 'leer-averias')
+        return { ...x, modulo: 'motor', averias: [{ codigo: '17' }] };
+      return { ...x, modulo: 'motor', lectura: [{ etiqueta: 'Régimen', valor: 750 }] };
+    },
+  });
+  assert.equal(r.modulos[0].averias.length, 1);
+  assert.equal(r.modulos[0].datosVivos.length, 1);
+  assert.equal(r.modulos[1].estado, 'parcial');
+  assert.equal(r.modulos[1].averias, undefined);
+  assert.equal(r.modulos[1].datosVivos, undefined);
+  assert.match(r.modulos[1].motivo, /no corresponde a este módulo/);
 });

@@ -154,13 +154,19 @@ const exampleFaults = [
     F_ART1_TEXT: 'statisch',
   },
 ];
-const demoFields = [
+const demoMotorFields = [
   { clave: 'SIM_RPM', etiqueta: 'Régimen del motor', unidad: 'rpm' },
   { clave: 'SIM_REFRIGERANTE', etiqueta: 'Temperatura de refrigerante', unidad: '°C' },
   { clave: 'SIM_VOLTAJE', etiqueta: 'Tensión', unidad: 'V' },
   { clave: 'SIM_CARGA', etiqueta: 'Carga calculada', unidad: '%' },
   { clave: 'SIM_VELOCIDAD', etiqueta: 'Velocidad', unidad: 'km/h' },
 ];
+const demoFields = {
+  motor: demoMotorFields,
+  cuadro: [{ clave: 'SIM_NIVEL', etiqueta: 'Nivel de combustible', unidad: '%' }],
+  dsc: [{ clave: 'SIM_RUEDA_DI', etiqueta: 'Rueda delantera izquierda', unidad: 'km/h' }],
+  clima: [{ clave: 'SIM_CLIMA', etiqueta: 'Temperatura interior', unidad: '°C' }],
+};
 function synthetic(mod, a, state, now) {
   const job = demoJob(a.id);
   const row = [
@@ -169,14 +175,14 @@ function synthetic(mod, a, state, now) {
   ];
   if (a.id === 'identificar')
     Object.assign(row[1].campos, {
-      ID_BMW_NR: '1234567',
+      ID_BMW_NR: { motor: '1234567', cuadro: '2000001', dsc: '3000001', clima: '4000001' }[mod.id],
       ID_HW_NR: '01',
       ID_SW_NR: '0100',
       ID_COD_INDEX: '02',
       ID_DIAG_INDEX: '03',
     });
   if (a.id === 'leer-averias') {
-    const f = state.borradas ? [] : exampleFaults;
+    const f = state.borradas || mod.id !== 'motor' ? [] : exampleFaults;
     row[1].campos.F_ANZ_NR = String(f.length);
     for (const [i, x] of f.entries()) row.push({ set: i + 2, campos: x });
   }
@@ -185,9 +191,13 @@ function synthetic(mod, a, state, now) {
     Object.assign(
       row[1].campos,
       Object.fromEntries(
-        demoFields.map((f, i) => [
+        (demoFields[mod.id] || []).map((f, i) => [
           f.clave,
-          String([726 + (Math.floor(now / 1000) % 23), 86, 13.8, 16, 0][i]),
+          String(
+            mod.id === 'motor'
+              ? [726 + (Math.floor(now / 1000) % 23), 86, 13.8, 16, 0][i]
+              : { cuadro: 62, dsc: 0, clima: 21 }[mod.id],
+          ),
         ]),
       ),
     );
@@ -476,7 +486,10 @@ function makeWorkshop({ catalog, runCatalog, store, clock = Date.now }) {
           const sample = [];
           for (const job of series)
             sample.push(
-              ...readings(await execute(m, job, r, s), modo === 'demo' ? demoFields : job.campos),
+              ...readings(
+                await execute(m, job, r, s),
+                modo === 'demo' ? demoFields[m.id] : job.campos,
+              ),
             );
           const time = clock();
           s.times = [...s.times, time].slice(-12);
