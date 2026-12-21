@@ -9,7 +9,7 @@
 <a href="#modulos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4z M4 10h16 M10 10v9"/></svg>Módulos del coche</a>
 <a href="#datos-en-vivo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4l3-7 4 12 3-5h4"/></svg>Datos en vivo</a>
 <a href="#codificacion"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6l-6 6 6 6 M16 6l6 6-6 6 M14 4l-4 16"/></svg>Codificación</a>
-<a href="#reprogramacion"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V5 M3 19h18 M6 16l4-4 4 2 6-7"/></svg>Mapas (solo lectura)</a>
+<a href="#reprogramacion"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V5 M3 19h18 M6 16l4-4 4 2 6-7"/></svg>Mapas y reprogramación</a>
 <a href="#banco"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6 M10 3v7l-6 9h16l-6-9V3 M7 15h10"/></svg>Banco de pruebas</a>
 <a href="#informes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l3 3v15H5z M8 10h8 M8 14h8 M8 18h6"/></svg>Informes</a>
 <a href="#agente-ia"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v12H4z M12 7V3 M8 12h1 M15 12h1 M8 16h8"/></svg>Agente IA</a>
@@ -41,6 +41,7 @@
 <section id="ajustes" data-view="ajustes" tabindex="-1" aria-labelledby="sesion-title"><h2 id="sesion-title">Conexión y sesión</h2>
 <p id="estado" role="status">Conexión no comprobada. El modo de simulación no usa el cable.</p>
 <div class="control-row"><label>Modo <select id="modo"><option value="demo">Simulación sin coche</option><option value="fisico">Conexión física</option></select></label>
+<label>Inmovilizador <select id="inmovilizador" aria-describedby="inmovilizador-ayuda"><option value="sin-dato" selected>Sin dato</option><option value="serie">De serie (EWS activo)</option><option value="inmo-off">Inmo off</option></select></label><small id="inmovilizador-ayuda">Dato declarado para el informe de esta sesión. No se comprueba por sí solo ni cambia el coche.</small>
 <label>Destino <select id="destino"><option value="coche">Coche</option><option value="banco">Banco</option></select></label>
 <div id="tension-manual" hidden><label>Tensión de batería medida a mano (V) <input id="tension" type="number" min="0" max="30" step="any" inputmode="decimal" placeholder="12,2"></label><button id="guardar-tension" type="button" class="alt">Guardar tensión para esta sesión</button><small id="tension-motivo"></small><small id="tension-aviso" role="status"></small></div>
 <label><input id="cargador" type="checkbox"> Cargador conectado</label>
@@ -67,7 +68,7 @@
 <section id="codificacion" data-view="codificacion" tabindex="-1" aria-labelledby="codificacion-title"><span class="kicker">CODIFICACIÓN · PREPARACIÓN LOCAL</span><h2 id="codificacion-title">Codificación (solo lectura)</h2><p>Lee una orden FA/ZCS normalizada y compara trazas exportadas sin conexión con el coche. Esta preparación no genera ni escribe codificación.</p><div class="actions"><a class="pill" href="/paginas/codificacion.html">Comparar trazas de codificación</a><a class="pill" href="/paginas/dme.html">Contrastar software de la DME</a></div></section>
 <section id="banco" data-view="banco" tabindex="-1" aria-labelledby="banco-title"><span class="kicker">BLOQUE C · ANÁLISIS LOCAL</span><h2 id="banco-title">Banco de pruebas</h2><p>Importa y compara grabaciones CSV en el portátil, sin conectar el coche. La grabación DS2 todavía no está disponible.</p><div class="actions"><a class="pill" href="/paginas/banco.html">Analizar y comparar CSV</a></div>
 <div class="panels"><div class="sub"><h3>Ralentí en caliente</h3><p>2 min con refrigerante a 80 °C o más.</p></div><div class="sub"><h3>Crucero en 5.ª</h3><p>Velocidad estable a 90 y 120 km/h, dentro de los límites aplicables.</p></div><div class="sub"><h3>Aceleración en 3.ª</h3><p>De 2.000 a 6.500 rpm, solo en circuito o banco de rodillos; nunca en vía pública.</p></div><div class="sub"><h3>Arranque en frío</h3><p>Registrar las condiciones antes y después del arranque.</p></div></div></section>
-<section id="reprogramacion" data-view="reprogramacion" tabindex="-1" aria-labelledby="reprogramacion-title"><span class="kicker">ANÁLISIS LOCAL</span><h2 id="reprogramacion-title">Mapas (solo lectura)</h2><p>Compara archivos y tablas guardados en el equipo. TITÁN no cambia los archivos ni escribe en la centralita desde esta pantalla.</p></section>
+<section id="reprogramacion" data-view="reprogramacion" tabindex="-1" aria-labelledby="reprogramacion-title"><span class="kicker">ANÁLISIS LOCAL</span><h2 id="reprogramacion-title">Mapas y reprogramación</h2><p>Compara archivos y tablas guardados en el equipo. TITÁN no cambia los archivos ni escribe en la centralita desde esta pantalla.</p></section>
 <section data-view="reprogramacion" aria-label="Análisis sin escritura"><h2>Análisis sin escritura</h2><div class="actions"><a class="pill" href="/paginas/performance.html#mapas">Comparar mapas</a><a class="pill" href="/paginas/dme.html">Ficha de la DME</a></div></section>
 <details class="block" id="programas" data-view="programas"><summary><strong>Programas BMW</strong></summary><p>Programas originales en alemán. Solo si TITÁN no cubre lo que necesitas.</p><p class="note">NCS Expert y WinKFP pueden escribir en módulos. No los uses como parte de una prueba de TITÁN.</p>
 <div class="actions tools"><a class="pill" href="/paginas/titan.html">Análisis local</a><a class="pill" href="/paginas/taller.html">Expediente de taller</a>__AGENT_LINK__<button type="button" class="alt" data-app="inpa">INPA</button><button type="button" class="alt" data-app="tool32">Tool32</button><button type="button" class="alt" data-app="ncs">NCS Expert</button><button type="button" class="alt" data-app="winkfp">WinKFP</button></div><p id="aviso-programas" class="result" role="status"></p></details>
@@ -75,7 +76,7 @@
 <section id="informes" data-view="informes" tabindex="-1"><h2>Informes</h2>
 <p>Obtén un informe del vehículo o de la conexión actual. Se guardan en este equipo. El informe del vehículo solo lee; no borra ni programa.</p>
 <div class="actions"><button type="button" data-informe="vehiculo">Informe del vehículo</button><button type="button" class="alt" data-informe="conexion">Informe de conexión</button></div>
-<p id="informe-resultado" role="status"></p><div id="informe-descargas" class="actions"></div>
+<p id="informe-resultado" role="status"></p><p id="informe-inmovilizador" class="muted" hidden></p><div id="informe-descargas" class="actions"></div>
 <div class="actions tools"><a class="pill" href="#modulos">Ver capturas por módulo</a><a class="pill" href="/paginas/evaluacion.html">Evaluación</a><a class="pill" href="/paginas/preparacion.html">Preparación ITV</a></div></section>
 <section id="agente-ia" data-view="agente-ia" tabindex="-1"><h2>Agente IA</h2><p>Abre TITÁN Agente desde el lanzador para revisar los planes locales. Aquí no se aprueba ninguna acción.</p><a class="pill" href="#ajustes">Ver conexión</a></section>
 </main></div>

@@ -38,11 +38,12 @@ test('informe simulado completo y parcial: evidencia, averías, traducción e in
   assert.equal(nombres.pdf, '2026-12-20 2040 Informe del vehículo.pdf');
   const html = informes.leer(nombres.html).toString('utf8');
   assert.doesNotMatch(html, /(?:src|href)=|<script\b|https?:\/\//i);
-  for (const palabra of ['Datos simulados', '1 de 4 módulos', '1 sin estado confirmado', 'MS43',
+  for (const palabra of ['Datos simulados', '1 de 4 módulos', 'MS43',
     '1234567', '750 rpm', 'Respuesta parcial', 'Sin comunicación', 'Climatización', 'No comprobado',
     'Banco 1: 0', 'Caja: manual', 'BIN: ejemplo', 'Lectura de la IA', 'Pendiente'])
     assert.ok(html.includes(palabra), palabra);
-  const [principal, anexo] = html.split('<section class="tecnica">');
+  const [principal, ...anexos] = html.split('<section class="tecnica">');
+  const anexo = anexos.join('');
   assert.match(principal, /cortocircuito a masa/i);
   assert.ok(principal.indexOf('145 ·') < principal.indexOf('155 ·'));
   assert.match(principal, /Salud del motor \(pruebas de banco\): pendiente de ficha\./);
@@ -105,7 +106,7 @@ test('historial compara el último informe del mismo origen y no atribuye copias
   const tercero = informes.vehiculo({origen:'demo',modulos:base});
   const leer = n => informes.leer(n.html).toString('utf8');
   assert.match(leer(prox), new RegExp('Referencia local: ' + prev.html.replace('.','\\.')));
-  for (const x of ['respuesta: Respondió a Respuesta parcial','averías registradas: 0 a 2','huella de copia verificada: '+a+' a '+b,
+  for (const x of ['respuesta: Respondió a Respuesta parcial','averías registradas: 0 a 2','huella de copia verificada: '+a.slice(0,12)+' a '+b.slice(0,12),
     'DSC: no figuraba','clima: no figura']) assert.ok(leer(prox).includes(x),x);
   assert.doesNotMatch(leer(prox), new RegExp(c+' a '+d));
   assert.doesNotMatch(leer(fisico), /Referencia local:/);
@@ -163,7 +164,7 @@ test('proveniencia de la tensión en informe: solo DME o manual, sin duplicados 
   for (const [origen, nombre] of [['dme', 'DME'], ['manual', 'manual']]) {
     const n = informes.vehiculo({ origen: 'demo', modulos, tension: {valor: 12.2, origen} });
     const h = informes.leer(n.html).toString('utf8');
-    assert.match(h, new RegExp('Tensión de batería: 12,2 V · ' + nombre));
+    assert.match(h, new RegExp(origen === 'dme' ? 'Tensión de batería: 12,2 V, leída por la centralita del motor' : 'Tensión de batería: 12,2 V · ' + nombre));
     assert.equal((h.match(/Tensión/g) || []).length, 1);
     assert.doesNotMatch(h, /13.8 V/);
   }
@@ -204,7 +205,8 @@ test('informe de GM5 y LSZ conserva identificación, procedencia y semana sin af
   const informes = instancia(t);
   const r = informes.vehiculo(entrada);
   const html = informes.leer(r.html).toString('utf8');
-  const [principal, anexo] = html.split('<section class="tecnica">');
+  const [principal, ...anexos] = html.split('<section class="tecnica">');
+  const anexo = anexos.join('');
   assert.match(anexo, /origenVariante: resolución por grupo simulada/);
   assert.match(anexo, /ID_VARIANTE: ZKE5_HIGH/);
   assert.match(anexo, /ID_COD_INDEX: 05/);
@@ -212,7 +214,7 @@ test('informe de GM5 y LSZ conserva identificación, procedencia y semana sin af
   for(const texto of ['Datos simulados', 'Referencia de diagnóstico: LSZ', 'Referencia de diagnóstico: ZKE5',
     'Índice de codificación: 05', 'Índice de codificación: 03',
     'Tipo de módulo: confort',
-    'Último borrado de averías: semana 53 de 2020 · simulación.']){
+    'Último borrado de averías: semana 53 de 2020.']){
     assert.ok(html.includes(texto),texto);
   }
   assert.doesNotMatch(html,/OCULTAR123|LIN: Presente/);
@@ -224,4 +226,78 @@ test('informe de GM5 y LSZ conserva identificación, procedencia y semana sin af
   assert.doesNotMatch(invalid,/semana 53 de 2021/);
   assert.match(invalid,/Tipo de módulo: básico, con LIN/);
   assert.doesNotMatch(invalid,/Presente según ID_VARIANTE/);
+});
+
+test('no convierte averías no confirmadas en cero o lista y conserva la fuente de las confirmadas', t => {
+  const informes = instancia(t);
+  const a = informes.vehiculo({ origen:'demo',modulos:[
+    {id:'luces',nombre:'Luces',estado:'parcial',estadoLecturaAverias:'sin confirmar en el coche',averias:[{codigo:'12345',tipo:'statisch'}]},
+    {id:'dsc',nombre:'Frenos',estado:'ok',identificacion:{variante:'dsc'},datosVivos:{'Rueda delantera izquierda':'30 km/h'}},
+    {id:'motor',nombre:'Motor',estado:'ok',averias:[{codigo:'11',tipo:'sporadisch',presente:false},{codigo:'22'}],copia:{verificada:true,sha256:'f'.repeat(64)}},
+  ]});
+  const html = informes.leer(a.html).toString('utf8');
+  const [principal, ...anexos] = html.split('<section class="tecnica">');
+  assert.equal((principal.match(/Averías: lectura no confirmada en este módulo/g) || []).length, 2);
+  assert.doesNotMatch(html, /12345|Sin averías registradas/);
+  assert.match(principal, /Referencia de diagnóstico: sin dato/);
+  assert.doesNotMatch(principal, /Referencia de diagnóstico: dsc/);
+  assert.match(principal, /Velocidad de la rueda delantera izquierda/);
+  assert.match(principal, /Copia guardada: f{12}<\/li>/);
+  assert.doesNotMatch(principal, /f{64}/);
+  const anexo = anexos.join('');
+  assert.match(anexo, /Datos de TITÁN/);
+  assert.match(anexo, /SHA-256\): f{64}/);
+  assert.match(anexo, /Fuente del estado «Intermitente»: tipo: sporadisch/);
+  assert.doesNotMatch(anexo, /22 · Fuente del estado/);
+  const pdf = informes.leer(a.pdf).toString('ascii');
+  assert.match(pdf, /P\\341gina 1 de [1-9]/);
+});
+
+test('D1 es solo interpretación declarada: serie, inmo-off y sin-dato', async (t) => {
+  const { recogerVehiculo } = require('../escritorio/recoger-vehiculo.cjs');
+  const catalogo = [
+    { id: 'motor', nombre: 'Motor', acciones: [{ id: 'identificar' }, { id: 'leer-averias' }] },
+    { id: 'ews', nombre: 'Inmovilizador', acciones: [{ id: 'identificar' }] },
+  ];
+  const informes = instancia(t);
+  const runs = [];
+  for (const [valor, modo, evidencia, contradiccion] of [
+    ['serie','demo','inmo-off',true],
+    ['inmo-off','demo','serie',true],
+    ['sin-dato','demo','inmo-off',false],
+    ['inmo-off','fisico','serie',false],
+  ]) {
+    const trabajos = [];
+    const dato = await recogerVehiculo({
+      catalogo, modo, inmovilizador: valor, confirmado: true,
+      ejecutar: async (solicitud) => {
+        trabajos.push(solicitud.modulo + ':' + solicitud.accion);
+        assert.equal(Object.hasOwn(solicitud,'inmovilizador'),false);
+        if (solicitud.modulo === 'ews') throw Error('Sin respuesta del módulo simulado.');
+        const base = { ...solicitud };
+        return solicitud.accion === 'identificar'
+          ? { ...base, identidad: { ID_BMW_NR: '1234567' }, perfilInmovilizadorSimulado:evidencia }
+          : { ...base, averias: [
+            { codigo: '16', texto: 'EWS: Kommunikation', frecuencia: 1 },
+            { codigo: '17', texto: 'Otra avería', frecuencia: 1 },
+          ] };
+      },
+    });
+    runs.push(trabajos);
+    assert.deepEqual(Object.keys(dato.inmovilizador),['valor','etiqueta','contradiccion','ewsNoAplica']);
+    assert.equal(dato.inmovilizador.valor, valor);
+    assert.equal(dato.inmovilizador.contradiccion, contradiccion);
+    assert.equal(dato.inmovilizador.ewsNoAplica, valor === 'inmo-off');
+    assert.equal(dato.modulos[1].estado, 'sin respuesta');
+    assert.deepEqual(dato.modulos[0].averias.map(f=>f.esperableInmoOff),[valor==='inmo-off',false]);
+    const generado = informes.vehiculo(dato);
+    const html = informes.leer(generado.html).toString('utf8');
+    assert.equal(html.includes('No aplica: coche con Inmo off'), valor === 'inmo-off');
+    assert.equal(html.includes('Esperable con Inmo off'), valor === 'inmo-off');
+    assert.equal(html.includes('el escenario simulado contradice el perfil declarado'), contradiccion);
+    assert.match(html, /EWS: Kommunikation/);
+    if(valor === 'inmo-off') assert.match(html, /Respuesta original: Sin respuesta/);
+    assert.match(informes.leer(generado.pdf).toString('ascii'), /Inmovilizador:/);
+  }
+  assert.ok(runs.every(trabajos => JSON.stringify(trabajos) === JSON.stringify(runs[0])));
 });

@@ -16,7 +16,7 @@ test('copia automática archivable: SHA, aislamiento y comparación por contenid
  const one={...motor,sesion:'primera sesión',datos:{identidad:{SW:'10',AIF_FGNR:vin},averias:[{texto:'Kurzschluss nach Masse'}]}};
  const ref=s.guardarCopia(one);
  a.match(ref.archivo,/^copias\/Motor\/\d{4}-\d\d-\d\d \d{4} Motor MS430DS0\.json$/);
- a.match(ref.sha256,/^[a-f0-9]{64}$/);a.equal(ref.cambios,'Sin copia anterior.');
+ a.match(ref.sha256,/^[a-f0-9]{64}$/);a.equal(ref.cambios,'Primera copia de este módulo.');
  a.doesNotMatch(read(ref.archivo),/WBAAB|AIF_FGNR|primera sesi/);
  a.equal(s.verificarCopia({...one,ref}),true);
  for(const other of [{modulo:'dsc'},{variante:'MS420DS0'},{modo:'demo'},{destino:'banco'},{sesion:'otra'}]){

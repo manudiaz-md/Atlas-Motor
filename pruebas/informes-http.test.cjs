@@ -88,6 +88,24 @@ test('informe de vehículo en HTML y PDF protege sesión y no expone bastidor ni
     400,
   );
   assert.equal((await post('/informes/vehiculo', { modo: 'demo' }, '0'.repeat(64))).status, 403);
+  assert.equal(
+    (await post('/informes/vehiculo', { modo: 'demo', inmovilizador: 'INMO-OFF' })).status,
+    400,
+  );
+  assert.equal(
+    (await post('/informes/vehiculo', { modo: 'demo', inmovilizador: null })).status,
+    400,
+  );
+  assert.equal(
+    (
+      await post('/informes/vehiculo', {
+        modo: 'demo',
+        inmovilizador: 'serie',
+        perfilInmovilizadorSimulado: 'inmo-off',
+      })
+    ).status,
+    400,
+  );
   const r = await post('/informes/vehiculo', { modo: 'demo' });
   assert.equal(r.status, 200);
   const ref = await r.json();
@@ -100,7 +118,8 @@ test('informe de vehículo en HTML y PDF protege sesión y no expone bastidor ni
   const html = await (await post('/informes/archivo', { archivo: ref.html })).text();
   assert.match(html, /Datos simulados/);
   assert.match(html, /Referencia BMW: [0-9]/);
-  const [principal, anexo] = html.split('<section class="tecnica">');
+  const [principal, ...anexos] = html.split('<section class="tecnica">');
+  const anexo = anexos.join('');
   assert.match(principal, /Referencia de diagnóstico: LSZ/);
   assert.match(principal, /Fabricación: semana 24 de 2001/);
   assert.match(principal, /Fabricación: semana 37 de 2001/);
@@ -112,11 +131,14 @@ test('informe de vehículo en HTML y PDF protege sesión y no expone bastidor ni
   assert.doesNotMatch(principal, /Origen de la variante|ID_VARIANTE|ID_COD_INDEX|Presente según/);
   assert.match(anexo, /ID_VARIANTE: ZKE5_LOW_LIN/);
   assert.match(anexo, /ID_COD_INDEX: 01/);
-  assert.match(principal, /Último borrado de averías: semana 5 de 2024 · simulación/);
-  assert.match(principal, /Tensión de batería: 13,8 V · DME simulada/);
+  assert.match(principal, /Último borrado de averías: semana 5 de 2024/);
   assert.match(
     principal,
-    /2 averías en Motor \(1 estática, 1 intermitente\) · 1 avería en Confort · GM5\/ZKE5 \(1 intermitente\) · 4 de 8 módulos leídos · 2 lecturas parciales · 2 sin respuesta/,
+    /Tensión de batería: 13,8 V, leída por la centralita del motor \(simulada\)/,
+  );
+  assert.match(
+    principal,
+    /2 averías en Motor \(1 estática, 1 intermitente\) · 1 avería en Confort \(GM5\/ZKE5, intermitente\) · 4 de 8 módulos leídos · 2 lecturas parciales · 2 sin respuesta/,
   );
   assert.match(
     principal,
@@ -127,7 +149,7 @@ test('informe de vehículo en HTML y PDF protege sesión y no expone bastidor ni
     /Árbol de levas: señal fuera de rango o incoherente.*Estática.*Frecuencia: 1/,
   );
   assert.doesNotMatch(principal, /Lambdasonde|Nockenwelle|No disponible/);
-  assert.match(anexo, /Anexo técnico.*Lambdasonde/);
+  assert.match(anexo, /Texto original de BMW.*Lambdasonde/);
   const secciones = new Map(
     Array.from(principal.matchAll(/<section><h2>(.*?)<\/h2>(.*?)<\/section>/g), (m) => [
       m[1],
@@ -139,12 +161,11 @@ test('informe de vehículo en HTML y PDF protege sesión y no expone bastidor ni
   );
   assert.equal(leidos.length, 6);
   for (const [nombre, bloque] of leidos)
-    assert.match(bloque, /Copia guardada \(SHA-256\): [a-f0-9]{64}/, nombre);
+    assert.match(bloque, /Copia guardada: [a-f0-9]{12}<\/li>/, nombre);
   const luces = secciones.get('Luces · LSZ');
-  assert.match(luces, /Averías de ejemplo: sin confirmar en el coche/);
-  assert.match(luces, /El ejemplo no contiene averías/);
+  assert.match(luces, /Averías: lectura no confirmada en este módulo/);
   assert.doesNotMatch(luces, /Sin averías registradas/);
-  const huella = /Copia guardada \(SHA-256\): ([a-f0-9]{64})/.exec(luces)[1];
+  const huella = /Luces · LSZ · Copia guardada \(SHA-256\): ([a-f0-9]{64})/.exec(anexo)[1];
   const { createHash } = require('node:crypto');
   const copias = fs
     .readdirSync(path.join(root, 'copias'), { recursive: true })
@@ -199,6 +220,14 @@ test('informe de vehículo en HTML y PDF protege sesión y no expone bastidor ni
     403,
   );
   assert.deepEqual(fs.readdirSync(path.join(root, 'informes')).sort(), [ref.html, ref.pdf].sort());
+  const perfil = await post('/informes/vehiculo', { modo: 'demo', inmovilizador: 'serie' });
+  assert.equal(perfil.status, 200);
+  assert.deepEqual((await perfil.json()).lecturaPanel.inmovilizador, {
+    valor: 'serie',
+    etiqueta: 'De serie (EWS activo)',
+    contradiccion: false,
+    ewsNoAplica: false,
+  });
 });
 test('ningún segundo trabajo comienza mientras el informe ocupa el vehículo', async (t) => {
   let release, signal;

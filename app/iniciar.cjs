@@ -9,6 +9,7 @@ const { makeStore } = require('../escritorio/almacen-rev6.cjs');
 const { makeWorkshop, WorkshopError, orientativa } = require('../escritorio/taller-rev6.cjs');
 const { makeEnsayos } = require('../escritorio/ensayos-e46.cjs');
 const { evaluarConexion } = require('../escritorio/primeros-pasos.cjs');
+const { esPerfil } = require('../escritorio/perfil-inmovilizador.cjs');
 const { recogerVehiculo } = require('../escritorio/recoger-vehiculo.cjs');
 const { crearInformes } = require('../escritorio/informes.cjs');
 const { demoActions } = require('../escritorio/simulacion-rev6.cjs');
@@ -284,6 +285,7 @@ function start(options = {}) {
       destino,
       tension,
       tensionInforme,
+      inmovilizador: req.inmovilizador,
       cargador,
       confirmado,
     });
@@ -297,6 +299,7 @@ function start(options = {}) {
         fecha: new Date(reloj()).toISOString(),
         modulos: data.modulos,
         tension: data.tension,
+        inmovilizador: data.inmovilizador,
       },
     };
   }
@@ -503,9 +506,13 @@ function start(options = {}) {
             typeof body !== 'object' ||
             Array.isArray(body) ||
             Object.keys(body).some(
-              (k) => !['modo', 'destino', 'tension', 'cargador', 'confirmado'].includes(k),
+              (k) =>
+                !['modo', 'destino', 'tension', 'cargador', 'confirmado', 'inmovilizador'].includes(
+                  k,
+                ),
             ) ||
             !['demo', 'fisico'].includes(body.modo) ||
+            (Object.hasOwn(body, 'inmovilizador') && !esPerfil(body.inmovilizador)) ||
             (body.destino !== undefined && !['coche', 'banco'].includes(body.destino)) ||
             (body.cargador !== undefined && typeof body.cargador !== 'boolean') ||
             (body.tension != null &&

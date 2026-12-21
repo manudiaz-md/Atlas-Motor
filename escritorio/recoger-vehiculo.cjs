@@ -1,4 +1,5 @@
 'use strict';
+const { perfilDeclarado, esperableInmoOff } = require('./perfil-inmovilizador.cjs');
 const READS = Object.freeze(['identificar', 'leer-averias', 'datos-vivo']);
 const errorText = (error) =>
   typeof error?.message === 'string' ? error.message : 'Sin respuesta.';
@@ -34,6 +35,7 @@ async function recogerVehiculo({
   destino = 'coche',
   tension = null,
   tensionInforme = null,
+  inmovilizador = 'sin-dato',
   cargador = false,
   confirmado = false,
 }) {
@@ -45,6 +47,8 @@ async function recogerVehiculo({
     throw new TypeError('Informe de vehículo: origen no admitido.');
   if (modo === 'fisico' && confirmado !== true)
     throw new TypeError('Confirma la lectura física antes de generar el informe.');
+  perfilDeclarado(inmovilizador);
+  let evidenciaSimulada;
   const modulos = [];
   for (const entry of catalogo) {
     const m = { id: entry.id, nombre: entry.nombre, estado: 'sin respuesta' };
@@ -117,6 +121,8 @@ async function recogerVehiculo({
             m.identificacion.origenVariante = data.origenVariante;
           m.estado = 'ok';
           m.identidadLeida = true;
+          if (modo === 'demo' && m.id === 'motor')
+            evidenciaSimulada = data.perfilInmovilizadorSimulado;
         } else if (accion === 'leer-averias') {
           if (!Array.isArray(data?.averias))
             throw Error('El módulo no devolvió averías en formato compatible.');
@@ -137,6 +143,7 @@ async function recogerVehiculo({
           m.averias = data.averias.map((f) => ({
             ...f,
             traduccion: f.orientativa ?? f.traduccion,
+            ...(m.id === 'motor' ? { esperableInmoOff: esperableInmoOff(f, inmovilizador) } : {}),
           }));
         } else {
           if (!Array.isArray(data?.lectura))
@@ -155,6 +162,15 @@ async function recogerVehiculo({
       m.motivo = errores.join(' ');
     }
   }
-  return { origen: modo === 'demo' ? 'demo' : 'fisico', modulos, tension: tensionInforme };
+  return {
+    origen: modo === 'demo' ? 'demo' : 'fisico',
+    modulos,
+    tension: tensionInforme,
+    inmovilizador: perfilDeclarado(inmovilizador, {
+      modo,
+      evidenciaSimulada,
+      ews: modulos.find((m) => m.id === 'ews'),
+    }),
+  };
 }
 module.exports = { recogerVehiculo, semanaBorrado, perfilGm5 };

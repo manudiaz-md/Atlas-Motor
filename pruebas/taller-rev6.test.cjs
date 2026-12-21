@@ -58,7 +58,7 @@ test('no se puede usar una copia de otro módulo, destino, modo o sesión',async
  await w.action(request('identificar',{modulo:'cuadro',destino:'banco'}));
  await a.rejects(w.action(request('borrar-averias')),/copia íntegra/);
  await a.rejects(w.action(request('borrar-averias',{destino:'banco'})),/Identifica primero/);
- await a.rejects(w.action(request('borrar-averias',{modo:'fisico',tension:13,cargador:true})),/copia/);
+ await a.rejects(w.action(request('borrar-averias',{modo:'fisico',tension:13,cargador:true})),/lectura en el coche sin validar/);
  const other=makeWorkshop({catalog:modules,runCatalog:a.fail,store});await a.rejects(other.action(request('borrar-averias')),/Identifica primero/);
 });
 test('CSV recibe muestras con unidades y frecuencia real, nunca ejecuta otro trabajo',async()=>{
@@ -84,9 +84,10 @@ test('lectura física rechaza menos de 12,2 V sin ejecutar el puente; programaci
  const {w}=fixture();await a.rejects(w.action(request('identificar',{modo:'fisico',tension:12.1})),/12,2 V/);
  const catalog={motor:{...modules.motor,acciones:{...modules.motor.acciones,programar:{id:'programar',tipo:'programación'}}}};
  const advanced=fixture({catalog});
- await a.rejects(advanced.w.action(request('programar',{modo:'fisico',tension:12.9,cargador:true})),/13,0 V/);
- await a.rejects(advanced.w.action(request('programar',{modo:'fisico',tension:13.1,cargador:false})),/cargador/);
- await a.rejects(advanced.w.action(request('programar',{modo:'fisico',tension:13,cargador:true})),/posteriores/);
+ await a.rejects(advanced.w.action(request('programar',{modo:'fisico',tension:13,cargador:true})),/lectura en el coche sin validar/);
+ await a.rejects(advanced.w.action(request('programar',{modo:'fisico',destino:'banco',tension:12.9,cargador:true})),/13,0 V/);
+ await a.rejects(advanced.w.action(request('programar',{modo:'fisico',destino:'banco',tension:13.1,cargador:false})),/cargador/);
+ await a.rejects(advanced.w.action(request('programar',{modo:'fisico',destino:'banco',tension:13,cargador:true})),/posteriores/);
 });
 test('la rama física con puente simulado recoge IDENT y averías y no acredita un descubrimiento de grupo',async()=>{
  const ids=[];const {w}=fixture({run:(m,j)=>{ids.push(j);return j==='identificar'?
@@ -158,7 +159,7 @@ test('borrado habilitado por ficha: no ocurre en coche antes del banco; en banco
  };
  const first=fixture({run});
  await first.w.action(request('identificar',{modo:'fisico'}));
- await a.rejects(first.w.action(request('borrar-averias',{modo:'fisico',tension:13,cargador:true})),/primera escritura.*banco/);
+ await a.rejects(first.w.action(request('borrar-averias',{modo:'fisico',tension:13,cargador:true})),/lectura en el coche sin validar/);
  a.ok(!log.includes('borrar-averias'));
  const f=fixture({run});let proof;
  f.store.registrarBanco=x=>{proof=x;};

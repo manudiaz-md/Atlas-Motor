@@ -44,8 +44,8 @@ test('menú principal en orden y reprogramación exclusivamente informativa',()=
  const coding=panel.match(/<section id="codificacion"[\s\S]*?<\/section>/)[0];
  a.match(coding,/href="\/paginas\/codificacion\.html"/);a.doesNotMatch(coding,/<(?:button|form|script)\b/);
  const flash=panel.match(/<section id="reprogramacion"[\s\S]*?<\/section>/)[0];
- a.match(flash,/Mapas \(solo lectura\)/);
+ a.match(flash,/Mapas y reprogramación/);
  a.match(coding,/Codificación \(solo lectura\)/);
- a.doesNotMatch(panel,/Mapas y reprogramación/);
+ a.doesNotMatch(panel,/Mapas \(solo lectura\)/);
  a.doesNotMatch(flash,/<(?:a|button|form|script)\b|data-app|MS43X/i);
 });

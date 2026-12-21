@@ -25,7 +25,7 @@ test('aplicar y restaurar exige copia de la misma sesión, módulo y estado y co
  const s=m.sesionSimulada({orden,referencias:refs,donantes:donor}),other=m.sesionSimulada({orden,referencias:refs,donantes:donor});
  const id='LAB-GM5',copia=s.guardar(id),backup=s.leer(id);
  for(const wrong of [undefined,s.guardar('LAB-LCM'),other.guardar(id)])a.throws(()=>s.aplicar(id,{...opts,copia:wrong}),/copia/);
- a.throws(()=>s.aplicar(id,{...opts,copia,voltaje:12.9}),/13,0/);
+ a.throws(()=>s.aplicar(id,{...opts,copia,voltaje:12.1}),/12,2/);
  a.throws(()=>s.aplicar(id,{...opts,copia,cargador:false}),/cargador/);
  a.equal(s.aplicar(id,{...opts,copia}).despues.toString('hex'),'fa910800');
  a.throws(()=>s.aplicar(id,{...opts,copia}),/copia/);

@@ -253,7 +253,7 @@ function makeStore({ root = pathRoot, clock = Date.now } = {}) {
     const prev = anterior?.x;
     const iguales = prev?.huellaDatos === current.huellaDatos;
     const cambios = !prev
-      ? 'Sin copia anterior.'
+      ? 'Primera copia de este módulo.'
       : iguales
         ? 'Igual que la copia anterior.'
         : 'Campos que han cambiado: ' + changeKeys(prev.datos, current.datos).join(', ') + '.';

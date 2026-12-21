@@ -172,7 +172,7 @@ test('LSZ y GM5 separan resolución, variante y evidencia de borrado sin inferir
   const end = script.indexOf('function report(s, r)', start);
   const { identidadVisible, borradoVisible } = require('node:vm').runInNewContext(
     script.slice(start, end) + ';({identidadVisible,borradoVisible})',
-    { fmt: (x) => String(x) },
+    { fmt: (x) => String(x), asText: (x) => (typeof x === 'string' ? x : '') },
   );
   for (const [variante, perfil] of [
     ['ZKE5_LOW', 'básico (ZKE5_LOW)'],
@@ -211,7 +211,7 @@ test('LSZ y GM5 separan resolución, variante y evidencia de borrado sin inferir
   assert.match(script, /borradoResumen\.textContent = texto/);
   assert.equal(
     borradoVisible({ semana: '04', ano: 2020 }, 'demo'),
-    'Último borrado de averías: semana 4 de 2020 · simulación.',
+    'Último borrado de averías: semana 4 de 2020.',
   );
   for (const meta of [
     undefined,
@@ -229,7 +229,7 @@ test('LSZ y GM5 separan resolución, variante y evidencia de borrado sin inferir
 
 test('LSZ solo confirma respuestas físicas verificadas y lista intentos sin exponer texto BMW', () => {
   const script = read('app/rev6-ui.js');
-  const start = script.indexOf('const lszSinConfirmar');
+  const start = script.indexOf('const averiasSinConfirmar');
   const end = script.indexOf('async function post', start);
   class Element {
     constructor(tag, text, className) {
@@ -279,7 +279,7 @@ test('LSZ solo confirma respuestas físicas verificadas y lista intentos sin exp
     resultado = new Element('div');
   const ui = { lsz: { estado, resultado } };
   ops.pintarPruebaLsz(ui);
-  assert.match(estado.textContent, /sin confirmar en el coche/);
+  assert.match(estado.textContent, /lectura no confirmada en este módulo/);
   assert.equal(resultado.hidden, true);
   const tries = [
     { valor: '', estado: 'error', error: 'IFH-0026 BMW Fehlermeldung' },
@@ -293,17 +293,17 @@ test('LSZ solo confirma respuestas físicas verificadas y lista intentos sin exp
   assert.match(content, /XYZ: error \(estado de trabajo no válido\)/);
   assert.match(content, /ja: correcto/);
   assert.doesNotMatch(content, /Fehlermeldung|Unbekannt|opción libre/);
-  assert.match(estado.textContent, /sin confirmar en el coche/);
+  assert.match(estado.textContent, /lectura no confirmada en este módulo/);
   ops.pintarPruebaLsz(ui, tries, true, 'LSZ_2');
   assert.match(estado.textContent, /verificada en el coche/);
   modoVisible = 'demo';
   ops.pintarPruebaLsz(ui);
-  assert.match(estado.textContent, /^Averías de ejemplo: sin confirmar en el coche$/);
+  assert.match(estado.textContent, /^Averías: lectura no confirmada en este módulo$/);
 });
 
 test('la pantalla aplica la misma lectura del informe sin leer otro escenario ni otro modo', () => {
   const script = read('app/rev6-ui.js');
-  const start = script.indexOf('function aplicarLecturaInforme');
+  const start = script.indexOf('const etiquetasInmo');
   const end = script.indexOf('async function pedirInforme', start);
   const luz = { lsz: true, result: {}, history: {} },
     motor = { result: {} },
@@ -316,6 +316,7 @@ test('la pantalla aplica la misma lectura del informe sin leer otro escenario ni
   const actualizaciones = [];
   const ctx = {
     states,
+    byId: () => ({}),
     currentMode: () => 'demo',
     target: { value: 'coche' },
     lastRead: null,
@@ -360,4 +361,121 @@ test('la pantalla aplica la misma lectura del informe sin leer otro escenario ni
   assert.equal(srs.estadoInforme, 'sin respuesta');
   assert.equal(actualizaciones[0].copia.sha256, copia.sha256);
   assert.match(luz.result.textContent, /misma lectura/);
+});
+
+test('un resultado no confirmado no aporta averías ni cero a la pantalla de la sesión', () => {
+  const script = read('app/rev6-ui.js');
+  const start = script.indexOf('function semanaBorrado(');
+  const end = script.indexOf('function report(s, r)', start);
+  const { datosAveriasVisibles, referenciaVisible, nombreCanal } =
+    require('node:vm').runInNewContext(
+      script.slice(start, end) + ';({datosAveriasVisibles,referenciaVisible,nombreCanal})',
+      {
+        asText: (x) => (typeof x === 'string' ? x : ''),
+        lszVerificada: 'verificada en el coche',
+      },
+    );
+  for (const averias of [[], [{ codigo: '16' }]]) {
+    assert.equal(datosAveriasVisibles('luces', { modo: 'demo', averias }), null);
+    assert.equal(datosAveriasVisibles('dsc', { estadoInforme: 'sin respuesta', averias }), null);
+    assert.equal(
+      datosAveriasVisibles('dsc', { estadoLectura: 'sin confirmar en el coche', averias }),
+      null,
+    );
+    assert.equal(datosAveriasVisibles('luces', { modo: 'fisico', averias }), null);
+    assert.equal(
+      datosAveriasVisibles('luces', {
+        modo: 'fisico',
+        estadoLecturaAverias: 'verificada en el coche',
+        averias,
+      }),
+      averias,
+    );
+    assert.equal(datosAveriasVisibles('motor', { modo: 'demo', averias }), averias);
+  }
+  assert.equal(datosAveriasVisibles('cuadro', {}), null);
+  for (const variante of ['dsc', 'clima', 'cuadro', 'ID_BMW_NR'])
+    assert.equal(referenciaVisible({ variante }), '');
+  assert.equal(referenciaVisible({ variante: 'DSC_60' }), 'DSC_60');
+  assert.equal(
+    nombreCanal({ etiqueta: 'Rueda delantera izquierda' }),
+    'Velocidad de la rueda delantera izquierda',
+  );
+});
+
+test('declaración del inmovilizador local y control sin acción ni ruta', () => {
+  const panel = read('app/panel.html');
+  const script = read('app/rev6-ui.js');
+  const ajustes = panel.match(/<select id="inmovilizador"[^>]*>(.*?)<\/select>/s)[1];
+  assert.match(ajustes, /value="sin-dato" selected/);
+  assert.match(ajustes, /value="serie"/);
+  assert.match(ajustes, /value="inmo-off"/);
+  assert.match(panel, /ni cambia el coche/);
+  const accion = script.slice(
+    script.indexOf('function payload('),
+    script.indexOf('function errText('),
+  );
+  assert.doesNotMatch(accion, /inmovilizador/);
+  const informe = script.slice(script.indexOf('async function pedirInforme'));
+  assert.match(informe, /inmovilizador: valorInmo\(declaracionInmo\.value\)/);
+  assert.doesNotMatch(script, /declaracionInmo\.addEventListener|localStorage|sessionStorage/);
+  const start = script.indexOf("  if (item.id === 'motor') {\n    const bloque");
+  const end = script.indexOf("  if (item.id === 'confort')", start);
+  const control = script.slice(start, end);
+  assert.match(control, /node\('button', 'Aplicar Inmo off', 'alt'\)/);
+  assert.match(control, /inerte\.disabled = true/);
+  assert.doesNotMatch(control, /addEventListener|dataset|post\(|fetch\(/);
+});
+test('el informe muestra las tres declaraciones y distingue el EWS sin respuesta', () => {
+  const script = read('app/rev6-ui.js');
+  const start = script.indexOf('const etiquetasInmo');
+  const end = script.indexOf('async function pedirInforme', start);
+  const { notaInmo, pintarMotivoInforme, valorInmo } = require('node:vm').runInNewContext(
+    script.slice(start, end) + ';({notaInmo,pintarMotivoInforme,valorInmo})',
+  );
+  for (const [valor, texto] of [
+    ['sin-dato', 'Sin dato'],
+    ['serie', 'De serie (EWS activo)'],
+    ['inmo-off', 'Inmo off'],
+  ]) {
+    const s = { notice: {} };
+    const inmo = { valor, ewsNoAplica: true };
+    assert.ok(notaInmo(inmo).includes(texto));
+    assert.match(notaInmo(inmo), /No es una comprobación/);
+    pintarMotivoInforme(s, { id: 'ews', estado: 'sin respuesta' }, inmo);
+    if (valor === 'inmo-off')
+      assert.match(
+        s.notice.textContent,
+        /No aplica: coche con Inmo off \(ajuste declarado; el EWS no respondió\)/,
+      );
+    else assert.equal(s.notice.textContent, 'Sin respuesta en esta lectura.');
+  }
+  assert.equal(valorInmo('desconocido'), 'sin-dato');
+  assert.match(
+    notaInmo({ valor: 'inmo-off', contradiccion: true }),
+    /contradice el ajuste declarado/,
+  );
+  assert.match(script, /if \(f\.esperableInmoOff === true\)/);
+  assert.match(script, /if \(fault\.esperableInmoOff === true\)/);
+});
+
+test('una lectura confirmada sin fallos y una no confirmada se renderizan sin excepción', () => {
+  const script = read('app/rev6-ui.js');
+  const start = script.indexOf('function renderFaults(');
+  const end = script.indexOf('function refresh(', start);
+  const mensaje = 'Averías: lectura no confirmada en este módulo';
+  const render = require('node:vm').runInNewContext(script.slice(start, end) + ';renderFaults', {
+    node: (_tag, text) => text,
+    averiasSinConfirmar: mensaje,
+  });
+  const vista = {
+    replaceChildren() {},
+    append(s) {
+      this.text = s;
+    },
+  };
+  render(vista, []);
+  assert.match(vista.text, /Sin averías devueltas/);
+  render(vista, null);
+  assert.equal(vista.text, mensaje);
 });

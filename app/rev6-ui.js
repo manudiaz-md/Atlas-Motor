@@ -4,6 +4,7 @@ const catalog = JSON.parse(byId('rev6-catalog').textContent);
 const key = JSON.parse(byId('rev6-session').textContent);
 const mode = byId('modo'),
   target = byId('destino'),
+  declaracionInmo = byId('inmovilizador'),
   volts = byId('tension'),
   charger = byId('cargador');
 const dialog = byId('confirmacion');
@@ -115,6 +116,8 @@ function appendDL(place, pairs) {
   }
   place.append(dl);
 }
+const averiasSinConfirmar = 'Averías: lectura no confirmada en este módulo';
+const escrituraSinValidar = 'Bloqueada: lectura en el coche sin validar';
 const lszSinConfirmar = 'sin confirmar en el coche';
 const lszVerificada = 'verificada en el coche';
 const lszOpciones = new Set(['', 'XYZ', 'ja', 'nein', '1', '0']);
@@ -149,8 +152,7 @@ function pintarPruebaLsz(s, intentos = [], verificada = false, variante, fallo) 
   const block = s.lsz;
   if (!block) return;
   const nombre = verificada ? lszVerificada : lszSinConfirmar;
-  block.estado.textContent =
-    (currentMode() === 'demo' ? 'Averías de ejemplo: ' : 'Lectura de averías: ') + nombre;
+  block.estado.textContent = verificada ? 'Lectura de averías: ' + nombre : averiasSinConfirmar;
   block.estado.className = 'chip ' + (verificada ? 'ok' : 'warning');
   block.resultado.replaceChildren();
   block.resultado.hidden = !intentos?.length && !variante && !fallo;
@@ -223,18 +225,14 @@ const { faultStatus, faultDescription, faultCode, faultFrequency, sortFaults } =
 function faultPill(status) {
   return node('span', status.label, 'chip' + (status.tone ? ' ' + status.tone : ''));
 }
-function renderFaults(place, faults, ejemploLsz = false) {
+function renderFaults(place, faults) {
   place.replaceChildren();
   if (!Array.isArray(faults)) {
-    place.append(node('p', 'No hay una lectura todavía.'));
+    place.append(node('p', averiasSinConfirmar));
     return;
   }
   if (!faults.length) {
-    place.append(
-      ejemploLsz
-        ? node('p', 'El ejemplo no contiene averías. El coche no se ha comprobado.', 'muted')
-        : node('p', 'Sin averías devueltas por esta lectura.', 'good'),
-    );
+    place.append(node('p', 'Sin averías devueltas por esta lectura.', 'good'));
     return;
   }
   const wrap = node('div', null, 'fault-table-wrap'),
@@ -256,6 +254,10 @@ function renderFaults(place, faults, ejemploLsz = false) {
     link.href = '#agente-ia';
     const status = faultStatus(f);
     meaning.append(node('p', faultDescription(f)));
+    if (f.esperableInmoOff === true)
+      meaning.append(
+        node('small', 'Compatible con el Inmo off declarado; se conserva como evidencia.', 'muted'),
+      );
     stat.append(faultPill(status));
     const assistant = node('td');
     assistant.append(link);
@@ -286,6 +288,7 @@ function refresh(s) {
     if (tip) b.title = tip;
     else b.removeAttribute('title');
   }
+  if (s.writeNotice) s.writeNotice.hidden = currentMode() !== 'fisico';
   const canLive = allowedInView(s, 'datos-vivo');
   for (const b of [s.play, s.startCsv]) b.disabled = busy || !canLive;
   s.stop.disabled = !s.playing;
@@ -350,6 +353,43 @@ function perfilGm5(valor) {
   }[v];
   return nombre ? nombre + ' (' + v + ')' : 'No determinado';
 }
+function referenciaVisible(r) {
+  const variante = asText(r?.variante).trim();
+  return /^(?:[A-Z0-9_]{2,32})$/i.test(variante) &&
+    ![
+      'motor',
+      'dsc',
+      'clima',
+      'cuadro',
+      'confort',
+      'luces',
+      'airbag',
+      'ews',
+      'desconocido',
+      'desconocida',
+      'sin_dato',
+    ].includes(variante.toLowerCase()) &&
+    etiquetaPublica(variante)
+    ? variante
+    : '';
+}
+function nombreCanal(canal) {
+  const etiqueta = etiquetaPublica(canal?.etiqueta);
+  return canal?.clave === 'SIM_RUEDA_DI' || etiqueta === 'Rueda delantera izquierda'
+    ? 'Velocidad de la rueda delantera izquierda'
+    : etiqueta || 'Canal de datos';
+}
+function datosAveriasVisibles(id, r) {
+  if (['sin respuesta', 'no comprobado'].includes(r.estadoInforme)) return null;
+  const estado = r.estadoLecturaAverias ?? r.estadoLectura;
+  if (
+    typeof estado === 'string' &&
+    /(?:no confirmad|sin confirmar|no validad|sin validar)/i.test(estado)
+  )
+    return null;
+  if (id === 'luces' && (r.modo !== 'fisico' || estado !== lszVerificada)) return null;
+  return Array.isArray(r.averias) ? r.averias : null;
+}
 function identidadVisible(id, r) {
   const campos = camposIdent(r);
   const values = [];
@@ -366,16 +406,10 @@ function identidadVisible(id, r) {
   if (id === 'confort') values.push(['Tipo de módulo', perfilGm5(campos.get('ID_VARIANTE'))]);
   return values;
 }
-function borradoVisible(meta, modo) {
+function borradoVisible(meta) {
   const date = semanaBorrado(meta);
   if (!date) return 'Último borrado de averías: no consta una fecha válida.';
-  return (
-    'Último borrado de averías: semana ' +
-    date.semana +
-    ' de ' +
-    date.ano +
-    (modo === 'demo' ? ' · simulación.' : '.')
-  );
+  return 'Último borrado de averías: semana ' + date.semana + ' de ' + date.ano + '.';
 }
 function report(s, r) {
   lastRead = new Date();
@@ -388,14 +422,17 @@ function report(s, r) {
   if (s.moduleChips && r.identidad) {
     const version = camposIdent(r).get('ID_SW_NR');
     s.moduleChips.software.hidden = version == null;
-    s.moduleChips.software.textContent = version == null ? '' : 'Software: ' + fmt(version);
+    s.moduleChips.software.textContent =
+      version == null ? '' : 'Versión de software: ' + fmt(version);
     s.moduleChips.software.className = 'chip';
   }
   if (s.moduleChips && r.copia) {
-    s.moduleChips.copy.textContent = 'Copia de la sesión guardada';
+    s.moduleChips.copy.textContent = 'Copia guardada';
     s.moduleChips.copy.className = 'chip ok';
   }
-  if (Array.isArray(r.averias)) s.latestFaults = r.averias;
+  const averias = datosAveriasVisibles(s.item.id, r);
+  const entregaAverias = Array.isArray(r.averias) || r.accion === 'leer-averias';
+  if (entregaAverias) s.latestFaults = averias;
   if (Array.isArray(r.despues)) s.latestFaults = r.despues;
   if (Array.isArray(r.lectura)) s.latestLive = r.lectura;
   if (r.identidad && typeof r.identidad === 'object') {
@@ -421,9 +458,9 @@ function report(s, r) {
       );
   }
   if (Array.isArray(r.averias)) {
-    renderFaults(s.faults, r.averias, s.item.id === 'luces' && r.modo === 'demo');
+    renderFaults(s.faults, averias);
     if (s.item.id === 'confort') {
-      const texto = borradoVisible(r.metaAverias, r.modo);
+      const texto = borradoVisible(r.metaAverias);
       s.faults.prepend(node('p', texto, 'field'));
       if (s.borradoResumen) s.borradoResumen.textContent = texto;
     }
@@ -439,10 +476,7 @@ function report(s, r) {
     s.live.replaceChildren();
     appendDL(
       s.live,
-      r.lectura.map((x) => [
-        etiquetaPublica(x.etiqueta) || 'Canal de datos',
-        fmt(x.valor) + (x.unidad ? ' ' + x.unidad : ''),
-      ]),
+      r.lectura.map((x) => [nombreCanal(x), fmt(x.valor) + (x.unidad ? ' ' + x.unidad : '')]),
     );
     if (Number.isFinite(r.hz))
       s.live.append(
@@ -603,7 +637,7 @@ function moduleTabs(section, s, groups, grid, line, evidence, evidenceAvailable)
   section.prepend(breadcrumb);
   const chips = node('div', null, 'actions module-chips');
   const copy = node('span', 'Sin copia de la sesión', 'chip unread');
-  const variant = node('span', 'Referencia de diagnóstico sin leer', 'chip unread');
+  const variant = node('span', 'Referencia de diagnóstico: Sin dato', 'chip unread');
   const software = node('span', '', 'chip');
   software.hidden = true;
   chips.append(
@@ -743,7 +777,7 @@ function makeSection(item) {
   };
   const info = card('Identificación', 'Aún sin identificar.'),
     copy = card('Copia de la sesión', 'Aún no hay copia guardada.'),
-    faults = card('Averías', 'Aún sin leer.'),
+    faults = card('Averías', averiasSinConfirmar),
     live = card('Datos en vivo', 'Aún no hay muestras.');
   const line = node('div', null, 'control-row tools'),
     every = node('input');
@@ -771,6 +805,17 @@ function makeSection(item) {
     result,
     every,
   };
+  if (item.id === 'motor') {
+    const bloque = node('div', null, 'field');
+    const inerte = node('button', 'Aplicar Inmo off', 'alt');
+    inerte.type = 'button';
+    inerte.disabled = true;
+    inerte.setAttribute('aria-describedby', 'inmovilizador-motor-bloqueo');
+    const motivo = node('p', 'Pendiente: función no incluida en esta versión', 'muted');
+    motivo.id = 'inmovilizador-motor-bloqueo';
+    bloque.append(inerte, motivo);
+    grid.append(bloque);
+  }
   if (item.id === 'confort') {
     s.borradoResumen = node('p', 'Último borrado de averías: sin datos en esta sesión.', 'muted');
     info.after(s.borradoResumen);
@@ -812,6 +857,11 @@ function makeSection(item) {
   }
   if (s.controls.size) {
     section.append(note, result);
+    if (item.acciones.some(writesAction)) {
+      s.writeNotice = node('p', escrituraSinValidar, 'muted');
+      s.writeNotice.hidden = currentMode() !== 'fisico';
+      section.append(s.writeNotice);
+    }
     moduleTabs(
       section,
       s,
@@ -822,7 +872,10 @@ function makeSection(item) {
       item.acciones.some((a) => a.id === 'datos-vivo'),
     );
   } else {
-    section.append(node('p', 'No hay trabajos con ficha aprobada para ejecutar en TITÁN.', 'note'));
+    section.append(
+      node('p', 'No hay trabajos con ficha aprobada para ejecutar en TITÁN.', 'note'),
+      node('p', averiasSinConfirmar, 'muted'),
+    );
   }
   if (item.pendientes?.length) section.append(pendientes);
   if (Array.isArray(item.candidatas) && item.candidatas.length) {
@@ -874,12 +927,13 @@ modules.forEach(([id, nombre]) => {
 });
 function limpiarLectura(s) {
   s.estadoInforme = null;
+  s.estadoInformeTexto = '';
   s.copia = null;
   s.identRead = false;
   s.latestFaults = null;
   s.latestLive = null;
   if (s.moduleChips) {
-    s.moduleChips.variant.textContent = 'Referencia de diagnóstico sin leer';
+    s.moduleChips.variant.textContent = 'Referencia de diagnóstico: Sin dato';
     s.moduleChips.software.textContent = '';
     s.moduleChips.software.hidden = true;
     s.moduleChips.copy.textContent = 'Sin copia de la sesión';
@@ -1173,11 +1227,12 @@ function dashboard() {
         'sin respuesta': 'Sin respuesta',
         'no comprobado': 'No comprobado',
       }[s.estadoInforme];
+      const estadoVisible = s.estadoInformeTexto || estado;
       caption.textContent = s.reading
         ? 'Leyendo…'
-        : estado
-          ? estado + (averias ? ' · ' + averias : '')
-          : averias || (s.identRead ? 'Identificado' : 'Sin leer');
+        : estadoVisible
+          ? estadoVisible + (averias ? ' · ' + averias : '')
+          : averias;
     }
     if (!counted) continue;
     modulesRead++;
@@ -1188,7 +1243,9 @@ function dashboard() {
   if (hayFotoCompleta) {
     const { ok, parcial, ['sin respuesta']: sin, ['no comprobado']: ns } = estadosInforme;
     byId('dashboard-title').textContent = [
-      faultsCount + (faultsCount === 1 ? ' avería registrada' : ' averías registradas'),
+      ...(modulesRead
+        ? [faultsCount + (faultsCount === 1 ? ' avería registrada' : ' averías registradas')]
+        : []),
       ok + ' de ' + states.size + ' módulos leídos',
       ...(parcial ? [parcial + (parcial === 1 ? ' lectura parcial' : ' lecturas parciales')] : []),
       ...(sin ? [sin + ' sin respuesta'] : []),
@@ -1227,6 +1284,10 @@ function dashboard() {
       faultPill(status),
       node('p', faultDescription(fault)),
     );
+    if (fault.esperableInmoOff === true)
+      card.append(
+        node('small', 'Compatible con el Inmo off declarado; se conserva como evidencia.', 'muted'),
+      );
     const frequency = faultFrequency(fault);
     if (frequency !== 'Sin dato') card.append(node('p', 'Veces: ' + frequency, 'muted'));
     faults.append(card);
@@ -1402,6 +1463,32 @@ function pintarDescargas(files) {
     box.append(link);
   }
 }
+const etiquetasInmo = Object.freeze({
+  'sin-dato': 'Sin dato',
+  serie: 'De serie (EWS activo)',
+  'inmo-off': 'Inmo off',
+});
+function valorInmo(valor) {
+  return typeof valor === 'string' && Object.hasOwn(etiquetasInmo, valor) ? valor : 'sin-dato';
+}
+function notaInmo(inmo) {
+  const valor = valorInmo(inmo?.valor);
+  const nota =
+    'Inmovilizador declarado para este informe: ' +
+    etiquetasInmo[valor] +
+    '. No es una comprobación del coche.';
+  return inmo?.contradiccion
+    ? nota + ' La respuesta del EWS contradice el ajuste declarado; revisa la declaración.'
+    : nota;
+}
+function ewsNoAplica(m, inmo) {
+  return (
+    m.id === 'ews' &&
+    m.estado === 'sin respuesta' &&
+    valorInmo(inmo?.valor) === 'inmo-off' &&
+    inmo?.ewsNoAplica === true
+  );
+}
 function aplicarLecturaInforme(lectura) {
   if (
     !Array.isArray(lectura?.modulos) ||
@@ -1409,6 +1496,9 @@ function aplicarLecturaInforme(lectura) {
     lectura.destino !== target.value
   )
     return;
+  const declaracion = byId('informe-inmovilizador');
+  declaracion.textContent = notaInmo(lectura.inmovilizador);
+  declaracion.hidden = false;
   for (const s of states.values()) limpiarLectura(s);
   for (const m of lectura.modulos) {
     const s = states.get(m.id);
@@ -1437,7 +1527,7 @@ function aplicarLecturaInforme(lectura) {
         'Datos de la misma lectura que el informe del vehículo.';
     } else {
       s.estadoInforme = tipo;
-      pintarMotivoInforme(s, m);
+      pintarMotivoInforme(s, m, lectura.inmovilizador);
     }
     if (s.history)
       s.history.textContent =
@@ -1450,9 +1540,14 @@ function aplicarLecturaInforme(lectura) {
   if (Number.isFinite(fecha.getTime())) lastRead = fecha;
   dashboard();
 }
-function pintarMotivoInforme(s, m) {
-  const texto = m.estado === 'sin respuesta' ? 'Sin respuesta en esta lectura.' : 'No comprobado.';
-  s.notice.textContent = texto;
+function pintarMotivoInforme(s, m, inmo) {
+  const noAplica = ewsNoAplica(m, inmo);
+  s.estadoInformeTexto = noAplica ? 'No aplica: coche con Inmo off (declarado)' : '';
+  s.notice.textContent = noAplica
+    ? 'No aplica: coche con Inmo off (ajuste declarado; el EWS no respondió).'
+    : m.estado === 'sin respuesta'
+      ? 'Sin respuesta en esta lectura.'
+      : 'No comprobado.';
 }
 async function pedirInforme(tipo) {
   if (busy || generandoInforme || activeRead) return;
@@ -1493,6 +1588,7 @@ async function pedirInforme(tipo) {
             modo: currentMode(),
             destino: target.value,
             cargador: charger.checked,
+            inmovilizador: valorInmo(declaracionInmo.value),
             confirmado: fisico,
           };
     const files = await post('/informes/' + tipo, body);

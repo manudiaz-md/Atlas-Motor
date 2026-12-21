@@ -1,6 +1,7 @@
 'use strict';
 const { randomUUID } = require('node:crypto');
 const volt = require('./voltaje.cjs');
+const { condicionesEscritura } = require('./condiciones-escritura.cjs');
 const gl = require('./glosario-de.json');
 const { demoActions, demoJob } = require('./simulacion-rev6.cjs');
 const {
@@ -402,6 +403,19 @@ function makeWorkshop({
       if (a && modo === 'fisico' && !matchPolicy(m.id, a))
         refuse('Este módulo no admite ese trabajo en TITÁN.', 403);
       const tipo = a?.tipo;
+      const compruebaEscritura = () =>
+        condicionesEscritura(modulo, {
+          // La sesión actual no aporta los hechos necesarios para autorizar escritura en carretera.
+          lecturaConfirmada: false,
+          soloTensionDeBanco: destino === 'banco' || modo === 'demo',
+          cargador,
+          tension,
+          tensionMedidaEnEstePaso: Number.isFinite(tension),
+        });
+      if (modo === 'fisico' && destino === 'coche' && writing) {
+        const faltan = compruebaEscritura();
+        if (faltan.length) refuse('Bloqueada: ' + faltan[0] + '.', 403);
+      }
       if (recordingIds.has(accion) && !Object.hasOwn(list, 'datos-vivo'))
         refuse('Datos en vivo: pendiente de ficha.', 400);
       if (
@@ -410,17 +424,14 @@ function makeWorkshop({
         accion === 'codificar' ||
         accion === 'programar'
       ) {
-        if (!volt.programacion(tension, cargador))
-          refuse('Se requieren ' + volt.requisitoProgramacion + ' o más y cargador.', 422);
+        const faltan = compruebaEscritura();
+        if (faltan.length) refuse('Bloqueada: ' + faltan.join('; ') + '.', 422);
         refuse('Codificación y programación se desarrollan en fases posteriores.');
       }
-      if (modo === 'fisico' && writing && !volt.programacion(tension, cargador))
-        refuse(
-          'Para escribir se requieren ' +
-            volt.requisitoProgramacion +
-            ' o más y cargador conectado.',
-          422,
-        );
+      if (modo === 'fisico' && writing) {
+        const faltan = compruebaEscritura();
+        if (faltan.length) refuse('Bloqueada: ' + faltan.join('; ') + '.', 422);
+      }
       if (modo === 'fisico' && !writing && !volt.lectura(tension))
         refuse('Se requiere una ' + volt.requisito + '.', 422);
       if (modo === 'fisico' && unimplementedPhysical(a))
