@@ -1,6 +1,11 @@
-# TITÁN Rev 7 · Candidata de pruebas para PC
+# TITÁN Rev 8 · Candidata de pruebas para PC
 
-Integra el historial de banco y la consulta de tandas por MCP. La instalación de pruebas usa una carpeta y un grupo de Inicio propios. Conserva la instalación anterior. La receta del instalador aún necesita compilación y prueba en Windows.
+Desde Inicio puedes abrir Primera lectura del motor o Proyecto E46. En conexión física solo se comprueban las lecturas admitidas por el catálogo. En simulación puedes ensayar el flujo sin cable y exportar el informe local.
+
+Proyecto E46 permite revisar dos órdenes de taller, contrastar lecturas completas de MS43 y editar archivos titan-mapas/1. La recuperación de un BIN con huella conocida produce otra copia local. No hay escritura de DME, cambio de caja automático por software ni conversión de tablas a firmware. Guarda las propuestas antes de cerrar.
+
+Para Virtual Dyno reserva una pasada aparte y comprueba su desviación en la sección de validación. Consulta [el perfil de tandas del agente](docs/agente-tandas.md) para el acceso MCP de solo lectura.
+ La instalación de pruebas usa una carpeta y un grupo de Inicio propios. Conserva la instalación anterior. El flujo de Windows comprueba instalación y desinstalación y ejercita la interfaz en Edge con datos simulados. Falta validar en vehículo.
 
 ## Comprobación sin vehículo
 

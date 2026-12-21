@@ -17,16 +17,16 @@
 #endif
 
 #ifndef VersionTITAN
- #define VersionTITAN "7.0.0"
+ #define VersionTITAN "8.0.0"
 #endif
 
 [Setup]
-AppId={{FD8AB182-B94A-4AF3-81F2-C8442CDE7D6E}
-AppName=TITAN Rev 7 Pruebas
+AppId={{F1C58B3B-352B-4A49-9138-0A36A3561C90}
+AppName=TITAN Rev 8 Pruebas
 AppVersion={#VersionTITAN}
 AppPublisher=TITAN, proyecto personal
-DefaultDirName={localappdata}\Programs\TITAN Rev 7 Pruebas
-DefaultGroupName=TITAN Rev 7 Pruebas
+DefaultDirName={localappdata}\Programs\TITAN Rev 8 Pruebas
+DefaultGroupName=TITAN Rev 8 Pruebas
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
@@ -73,6 +73,9 @@ Source: "{#Staging}\Abrir TITAN Agente.cmd"; DestDir: "{app}"; Flags: ignorevers
 Source: "{#Staging}\Abrir TITAN.cmd"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Staging}\paginas\banco.html"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\virtual-dyno.html"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\proyecto-e46.html"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\proyecto-e46.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\proyecto-e46-ui.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\virtual-dyno.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\virtual-dyno-ui.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\registro-conduccion.html"; DestDir: "{app}\paginas"; Flags: ignoreversion
@@ -154,6 +157,7 @@ Source: "{#Staging}\paginas\prevuelo.js"; DestDir: "{app}\paginas"; Flags: ignor
 Source: "{#Staging}\app\averias-taller.js"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "{#Staging}\app\rev6-ui.js"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "{#Staging}\app\banco-dme.js"; DestDir: "{app}\app"; Flags: ignoreversion
+Source: "{#Staging}\app\lecturas-pc.js"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "{#Staging}\paginas\taller-ui.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\taller.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\testo-demo.js"; DestDir: "{app}\paginas"; Flags: ignoreversion

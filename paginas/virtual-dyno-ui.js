@@ -3,6 +3,8 @@
   const el = (id) => document.getElementById(id);
   const fmt = (x) => x.toLocaleString('es-ES', { maximumFractionDigits: 2 });
   const { evaluar, cabecera, ejemplo, mezclar, cv } = TitanDyno;
+  let serie,
+    controlId = 0;
   let modelo,
     revision = 0;
   function descargar(nombre, s) {
@@ -76,6 +78,9 @@
       ' rpm.';
   }
   function iniciar() {
+    controlId++;
+    el('control').value = '';
+    el('contraste').textContent = '';
     modelo = null;
     el('resultado').hidden = true;
     el('estado').textContent = 'Leyendo…';
@@ -84,6 +89,8 @@
   function cargar(csv) {
     try {
       modelo = evaluar(csv);
+      serie = csv;
+      el('validar').hidden = !modelo.simulaciones;
       const { contexto, eje, ensayos, simulaciones, faltas, grupos, candidatos } = modelo;
       el('estado').textContent =
         (contexto[0] === 'demo' ? 'DEMOSTRACIÓN FICTICIA' : 'Datos de banco declarados') +
@@ -137,6 +144,39 @@
       el('estado').textContent = e.message;
     }
   }
+  el('control').onchange = async () => {
+    const actual = ++controlId,
+      f = el('control').files[0];
+    delete modelo.control;
+    el('contraste').textContent = '';
+    if (!f) return;
+    try {
+      if (f.size > 2000000) throw Error('Control demasiado grande.');
+      const contenido = await f.text();
+      if (controlId !== actual) return;
+      const r = TitanDyno.validar(serie, contenido);
+      modelo.control = r;
+      el('contraste').textContent =
+        'Error absoluto medio · ' +
+        fmt(r.errorMedioNm) +
+        ' Nm. Sesgo observado menos previsto · ' +
+        fmt(r.sesgoNm) +
+        ' Nm. Mayor desviación · ' +
+        fmt(r.maximoNm) +
+        ' Nm a ' +
+        r.rpmMaximo +
+        ' rpm. ' +
+        r.fueraBanda +
+        ' de ' +
+        r.puntos +
+        ' puntos fuera de la banda exploratoria. ' +
+        (r.fueraBanda
+          ? 'Revisa la serie antes de usar las hipótesis.'
+          : 'Repite la validación. Un control no demuestra fiabilidad general.');
+    } catch (e) {
+      if (controlId === actual) el('contraste').textContent = e.message;
+    }
+  };
   el('cursor').oninput = dibujar;
   el('magnitud').onchange = dibujar;
   el('demo').onclick = () => {

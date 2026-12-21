@@ -596,7 +596,7 @@ async function action(s, id, confirmed = false) {
       'Operación completada: ' +
       (s.item.acciones.find((a) => a.id === id)?.nombre || id) +
       '.';
-    return true;
+    return r;
   } catch (e) {
     s.notice.textContent = errText(e);
     if (lszRead) pintarPruebaLsz(s, e.intentosAllBlocks, false, e.variante, errText(e));
@@ -1790,4 +1790,15 @@ byId('arranque-configurar').addEventListener('click', () => {
   byId('arranque-configurar').setAttribute('aria-expanded', String(!p.hidden));
 });
 window.addEventListener('pagehide', () => clearTimeout(arranqueTimer));
+crearControlLectura({
+  byId,
+  post,
+  modo: currentMode,
+  destino: () => target.value,
+  autorizado: () => agreedPhysical,
+  ocupado: () =>
+    busy || !!activeRead || !!grabacionActiva() || [...states.values()].some((s) => s.playing),
+  leer: (id) => action(states.get('motor'), id),
+  confirmar: requestConfirm,
+});
 void consultarArranque();

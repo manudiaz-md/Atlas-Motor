@@ -35,7 +35,7 @@ function Test-TitanPackage($dir) {
     if ($LASTEXITCODE) { throw 'Falló la prueba del taller instalado.' }
 }
 Test-TitanPackage $stage
-$zip = Join-Path $out 'TITAN-PC-Rev7-portable.zip'
+$zip = Join-Path $out 'TITAN-PC-Rev8-portable.zip'
 & "$env:WINDIR\System32\tar.exe" -a -cf $zip -C $base TITAN
 if ($LASTEXITCODE) { throw 'No se pudo crear el ZIP.' }
 $iscc = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Inno Setup 6\ISCC.exe'
@@ -49,6 +49,8 @@ $setup = (Get-ChildItem "$out\*.exe").FullName
 $install = Start-Process $setup -Wait -PassThru -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR="' + $dest + '"'))
 if ($install.ExitCode) { throw "Error de instalación $($install.ExitCode)" }
 Test-TitanPackage $dest
+& "$dest\runtime\node.exe" "$PSScriptRoot\interfaz-windows.cjs" $dest
+if ($LASTEXITCODE) { throw 'Falló la prueba de interfaz.' }
 foreach ($file in Get-ChildItem $stage -File -Recurse) {
     $rel = [IO.Path]::GetRelativePath($stage,$file.FullName)
     if ((Get-FileHash $file.FullName).Hash -ne (Get-FileHash (Join-Path $dest $rel)).Hash) { throw "Diferencia en $rel" }

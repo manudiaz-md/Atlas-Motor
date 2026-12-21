@@ -20,6 +20,10 @@ async function prueba(dir) {
     const key = html.match(/id="rev6-session">"([^"]+)"/)[1];
     for (const ruta of [
       '/app/banco-dme.js',
+      '/app/lecturas-pc.js',
+      '/paginas/proyecto-e46.html',
+      '/paginas/proyecto-e46.js',
+      '/paginas/proyecto-e46-ui.js',
       '/app/rev6-ui.js',
       '/escritorio/estilo.css',
       '/paginas/virtual-dyno.html',
@@ -28,6 +32,12 @@ async function prueba(dir) {
     ]) {
       assert.equal((await fetch(origin + ruta)).status, 200, ruta);
     }
+    const herramientas = await fetch(origin + '/pc/herramientas', {
+      method: 'POST',
+      headers: { origin, 'X-Session': key },
+    });
+    assert.equal(herramientas.status, 200);
+    assert.equal(Object.keys(await herramientas.json()).length, 4);
     const caso = {
       familia: 'MS43',
       modo: 'demo',

@@ -33,7 +33,7 @@
 <small>Gris · Referencia &nbsp; / &nbsp; <span class="accent">Verde · Nivel seleccionado</span> &nbsp; / &nbsp; Eje horizontal · RPM</small>
 <p id="picos"></p><h2>02 · Hipótesis para validar</h2><div id="candidatos"></div>
 <p id="criterio"></p>
-<button id="informe">Exportar informe JSON</button>
+<div id="validar" hidden><h2>03 · Comprobación independiente</h2><p>Selecciona un segundo CSV con una pasada reservada, distinta de las usadas para ajustar el modelo. Mantén serie, vehículo, DME, combustible, marcha, rampa y condiciones. Usa un identificador nuevo y un nivel dentro del rango. El control no modifica la predicción.</p><label>Pasada de control <input type="file" id="control" accept=".csv"></label><output id="contraste"></output></div><button id="informe">Exportar informe JSON</button>
 </section>
 <details><summary>Método y límites</summary>
 <p>Se interpola el par de cada pasada cada 100 rpm dentro del intervalo compartido. La potencia se calcula a partir del par y las RPM. El máximo mostrado corresponde a esa rejilla. La comparación se detiene si la diferencia entre temperaturas medias supera 5 °C. Es un criterio de comparación, no de seguridad.</p>

@@ -29,6 +29,7 @@ const ajuste = require('../escritorio/actualizaciones-config.json');
 const projectRoot = path.join(__dirname, '..');
 const uiAssets = Object.freeze({
   'app/actualizaciones-ui.js': 'text/javascript; charset=utf-8',
+  'app/lecturas-pc.js': 'text/javascript; charset=utf-8',
   'app/banco-dme.js': 'text/javascript; charset=utf-8',
   'app/averias-taller.js': 'text/javascript; charset=utf-8',
   'escritorio/estilo.css': 'text/css; charset=utf-8',
@@ -591,6 +592,22 @@ function start(options = {}) {
         return send(422, {
           error: 'Revisa los campos, evita datos de bastidor y comprueba la carpeta Conocimiento.',
         });
+      }
+    }
+    if (req.url === '/pc/herramientas') {
+      if (agent || busy)
+        return send(403, { error: 'Verificación disponible en el taller local en reposo.' });
+      try {
+        const inpa = await require('../escritorio/inpa.cjs')(false);
+        const util = await require('../escritorio/utilidades.cjs')('estado');
+        return send(200, {
+          INPA: inpa.ready === true,
+          Tool32: util.tool32 === true,
+          'NCS Expert': util.ncs === true,
+          WinKFP: util.winkfp === true,
+        });
+      } catch {
+        return send(503, { error: 'No se pudo verificar el entorno local.' });
       }
     }
     if (req.url === '/primeros-pasos/estado') {

@@ -245,6 +245,57 @@ const TitanDyno = (() => {
         }
     return filas.join('\n');
   }
-  return { evaluar, ejemplo, cabecera, cv, mezclar };
+  function validar(serie, control) {
+    const modelo = evaluar(serie);
+    exigir(modelo.simulaciones > 0, 'Reúne primero una serie comparable con repeticiones.');
+    const base = leer(serie),
+      reserva = leer(control);
+    exigir(reserva.pasadas.length === 1, 'Reserva una sola pasada independiente para contrastar.');
+    exigir(
+      base.contexto.join(';') === reserva.contexto.join(';'),
+      'Las condiciones del ensayo no coinciden.',
+    );
+    const r = reserva.pasadas[0];
+    exigir(
+      !base.pasadas.some((x) => x.id === r.id),
+      'Usa una pasada distinta de las empleadas en el ajuste.',
+    );
+    const { eje, grupos } = modelo;
+    exigir(
+      r.puntos[0].rpm <= eje[0] &&
+        r.puntos.at(-1).rpm >= eje.at(-1) &&
+        r.puntos.filter((p) => p.rpm >= eje[0] && p.rpm <= eje.at(-1)).length >= 16,
+      'El control no cubre el tramo común con suficientes muestras.',
+    );
+    const real = curva(r.puntos, eje);
+    for (const x of base.pasadas) {
+      exigir(
+        curva(x.puntos, eje).some((v, i) => Math.abs(v - real[i]) > 1e-8),
+        'La curva de control ya está en la serie.',
+      );
+    }
+    for (const k of ['iat', 'temp']) {
+      const medias = base.pasadas.concat(r).map((x) => media(x.puntos.map((p) => p[k])));
+      exigir(rango(medias) <= 5, 'Las condiciones térmicas del control no son comparables.');
+    }
+    const j = grupos.findIndex((x) => x.nivel >= r.nivel);
+    exigir(j >= 0, 'Nivel fuera del intervalo observado. No se extrapola.');
+    const pred =
+      grupos[j].nivel === r.nivel ? grupos[j].par : mezclar(grupos[j - 1], grupos[j], r.nivel);
+    const delta = real.map((v, i) => v - pred[i]),
+      abs = delta.map(Math.abs),
+      max = Math.max(...abs);
+    return {
+      nivel: r.nivel,
+      errorMedioNm: media(abs),
+      sesgoNm: media(delta),
+      maximoNm: max,
+      rpmMaximo: eje[abs.indexOf(max)],
+      fueraBanda: abs.filter((v, i) => v > 2 * modelo.errorNm[i]).length,
+      puntos: eje.length,
+      grabable: false,
+    };
+  }
+  return { evaluar, ejemplo, cabecera, cv, mezclar, validar };
 })();
 if (typeof module !== 'undefined') module.exports = TitanDyno;
