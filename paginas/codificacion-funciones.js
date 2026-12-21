@@ -13,7 +13,6 @@
     filaLeida = null;
   const fuera = [
     ['dsc', 'Frenos DSC', 'No se ensayan opciones de frenos o estabilidad.'],
-    ['motor', 'Motor', 'Sin preferencias ordinarias verificadas para este catálogo.'],
     ['airbag', 'Airbag', 'Sin preferencias no críticas comprobadas.'],
     ['ews', 'Inmovilizador', 'Sin funciones de seguridad ni autenticación.'],
     ['dwa', 'Alarma DWA', 'Sin respuesta simulada verificada; no se ofrecen opciones.'],
@@ -43,6 +42,19 @@
   };
   const nombreOpcion = (f, v) => f.opciones.find((o) => o.id === v)?.nombre ?? 'No disponible';
   for (const [k, v] of Object.entries(cat.modulos)) select.append(option(k, v.nombre));
+  for (const { id, nombre, motivo, referencias } of cat.candidatas) {
+    select.append(option(id, nombre + ' · Sin opciones'));
+    const li = nodo('li', nombre + ': ' + motivo + ' Montaje no comprobado.');
+    if (referencias.length) {
+      const detalle = nodo('details');
+      detalle.append(nodo('summary', 'Referencias y huellas SHA-256'));
+      const lista = nodo('ul');
+      referencias.forEach(({ archivo, sha256 }) => lista.append(nodo('li', archivo + ' · ' + sha256)));
+      detalle.append(lista);
+      li.append(detalle);
+    }
+    el('fuentes').append(li);
+  }
   for (const [k, v, razon] of fuera) {
     select.append(option(k, v + ' · Sin opciones'));
     el('fuentes').append(nodo('li', v + ': ' + razon));
@@ -137,7 +149,7 @@
     limpiarRevision();
     el('respuesta').textContent = datos()
       ? 'Sin leer en esta vista.'
-      : 'Sin respuesta simulada. No hay opciones.';
+      : (cat.candidatas.find((x) => x.id === id())?.motivo ?? 'Sin respuesta simulada. No hay opciones.');
     pintaPreferencias();
   }
   function leer() {

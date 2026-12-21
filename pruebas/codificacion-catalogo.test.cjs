@@ -85,3 +85,15 @@ test('un fichero truncado o alterado no produce metadatos verificables', () => {
   b[b.length - 2] ^= 1;
   assert.throws(() => marcos(b), /marco incorrecto/);
 });
+
+test('PDC y RLS son candidatos con huellas; ni estos ni radio/DME se activan', () => {
+  const candidatos = Object.fromEntries(catalogo.candidatas.map((x) => [x.id, x]));
+  assert.deepEqual(candidatos.pdc.referencias.map((r) => r.archivo), ['PDC.C01', 'PDC.C02', 'PDC.C03']);
+  assert.deepEqual(candidatos.rls.referencias.map((r) => r.archivo), ['RLS.C02']);
+  assert.deepEqual(candidatos.radio.referencias, []);
+  assert.deepEqual(candidatos.motor.referencias, []);
+  for (const [id, candidato] of Object.entries(candidatos)) {
+    assert.equal(catalogo.modulos[id], undefined);
+    for (const ref of candidato.referencias) assert.equal(ref.sha256, catalogo.fuentes[ref.archivo]);
+  }
+});

@@ -8,7 +8,11 @@
     "GM5.C06": "6c3617151d06b79ef17812ae69767183bdfed57778c43a809e5ac30836da31b4",
     "LSZ.C37": "c9fc7ed12b17876da5a7e0d60d4fddd3ba3c78dc0b70becbfc7841a08787c976",
     "KMB_E46.C08": "a6196ca3831cd8afa00b0f9a6414307628a37c8b1c9a3292318b98942e5e7f0c",
-    "IHK_E46.C17": "ce5a0198f929034f71f5d756db230d798bca5a5b0d057f5f6b93e5607e2493af"
+    "IHK_E46.C17": "ce5a0198f929034f71f5d756db230d798bca5a5b0d057f5f6b93e5607e2493af",
+    "PDC.C01": "bc19919d46334cdae23709872dfdd7a29b184ec608ff1b000864dfd9cd6d7028",
+    "PDC.C02": "16758e6fab691359e91b2dc109b88f85d6c2d7dc1687918d032ba8867a00e9fc",
+    "PDC.C03": "278a8a3ffe4af064e3bdd0fa69e36ac7d55289493061b272111416661d9d0779",
+    "RLS.C02": "4ea43767be2cef279846ee36fe3d230e9712c399347a99a4291d8ef493a8db55"
   },
   "modulos": {
     "gm5": {
@@ -270,5 +274,49 @@
       ]
     }
   },
-  "huella": "2b425d1b9b75a938cf28917a82c8a6ec4b0dfebb408d9c3a9757b50379666354"
+  "candidatas": [
+    {
+      "id": "pdc",
+      "nombre": "Ayuda al aparcamiento (PDC)",
+      "motivo": "C01 y C02 ofrecen perfiles de plataforma, no niveles de volumen. En C03, el volumen trasero tiene claves sin escala documentada y el delantero usa perfiles de plataforma. No se ofrece cambiar los avisos acústicos.",
+      "referencias": [
+        {
+          "archivo": "PDC.C01",
+          "sha256": "bc19919d46334cdae23709872dfdd7a29b184ec608ff1b000864dfd9cd6d7028"
+        },
+        {
+          "archivo": "PDC.C02",
+          "sha256": "16758e6fab691359e91b2dc109b88f85d6c2d7dc1687918d032ba8867a00e9fc"
+        },
+        {
+          "archivo": "PDC.C03",
+          "sha256": "278a8a3ffe4af064e3bdd0fa69e36ac7d55289493061b272111416661d9d0779"
+        }
+      ]
+    },
+    {
+      "id": "rls",
+      "nombre": "Sensor de lluvia y luz (RLS)",
+      "motivo": "La función del limpiaparabrisas consultada tiene valores sin significado verificado. No se ofrece cambiar una función de visibilidad.",
+      "referencias": [
+        {
+          "archivo": "RLS.C02",
+          "sha256": "4ea43767be2cef279846ee36fe3d230e9712c399347a99a4291d8ef493a8db55"
+        }
+      ]
+    },
+    {
+      "id": "radio",
+      "nombre": "Radio",
+      "motivo": "No se localizó una ficha Cxx reconocible de radio en este inventario E46.",
+      "referencias": []
+    },
+    {
+      "id": "motor",
+      "nombre": "Motor",
+      "motivo": "No se localizó una ficha Cxx de DME MS43/MS42 en este inventario E46.",
+      "referencias": []
+    }
+  ],
+  "huella": "c8d1bdcdea177d953810ba3e355db92887ed411dcc2a35dc49eaf438e8a4cb82"
 }
