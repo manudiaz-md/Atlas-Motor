@@ -142,3 +142,19 @@ El estado debe estar exclusivamente en el conjunto indicado por número o por 'u
 3. Revisar el throw final de makeSession en escritorio/policy.cjs. La ventana de fallos solo se abre al entregar con éxito IDENT, nunca si el camino físico termina en ese throw.
 
 Rellenar los dos parámetros por sí solo no habilita la lectura física. El panel de fallos sigue desactivado.
+
+
+## Condiciones de la prueba
+
+Revisión de Rev 5, 21 de diciembre de 2026. **No se abrió Tool32 en esta pasada.**
+
+| Comprobación | Resultado |
+| --- | --- |
+| Cable al OBD del coche | No se conectó para esta revisión. |
+| Contacto del coche | No comprobado; no se pidió poner el contacto. |
+| TITÁN cerrado tras la prueba B5 | No comprobado: la validación B se detuvo porque `C:\Users\mds\Titan-Rev5` ya existía y no se sobrescribió. |
+| C1: cargar MS430DS0 y ver la lista o IFH-0018 | No ejecutado: faltó B5. |
+| C2: repetir con contacto y cable al coche | No ejecutado: no hubo resultado de C1. |
+| C3: resultados de IDENT, FS_LESEN y JOB_STATUS | No verificados de nuevo. Las fichas anteriores conservan su procedencia y no sustituyen esta comprobación. |
+
+No se ejecutó ningún trabajo ni se modificaron EDIABAS.INI, OBD.INI o el puerto.

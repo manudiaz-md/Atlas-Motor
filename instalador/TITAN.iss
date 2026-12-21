@@ -48,6 +48,8 @@ Source: "{#Staging}\Primeros pasos.pdf"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Staging}\docs\primeros-pasos.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\primeros-pasos.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\recoger-vehiculo.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
+Source: "{#Staging}\escritorio\perfil-inmovilizador.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
+Source: "{#Staging}\escritorio\condiciones-escritura.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\informes.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\estilo.css"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\fuentes\inter.woff2"; DestDir: "{app}\escritorio\fuentes"; Flags: ignoreversion

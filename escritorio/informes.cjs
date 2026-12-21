@@ -9,6 +9,7 @@ const {
   faultCode,
   faultFrequency,
 } = require('../app/averias-taller.js');
+const { esPerfil, perfilDeclarado } = require('./perfil-inmovilizador.cjs');
 const { textoTension } = require('./primeros-pasos.cjs');
 const { semanaBorrado, perfilGm5 } = require('./recoger-vehiculo.cjs');
 const TITULOS = { vehiculo: 'Informe del vehículo', conexion: 'Informe de conexión' };
@@ -101,19 +102,50 @@ function crearDocumento(tipo, tituloNota, ahora) {
 function seccion(doc, titulo, lineas) {
   doc.secciones.push({ titulo, lineas: lineas.length ? lineas : [SIN_DATOS] });
 }
+function hayLecturaAverias(m, origen) {
+  if (!Array.isArray(m.averias) || !['Respondió', 'Respuesta parcial'].includes(estado(m.estado)))
+    return false;
+  const lectura = m.estadoLecturaAverias;
+  if (m.id === 'luces')
+    return lectura === 'verificada en el coche' && origenComparable(origen) === 'fisico';
+  return (
+    lectura === undefined ||
+    lectura === 'verificada en el coche' ||
+    lectura === 'simulada confirmada'
+  );
+}
 function detalles(x, modulo, ahora) {
   const d = objeto(x);
-  const especial = ['luces', 'confort'].includes(modulo);
+  const variante = limpiar(d.variante ?? d.VARIANTE);
+  const referencia =
+    variante !== variante.toLowerCase() && /^[A-Z][A-Z0-9_/-]{1,39}$/.test(variante)
+      ? variante
+      : 'sin dato';
   const fecha = semanaBorrado({ semana: d.ID_DATUM_KW, ano: d.ID_DATUM_JAHR }, ahora);
   return [
-    [especial ? 'Referencia de diagnóstico' : 'Variante', d.variante ?? d.VARIANTE],
+    ['Referencia de diagnóstico', referencia],
     ...(modulo === 'confort' ? [['Tipo de módulo', perfilGm5(d.ID_VARIANTE)]] : []),
-    ...(especial ? [['Índice de codificación', d.ID_COD_INDEX]] : []),
-    ['Número de pieza', d.numeroPieza ?? d.numeroBMW ?? d.ID_BMW_NR],
-    ['Hardware', d.hardware ?? d.numeroHW ?? d.ID_HW_NR],
-    ['Software', d.software ?? d.numeroSW ?? d.ID_SW_NR],
+    ['Referencia BMW', limpiar(d.numeroPieza ?? d.numeroBMW ?? d.ID_BMW_NR) || 'sin dato'],
+    ['Versión de software', d.software ?? d.numeroSW ?? d.ID_SW_NR],
+    ['Índice de codificación', d.ID_COD_INDEX],
     ...(fecha ? [['Fabricación', 'semana ' + fecha.semana + ' de ' + fecha.ano]] : []),
   ].flatMap(([k, v]) => (limpiar(v) ? [k + ': ' + limpiar(v)] : []));
+}
+function evidenciaAveria(f, estadoLeido) {
+  const observaciones = [];
+  for (const [k, v] of [
+    ['tipo', f.tipo],
+    ['texto', f.texto],
+    ['aleman', f.aleman],
+    ['original', f.original],
+    ['F_ORT_TEXT', f.F_ORT_TEXT],
+    ['presente', f.presente],
+    ['activa', f.activa],
+  ]) {
+    if (limpiar(v) && faultStatus({ [k]: v }).label === estadoLeido)
+      observaciones.push(k + ': ' + limpiar(v));
+  }
+  return observaciones;
 }
 const VEHICULO_HTML =
   /^(\d{4}-\d{2}-\d{2} \d{4}) Informe del vehículo(?: \((?:[2-9]|[1-9]\d+)\))?\.html$/;
@@ -125,7 +157,7 @@ function origenComparable(val) {
   if (['demo', 'simulado', 'simulacion', 'sintetico'].includes(x)) return 'demo';
   return x === 'fisico' || x === 'físico' ? 'fisico' : null;
 }
-function moduloComparable(m) {
+function moduloComparable(m, origen) {
   if (typeof m.id !== 'string' || !ID_MODULO.test(m.id) || limpiar(m.id) !== m.id) return null;
   const copia = objeto(m.copia);
   const huella = typeof copia.sha256 === 'string' ? copia.sha256.toLowerCase() : '';
@@ -133,19 +165,17 @@ function moduloComparable(m) {
   return {
     id: m.id,
     estado: respuesta,
-    averias:
-      Array.isArray(m.averias) &&
-      m.averias.length <= 120 &&
-      (m.averias.length > 0 || ['Respondió', 'Respuesta parcial'].includes(respuesta))
-        ? m.averias.length
-        : null,
+    averias: hayLecturaAverias(m, origen) && m.averias.length <= 120 ? m.averias.length : null,
     sha256: copia.verificada === true && SHA.test(huella) ? huella : null,
   };
 }
 function metaVehiculo(entrada) {
   const origen = origenComparable(objeto(entrada).origen);
   if (!origen) return null;
-  const modulos = lista(entrada.modulos).map(objeto).map(moduloComparable).filter(Boolean);
+  const modulos = lista(entrada.modulos)
+    .map(objeto)
+    .map((m) => moduloComparable(m, origen))
+    .filter(Boolean);
   return modulos.length && new Set(modulos.map((m) => m.id)).size === modulos.length
     ? { origen, modulos }
     : null;
@@ -217,7 +247,9 @@ function comparacion(actual, anterior, entrada) {
     if (p.averias !== m.averias && p.averias !== null && m.averias !== null)
       dif.push('averías registradas: ' + p.averias + ' a ' + m.averias);
     if (p.sha256 && m.sha256 && p.sha256 !== m.sha256)
-      dif.push('huella de copia verificada: ' + p.sha256 + ' a ' + m.sha256);
+      dif.push(
+        'huella de copia verificada: ' + p.sha256.slice(0, 12) + ' a ' + m.sha256.slice(0, 12),
+      );
     if (dif.length) lineas.push(nombre + ' · ' + dif.join(' · '));
     prev.delete(m.id);
   }
@@ -232,6 +264,18 @@ function prepararVehiculo(entrada, ahora, cambiosPrevios = []) {
   const { modulos, motor, codificacion, historial, lecturaIA, origen, tension } = objeto(entrada);
   const doc = crearDocumento('vehiculo', notaOrigen(origen), ahora);
   const ms = lista(modulos).map(objeto);
+  const recibido = objeto(entrada.inmovilizador);
+  const inmovilizador = perfilDeclarado(esPerfil(recibido.valor) ? recibido.valor : 'sin-dato', {
+    ews: ms.find((m) => m.id === 'ews'),
+  });
+  const contradiccionSimulada =
+    recibido.contradiccion === true && origenComparable(origen) === 'demo';
+  doc.nota +=
+    ' Inmovilizador: ' +
+    inmovilizador.etiqueta +
+    (inmovilizador.valor === 'sin-dato' ? '.' : ' (declarado por el usuario).');
+  if (contradiccionSimulada)
+    doc.nota += ' Aviso: el escenario simulado contradice el perfil declarado.';
   let completados = 0,
     sinRespuesta = 0,
     parciales = 0;
@@ -239,14 +283,29 @@ function prepararVehiculo(entrada, ahora, cambiosPrevios = []) {
   const resumen = [],
     primero = [],
     pendientes = [],
-    anexo = [];
+    textoOriginal = [],
+    datosTitan = [];
   const md = objeto(motor);
   const lecturaTension = textoTension(tension);
+  const lecturaDme =
+    lecturaTension && tension?.origen === 'dme'
+      ? new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 }).format(tension.valor) +
+        ' V, leída por la centralita del motor' +
+        (origenComparable(origen) === 'demo' ? ' (simulada)' : '')
+      : lecturaTension;
 
   for (const [i, m] of ms.entries()) {
     const nombre = limpiar(m.nombre ?? m.id) || 'Módulo ' + (i + 1);
-    const nombreResumen = m.id === 'motor' ? 'Motor' : nombre;
+    const nombreResumen = m.id === 'motor' ? 'Motor' : m.id === 'confort' ? 'Confort' : nombre;
     const situacion = estado(m.estado);
+    if (m.id === 'ews' && inmovilizador.ewsNoAplica) {
+      pendientes.push(nombre + ': No aplica: coche con Inmo off.');
+      const motivoBruto = limpiar(m.motivo);
+      datosTitan.push(
+        nombre + ' · Respuesta original: ' + situacion + (motivoBruto ? ' · ' + motivoBruto : ''),
+      );
+      continue;
+    }
     if (situacion === 'Respondió') completados++;
     else if (situacion === 'Respuesta parcial') parciales++;
     else if (situacion === 'Sin respuesta') sinRespuesta++;
@@ -255,26 +314,26 @@ function prepararVehiculo(entrada, ahora, cambiosPrevios = []) {
       pendientes.push(nombre + ': ' + situacion + (motivo ? '. ' + motivo : '.'));
     if (situacion === 'Sin respuesta' || situacion === 'No comprobado') continue;
 
-    const averias = sortFaults(lista(m.averias));
+    const lecturaConfirmada = hayLecturaAverias(m, origen);
+    const averias = lecturaConfirmada ? sortFaults(lista(m.averias)) : [];
     const partes = new Map();
     const identidad = objeto(m.identificacion ?? m.ident);
-    const lineas = ['Estado: ' + situacion, ...detalles(identidad, m.id)];
-    if (['luces', 'confort'].includes(m.id)) {
-      for (const clave of ['origenVariante', 'ID_VARIANTE', 'ID_COD_INDEX']) {
-        const dato = limpiar(identidad[clave]);
-        if (dato) anexo.push(nombre + ' · ' + clave + ': ' + dato);
+    const lineas = ['Estado: ' + situacion, ...detalles(identidad, m.id, ahora)];
+    for (const [clave, valor] of Object.entries(identidad)) {
+      if (
+        /^(?:ID_[A-Z0-9_]+|origenVariante|variante|VARIANTE)$/.test(clave) &&
+        !CLAVE_PRIVADA.test(clave)
+      ) {
+        const dato = limpiar(valor);
+        if (dato) datosTitan.push(nombre + ' · ' + clave + ': ' + dato);
       }
     }
-    if (m.id === 'confort' && Array.isArray(m.averias)) {
+    if (m.id === 'confort' && lecturaConfirmada) {
       const fechaBorrado = semanaBorrado(m.metaAverias, ahora);
       lineas.push(
         'Último borrado de averías: ' +
           (fechaBorrado
-            ? 'semana ' +
-              fechaBorrado.semana +
-              ' de ' +
-              fechaBorrado.ano +
-              (origenComparable(origen) === 'demo' ? ' · simulación.' : '.')
+            ? 'semana ' + fechaBorrado.semana + ' de ' + fechaBorrado.ano + '.'
             : 'no consta una fecha válida.'),
       );
     }
@@ -283,34 +342,48 @@ function prepararVehiculo(entrada, ahora, cambiosPrevios = []) {
       copia.verificada === true &&
       typeof copia.sha256 === 'string' &&
       SHA.test(copia.sha256.toLowerCase())
-    )
-      lineas.push('Copia comprobada (SHA-256): ' + copia.sha256);
-    if (Array.isArray(m.averias)) {
+    ) {
+      lineas.push('Copia guardada: ' + copia.sha256.slice(0, 12));
+      datosTitan.push(nombre + ' · Copia guardada (SHA-256): ' + copia.sha256);
+    }
+    if (!lecturaConfirmada) lineas.push('Averías: lectura no confirmada en este módulo');
+    if (lecturaConfirmada) {
       lecturasAverias++;
-      const sinConfirmar =
-        m.id === 'luces' &&
-        (m.estadoLecturaAverias !== 'verificada en el coche' ||
-          origenComparable(origen) !== 'fisico');
-      if (sinConfirmar) lineas.push('Lectura de averías: sin confirmar en el coche.');
       if (!averias.length) lineas.push('Sin averías registradas.');
       for (const a of averias) {
         const f = objeto(a),
           codigo = faultCode(f),
           frecuencia = faultFrequency(f);
-        const situacionAveria = faultStatus(f).label;
-        const clave = situacionAveria.toLowerCase();
-        partes.set(clave, (partes.get(clave) || 0) + 1);
+        const lecturaEstado = faultStatus(f).label;
+        const fuente = evidenciaAveria(f, lecturaEstado);
+        const situacionAveria =
+          lecturaEstado !== 'Estado sin confirmar' && fuente.length ? lecturaEstado : '';
+        if (situacionAveria) {
+          const clave = situacionAveria.toLowerCase();
+          partes.set(clave, (partes.get(clave) || 0) + 1);
+          datosTitan.push(
+            nombre +
+              ' · ' +
+              codigo +
+              ' · Fuente del estado «' +
+              situacionAveria +
+              '»: ' +
+              fuente.join(' · '),
+          );
+        }
         lineas.push(
           codigo +
             ' · ' +
             faultDescription(f).replace(/\.$/, '') +
-            ' · ' +
-            situacionAveria +
+            (situacionAveria ? ' · ' + situacionAveria : '') +
+            (m.id === 'motor' && inmovilizador.valor === 'inmo-off' && f.esperableInmoOff === true
+              ? ' · Esperable con Inmo off'
+              : '') +
             ' · Frecuencia: ' +
             frecuencia,
         );
         const original = limpiar(f.aleman ?? f.original ?? f.texto ?? f.F_ORT_TEXT);
-        if (original) anexo.push(nombre + ' · ' + codigo + ' · ' + original);
+        if (original) textoOriginal.push(nombre + ' · ' + codigo + ' · ' + original);
       }
     }
     const cantidad = (nombre, etiqueta) => {
@@ -336,17 +409,28 @@ function prepararVehiculo(entrada, ahora, cambiosPrevios = []) {
           (averias.length === 1 ? ' avería' : ' averías') +
           ' en ' +
           nombreResumen +
-          (estados.length ? ' (' + estados.join(', ') + ')' : ''),
+          (m.id === 'confort' && averias.length === 1 && partes.has('intermitente')
+            ? ' (GM5/ZKE5, intermitente)'
+            : estados.length
+              ? ' (' + estados.join(', ') + ')'
+              : ''),
       );
       if (partes.has('estática') || partes.has('presente ahora'))
         primero.push('Revisa primero las averías presentes o estáticas de ' + nombreResumen + '.');
     }
 
     const canales = m.datosVivos ?? (m.id === 'motor' ? md.datosVivos : undefined);
-    const vivo = datos(canales).filter(
-      (linea) =>
-        !(m.id === 'motor' && lecturaTension && /^Tensi[oó]n(?: de bater[ií]a)?:/i.test(linea)),
-    );
+    const vivo = datos(canales)
+      .map((l) =>
+        l.replace(
+          /^(?:Velocidad (?:de )?(?:la )?)?rueda delantera izquierda:/i,
+          'Velocidad de la rueda delantera izquierda:',
+        ),
+      )
+      .filter(
+        (linea) =>
+          !(m.id === 'motor' && lecturaTension && /^Tensi[oó]n(?: de bater[ií]a)?:/i.test(linea)),
+      );
     if (vivo.length) lineas.push('Datos en vivo:', ...vivo);
     if (m.id === 'motor') {
       for (const [etiqueta, valor] of [
@@ -371,13 +455,17 @@ function prepararVehiculo(entrada, ahora, cambiosPrevios = []) {
   if (ms.length) {
     if (!resumen.length)
       resumen.push(
-        lecturasAverias ? 'Sin averías en las lecturas recibidas' : 'No se han leído averías',
+        lecturasAverias
+          ? 'Sin averías en las lecturas recibidas'
+          : 'No hay lecturas de averías confirmadas',
       );
     resumen.push(completados + ' de ' + ms.length + ' módulos leídos');
     if (parciales)
       resumen.push(parciales + (parciales === 1 ? ' lectura parcial' : ' lecturas parciales'));
     if (sinRespuesta) resumen.push(sinRespuesta + ' sin respuesta');
-    const noComprobados = ms.length - completados - parciales - sinRespuesta;
+    if (inmovilizador.ewsNoAplica) resumen.push('1 no aplica por perfil declarado');
+    const noComprobados =
+      ms.length - completados - parciales - sinRespuesta - Number(inmovilizador.ewsNoAplica);
     if (noComprobados)
       resumen.push(noComprobados + (noComprobados === 1 ? ' no comprobado' : ' no comprobados'));
   }
@@ -385,7 +473,7 @@ function prepararVehiculo(entrada, ahora, cambiosPrevios = []) {
     titulo: 'Resumen',
     lineas: [
       ms.length ? resumen.join(' · ') : 'No hay módulos comprobados.',
-      ...(lecturaTension ? ['Tensión de batería: ' + lecturaTension] : []),
+      ...(lecturaTension ? ['Tensión de batería: ' + lecturaDme] : []),
       ...primero,
     ],
   });
@@ -416,8 +504,12 @@ function prepararVehiculo(entrada, ahora, cambiosPrevios = []) {
       limpiar(lecturaIA),
     ]);
   if (pendientes.length) seccion(doc, 'Pendiente', pendientes);
-  if (anexo.length) {
-    seccion(doc, 'Anexo técnico · datos y texto original de BMW', anexo);
+  for (const [titulo, contenido] of [
+    ['Texto original de BMW', textoOriginal],
+    ['Datos de TITÁN', datosTitan],
+  ]) {
+    if (!contenido.length) continue;
+    seccion(doc, titulo, contenido);
     doc.secciones.at(-1).tecnica = true;
   }
   return doc;
@@ -590,9 +682,7 @@ function pdf(doc) {
     y -= 13;
   };
   const cerrar = () => {
-    y = 32;
-    linea('Página ' + (paginas.length + 1), 9, false);
-    paginas.push(cmds.join('\n') + '\n');
+    paginas.push(cmds);
   };
   empezar();
   for (const { titulo, lineas, tecnica } of doc.secciones) {
@@ -629,7 +719,11 @@ function pdf(doc) {
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
   ];
-  paginas.forEach((s, i) => {
+  paginas.forEach((pagina, i) => {
+    cmds = pagina;
+    y = 32;
+    linea('Página ' + (i + 1) + ' de ' + paginas.length, 9, false);
+    const s = cmds.join('\n') + '\n';
     objs.push(
       '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' +
         (6 + i * 2) +

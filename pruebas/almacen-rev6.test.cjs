@@ -16,19 +16,21 @@ test('copia automática archivable: SHA, aislamiento y comparación por contenid
  const one={...motor,sesion:'primera sesión',datos:{identidad:{SW:'10',AIF_FGNR:vin},averias:[{texto:'Kurzschluss nach Masse'}]}};
  const ref=s.guardarCopia(one);
  a.match(ref.archivo,/^copias\/Motor\/\d{4}-\d\d-\d\d \d{4} Motor MS430DS0\.json$/);
- a.match(ref.sha256,/^[a-f0-9]{64}$/);a.equal(ref.cambios,'Sin copia anterior.');
+ a.match(ref.sha256,/^[a-f0-9]{64}$/);a.equal(ref.cambios,'Primera copia de este módulo.');
  a.doesNotMatch(read(ref.archivo),/WBAAB|AIF_FGNR|primera sesi/);
  a.equal(s.verificarCopia({...one,ref}),true);
  for(const other of [{modulo:'dsc'},{variante:'MS420DS0'},{modo:'demo'},{destino:'banco'},{sesion:'otra'}]){
   a.equal(s.verificarCopia({...one,...other,ref}),false);
  }
  const same=s.guardarCopia({...one,sesion:'otra',datos:{averias:[{texto:'Kurzschluss nach Masse'}],identidad:{SW:'10'}}});
- a.equal(same.cambios,'Sin cambios.');
+ a.equal(same.cambios,'Igual que la copia anterior.');
  a.notEqual(same.archivo,ref.archivo);
  const changed=s.guardarCopia({...one,sesion:'otra',datos:{averias:[{texto:'Kurzschluss nach Masse'}],identidad:{SW:'11'}}});
  a.match(changed.cambios,/identidad\.SW/);
  const repeated=s.guardarCopia({...one,sesion:'ultima',datos:{identidad:{SW:'11'},averias:[{texto:'Kurzschluss nach Masse'}]}});
- a.equal(repeated.cambios,'Sin cambios.');
+ a.equal(repeated.cambios,'Igual que la copia anterior.');
+ const dedup=s.guardarCopia({...one,sesion:'ultima',datos:{identidad:{SW:'11'},averias:[{texto:'Kurzschluss nach Masse'}]}});
+ a.deepEqual(dedup,repeated);
  a.equal(s.verificarCopia({...one,ref:{...ref,archivo:'copias/Motor/../../pruebas/test.json'}}),false);
 });
 test('un archivo modificado o fuera de scope no cuenta como copia ni archivo de averías',t=>{
