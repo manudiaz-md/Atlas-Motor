@@ -72,6 +72,9 @@ Source: "{#Launcher}"; DestDir: "{app}"; DestName: "TITAN.exe"; Flags: ignorever
 Source: "{#Staging}\Abrir TITAN Agente.cmd"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Staging}\Abrir TITAN.cmd"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Staging}\paginas\banco.html"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\virtual-dyno.html"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\virtual-dyno.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\virtual-dyno-ui.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\registro-conduccion.html"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\registro-conduccion.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\registro-conduccion-ui.js"; DestDir: "{app}\paginas"; Flags: ignoreversion

@@ -633,7 +633,11 @@ function makeWorkshop({
           return { ...answer, grabando: true };
         }
         if (accion === 'guardar-csv') {
-          if (!s.samples?.length) refuse('La grabación no tiene muestras.');
+          if (s.samples?.length === 0) {
+            s.samples = null;
+            return { ...answer, grabando: false, sinMuestras: true };
+          }
+          if (!s.samples) refuse('La grabación no tiene muestras.');
           const saved = store.guardarCSV({ modo, modulo: m.id, muestras: s.samples });
           s.samples = null;
           store.registrar({

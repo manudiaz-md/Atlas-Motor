@@ -287,6 +287,9 @@ function renderFaults(place, faults) {
   wrap.append(table);
   place.append(wrap);
 }
+function grabacionActiva() {
+  return [...states.values()].find((s) => s.recording);
+}
 function refresh(s) {
   for (const [id, b] of s.controls) {
     const definition = catalogAction(s, id);
@@ -294,21 +297,24 @@ function refresh(s) {
     b.hidden =
       (writesAction(definition) && !s.copia) ||
       (currentMode() === 'fisico' && (definition?.nivel === 4 || definition?.nivelMaximo === 4));
-    b.disabled = busy || !available;
+    b.disabled = busy || !available || !!grabacionActiva();
     const tip = etiquetaPublica(definition?.explicacion);
     if (tip) b.title = tip;
     else b.removeAttribute('title');
   }
   if (s.writeNotice) s.writeNotice.hidden = currentMode() !== 'fisico';
   const canLive = allowedInView(s, 'datos-vivo');
-  for (const b of [s.play, s.startCsv]) b.disabled = busy || !canLive;
-  s.stop.disabled = !s.playing;
-  s.saveCsv.disabled = busy || !s.recording;
+  const activa = grabacionActiva();
+  s.play.disabled = busy || !canLive || s.playing || !!activa;
+  s.startCsv.disabled = busy || !canLive || !!activa;
+  s.duracion.disabled = s.every.disabled = !!activa;
+  s.stop.disabled = !s.playing || s.recording;
+  s.saveCsv.disabled = !s.recording || s.cerrando;
 }
 function lock(flag) {
   busy = flag;
   for (const e of [mode, target, volts, charger, byId('cargar-ejemplo'), byId('update')])
-    e.disabled = flag;
+    e.disabled = flag || !!grabacionActiva();
   for (const s of states.values()) refresh(s);
   syncHeader();
 }
@@ -513,6 +519,8 @@ function report(s, r) {
 }
 async function action(s, id, confirmed = false) {
   if (busy) return false;
+  const activa = grabacionActiva();
+  if (activa && (activa !== s || !['datos-vivo', 'guardar-csv'].includes(id))) return false;
   if (!allowedInView(s, id)) {
     s.notice.textContent = 'Acción no disponible en este modo.';
     return false;
@@ -555,9 +563,29 @@ async function action(s, id, confirmed = false) {
     report(s, r);
     if (id === 'iniciar-csv') {
       s.recording = true;
-      s.capture.textContent = 'Grabando muestras para CSV.';
+      s.inicio = performance.now();
+      s.muestras = 0;
+      s.fin = Number(s.duracion.value) * 1000;
+      s.capture.textContent = 'Esperando primera muestra…';
     }
-    if (id === 'guardar-csv') s.recording = false;
+    if (id === 'datos-vivo' && s.recording) {
+      s.muestras++;
+      const segundos = Math.floor((performance.now() - s.inicio) / 1000);
+      s.capture.textContent =
+        (r.modo === 'demo' ? 'Simulación' : 'PC') +
+        ' · ' +
+        s.muestras +
+        ' muestras · ' +
+        segundos +
+        ' s' +
+        (s.fin ? ' de ' + s.fin / 1000 + ' s' : '');
+    }
+    if (id === 'guardar-csv') {
+      s.recording = false;
+      s.capture.textContent = r.archivo
+        ? s.capture.textContent + ' · ' + s.muestras + ' muestras'
+        : 'Sin muestras. No se creó ningún archivo.';
+    }
     if (s.history)
       s.history.textContent =
         'Última operación de esta sesión: ' +
@@ -610,6 +638,18 @@ function stopPolling(s) {
   clearTimeout(s.timer);
   refresh(s);
 }
+async function finalizarGrabacion(s) {
+  if (!s.recording || s.cerrando) return;
+  s.cerrando = true;
+  stopPolling(s);
+  while (busy) await new Promise((resolve) => setTimeout(resolve, 80));
+  const ok = await action(s, 'guardar-csv');
+  s.cerrando = false;
+  if (!ok)
+    s.capture.textContent =
+      'Guardado pendiente. Conserva la sesión y vuelve a pulsar Detener y guardar CSV.';
+  refresh(s);
+}
 function playPolling(s) {
   if (s.playing) return;
   for (const other of states.values()) if (other !== s) stopPolling(other);
@@ -617,15 +657,33 @@ function playPolling(s) {
   refresh(s);
   const tick = async () => {
     if (!s.playing) return;
+    if (s.recording && s.fin && performance.now() - s.inicio >= s.fin) return finalizarGrabacion(s);
     const interval = 1000 * Math.max(0.2, Math.min(60, Number(s.every.value) || 1));
     if (!busy && !(await action(s, 'datos-vivo'))) {
+      const motivo = s.notice.textContent;
       stopPolling(s);
+      if (s.recording && !s.cerrando) {
+        await finalizarGrabacion(s);
+        s.notice.textContent = 'Lectura interrumpida. ' + motivo;
+      }
       return;
     }
-    if (s.playing) s.timer = setTimeout(tick, interval);
+    if (!s.playing) return;
+    if (s.recording && s.muestras >= 3600) return finalizarGrabacion(s);
+    const espera =
+      s.recording && s.fin
+        ? Math.min(interval, Math.max(0, s.fin - (performance.now() - s.inicio)))
+        : interval;
+    s.timer = setTimeout(tick, espera);
   };
   void tick();
 }
+window.addEventListener('beforeunload', (event) => {
+  if (grabacionActiva()) {
+    event.preventDefault();
+    event.returnValue = '';
+  }
+});
 
 function moduleTabs(section, s, groups, grid, line, evidence, evidenceAvailable) {
   const tabs = [
@@ -857,9 +915,36 @@ function makeSection(item) {
   }
   s.play = button('Iniciar lectura periódica', () => playPolling(s), true);
   s.stop = button('Detener lectura', () => stopPolling(s), true);
-  s.startCsv = button('Grabar CSV', () => action(s, 'iniciar-csv'), true);
-  s.saveCsv = button('Guardar CSV', () => action(s, 'guardar-csv'), true);
-  line.append(s.play, s.stop, s.startCsv, s.saveCsv);
+  const duracion = node('label', 'Duración ');
+  s.duracion = node('select');
+  for (const [valor, etiqueta] of [
+    [30, '30 s · Conexión'],
+    [60, '1 min'],
+    [180, '3 min'],
+    [300, '5 min'],
+    [0, 'Manual'],
+  ]) {
+    const op = node('option', etiqueta);
+    op.value = String(valor);
+    s.duracion.append(op);
+  }
+  duracion.append(s.duracion);
+  s.startCsv = button('Iniciar grabación', async () => {
+    stopPolling(s);
+    if (await action(s, 'iniciar-csv')) playPolling(s);
+  });
+  s.saveCsv = button('Detener y guardar CSV', () => finalizarGrabacion(s), true);
+  line.append(
+    s.play,
+    s.stop,
+    duracion,
+    s.startCsv,
+    s.saveCsv,
+    node(
+      'small',
+      'Guardado al finalizar o a las 3.600 muestras. Mantén la ventana abierta. La diagnosis no mide el par del banco.',
+    ),
+  );
   const pendientes = node('details', null, 'muted pending-list');
   if (item.pendientes?.length) {
     const ul = node('ul');
