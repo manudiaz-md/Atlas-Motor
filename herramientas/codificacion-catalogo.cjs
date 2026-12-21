@@ -7,6 +7,7 @@ const { createHash } = require('node:crypto');
 
 const instalado = 'C:\\NCSEXPER\\DATEN\\E46';
 const catalogo = path.join(__dirname, '../paginas/codificacion-catalogo.js');
+const referencia = path.join(__dirname, '../docs/fichas/codificacion-preferencias-e46.json');
 const grupo = [
   [
     'gm5',
@@ -225,9 +226,13 @@ function preferencias(buf, permitidas, claves, valores) {
 function leerCatalogo(dir = instalado) {
   const st = fs.lstatSync(dir);
   if (!st.isDirectory() || st.isSymbolicLink()) throw Error('Inventario no verificado.');
-  const recuentoInventario = fs
+  const inventario = fs
     .readdirSync(dir, { withFileTypes: true })
-    .filter((x) => x.isFile()).length;
+    .filter((x) => x.isFile())
+    .map((x) => [x.name, fs.lstatSync(path.join(dir, x.name)).size])
+    .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  const recuentoInventario = inventario.length;
+  const huellaInventario = sha(JSON.stringify(inventario));
   const fuentes = {};
   const leer = (n) => {
     const bytes = bytesLocales(dir, n);
@@ -274,7 +279,13 @@ function leerCatalogo(dir = instalado) {
     }
     if (resultado.some((x) => x.editable)) modulos[id] = { nombre, archivo, funciones: resultado };
   }
-  const carga = { formato: 'titan-preferencias-e46/1', recuentoInventario, fuentes, modulos };
+  const carga = {
+    formato: 'titan-preferencias-e46/1',
+    recuentoInventario,
+    huellaInventario,
+    fuentes,
+    modulos,
+  };
   return { ...carga, huella: sha(JSON.stringify(carga)) };
 }
 function generar(data) {
@@ -289,7 +300,8 @@ if (require.main === module) {
   if (process.platform !== 'win32' || process.argv.length !== 2)
     throw Error('Usa solo el Windows que tiene las fichas locales de E46.');
   const resultado = leerCatalogo();
-  fs.writeFileSync(catalogo, generar(resultado));
+  fs.writeFileSync(referencia, JSON.stringify(resultado, null, 2) + '\n');
+  fs.writeFileSync(catalogo, generar(JSON.parse(fs.readFileSync(referencia, 'utf8'))));
   console.log(
     resultado.recuentoInventario +
       ' archivos inventariados; huella del catálogo ' +

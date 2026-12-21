@@ -273,5 +273,7 @@
       mensaje('No se pudo abrir un perfil compatible de este catálogo.');
     }
   });
+  const moduloEnlace = /^#([a-z]+)$/.exec(location.hash)?.[1];
+  if ([...select.options].some((o) => o.value === moduloEnlace)) select.value = moduloEnlace;
   seleccionar();
 })();

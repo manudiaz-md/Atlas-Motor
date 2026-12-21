@@ -744,7 +744,11 @@ function moduleTabs(section, s, groups, grid, line, evidence, evidenceAvailable)
       node('p', 'Consulta y compara datos guardados. Esta vista no escribe en el vehículo.'),
     );
   const prep = node('a', 'Ir a Codificación', 'pill');
-  prep.href = '#codificacion';
+  const preferencias = { confort: 'gm5', luces: 'lsz', cuadro: 'ike', clima: 'ihka' }[s.item.id];
+  prep.href = preferencias
+    ? '/paginas/codificacion-funciones.html#' + preferencias
+    : '#codificacion';
+  if (preferencias) prep.textContent = 'Abrir funciones simuladas';
   panes.get('codificacion').append(prep);
   s.history = node('p', 'No hay operaciones registradas en esta vista durante la sesión.');
   panes.get('historial').append(s.history);

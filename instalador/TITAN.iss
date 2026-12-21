@@ -160,6 +160,7 @@ Source: "{#Staging}\docs\IDENTIFICAR-MS43.md"; DestDir: "{app}\docs"; Flags: ign
 Source: "{#Staging}\docs\IMPORTAR-TESTO.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "{#Staging}\docs\LECTURA-BIN.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "{#Staging}\docs\fichas\inventario-ampliado.json"; DestDir: "{app}\docs\fichas"; Flags: ignoreversion
+Source: "{#Staging}\docs\fichas\codificacion-preferencias-e46.json"; DestDir: "{app}\docs\fichas"; Flags: ignoreversion
 Source: "{#Staging}\docs\fichas\LSZ.json"; DestDir: "{app}\docs\fichas"; Flags: ignoreversion
 Source: "{#Staging}\docs\fichas\LSZ_2.json"; DestDir: "{app}\docs\fichas"; Flags: ignoreversion
 Source: "{#Staging}\docs\fichas\ZKE5.json"; DestDir: "{app}\docs\fichas"; Flags: ignoreversion
