@@ -284,16 +284,13 @@
         "motivo": "C01 y C02 ofrecen perfiles de plataforma, no niveles de volumen. En C03, el volumen trasero tiene claves sin escala documentada y el delantero usa perfiles de plataforma. No se ofrece cambiar los avisos acústicos.",
         "referencias": [
           {
-            "archivo": "PDC.C01",
-            "sha256": "bc19919d46334cdae23709872dfdd7a29b184ec608ff1b000864dfd9cd6d7028"
+            "archivo": "PDC.C01"
           },
           {
-            "archivo": "PDC.C02",
-            "sha256": "16758e6fab691359e91b2dc109b88f85d6c2d7dc1687918d032ba8867a00e9fc"
+            "archivo": "PDC.C02"
           },
           {
-            "archivo": "PDC.C03",
-            "sha256": "278a8a3ffe4af064e3bdd0fa69e36ac7d55289493061b272111416661d9d0779"
+            "archivo": "PDC.C03"
           }
         ]
       },
@@ -303,8 +300,7 @@
         "motivo": "La función del limpiaparabrisas consultada tiene valores sin significado verificado. No se ofrece cambiar una función de visibilidad.",
         "referencias": [
           {
-            "archivo": "RLS.C02",
-            "sha256": "4ea43767be2cef279846ee36fe3d230e9712c399347a99a4291d8ef493a8db55"
+            "archivo": "RLS.C02"
           }
         ]
       },
@@ -321,7 +317,7 @@
         "referencias": []
       }
     ],
-    "huella": "c8d1bdcdea177d953810ba3e355db92887ed411dcc2a35dc49eaf438e8a4cb82"
+    "huella": "e164eb58a6975fe2ba90f510d4847ec0a7160968e98f64daadae00481d5bbdeb"
   };
   if (typeof module === 'object') module.exports = catalogo;
   else raiz.TitanCatalogoCodificacion = catalogo;
