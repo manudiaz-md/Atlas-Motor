@@ -93,6 +93,10 @@ Source: "{#Staging}\paginas\checksums-ms43-ui.js"; DestDir: "{app}\paginas"; Fla
 Source: "{#Staging}\paginas\checksums-ms43.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\codificacion-plan.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\codificacion-ui.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\codificacion-catalogo.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\codificacion-funciones.html"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\codificacion-funciones.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\codificacion-sesion.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\dme-oem.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\dme-vista.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\agente\contrato.cjs"; DestDir: "{app}\agente"; Flags: ignoreversion
@@ -170,6 +174,7 @@ Source: "{#Staging}\docs\IDENTIFICAR-MS43.md"; DestDir: "{app}\docs"; Flags: ign
 Source: "{#Staging}\docs\IMPORTAR-TESTO.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "{#Staging}\docs\LECTURA-BIN.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "{#Staging}\docs\fichas\inventario-ampliado.json"; DestDir: "{app}\docs\fichas"; Flags: ignoreversion
+Source: "{#Staging}\docs\fichas\codificacion-preferencias-e46.json"; DestDir: "{app}\docs\fichas"; Flags: ignoreversion
 Source: "{#Staging}\docs\fichas\LSZ.json"; DestDir: "{app}\docs\fichas"; Flags: ignoreversion
 Source: "{#Staging}\docs\fichas\LSZ_2.json"; DestDir: "{app}\docs\fichas"; Flags: ignoreversion
 Source: "{#Staging}\docs\fichas\ZKE5.json"; DestDir: "{app}\docs\fichas"; Flags: ignoreversion

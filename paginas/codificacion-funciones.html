@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>TITÁN · Preferencias E46</title>
+<style>
+:root{color-scheme:dark;--base:#0a0e13;--surface:#141d27;--line:#344658;--text:#eaf1f7;--dim:#b3c5d6;--blue:#8bd5ff;--gold:#ffcc7b}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--base);color:var(--text);font:16px/1.5 system-ui,sans-serif}
+header,main{max-width:1160px;margin:auto;padding:16px clamp(14px,4vw,36px)}header{border-bottom:1px solid var(--line);padding-top:26px}
+h1,h2,h3,p{margin:0 0 .55em}h1{font-size:clamp(2rem,4vw,3rem);line-height:1.04;letter-spacing:-.04em}p,small{color:var(--dim)}
+.kicker{color:var(--blue);font-size:.77rem;letter-spacing:.11em;font-weight:700}.acciones{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:.6rem 0}
+a,button,input,select{font:inherit}a{color:var(--blue)}.acciones a,button,select,input{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:8px 11px;background:#102234;color:var(--text)}.acciones a{text-decoration:none;display:inline-flex;align-items:center}button{cursor:pointer}button:disabled{opacity:.54;cursor:not-allowed}.principal{background:var(--blue);color:#082033}
+:focus-visible{outline:2px solid var(--blue);outline-offset:3px}input,select{max-width:100%}input[type=search]{min-width:min(100%,240px)}
+section,dialog{min-width:0;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:16px;margin-block:0 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px}.preferencia{border:1px solid var(--line);border-radius:10px;padding:12px;min-width:0;overflow-wrap:anywhere}
+.preferencia label{display:block;color:var(--dim)}.nota{border-left:3px solid var(--gold);padding:6px 10px;color:var(--gold);background:#271f14}.nota:empty{display:none}
+summary{min-height:44px;cursor:pointer;padding:9px 0}code{overflow-wrap:anywhere}.meta{font-size:.9rem}.tema+ .tema{margin-top:20px}
+dialog{max-width:calc(100% - 24px);width:540px;margin:auto}dialog::backdrop{background:#050a12db}
+@media(max-width:500px){section{padding:12px}.acciones{gap:6px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<body><header><nav class="acciones" aria-label="Navegación"><a id="volver" href="/#codificacion" hidden>Volver a TITÁN</a><a href="codificacion.html">Comparar trazas de texto</a></nav>
+<p class="kicker">TITÁN · E46 · SIMULACIÓN SIN VEHÍCULO</p><h1>Codificación por funciones · solo lectura del coche</h1>
+<p>Explora preferencias por módulo sin herramientas externas. No se conecta a ningún módulo ni genera ficheros que puedan escribirse en el coche.</p></header>
+<main>
+<section aria-labelledby="sesion-titulo"><h2 id="sesion-titulo">Sesión de demostración</h2>
+<p class="nota">Orden de fábrica de ejemplo: E46 manual sin S205A. No es la orden de tu coche ni un cálculo oficial de BMW. Los cambios se conservan solo mientras esta página está abierta.</p>
+<div class="acciones"><label for="modulo">Módulo</label><select id="modulo"></select><button id="leer" type="button" class="principal">Leer módulo simulado</button></div>
+<p id="respuesta" role="status" aria-live="polite"></p>
+<details><summary>Disponibilidad y procedencia</summary><ul id="fuentes"></ul><button id="descargar-metadatos" type="button">Exportar catálogo de metadatos</button></details>
+</section>
+<section id="preferencias" hidden aria-labelledby="preferencias-titulo">
+<h2 id="preferencias-titulo">Preferencias</h2><p id="copia"></p>
+<div class="acciones"><label for="buscar">Buscar función o tema</label><input id="buscar" type="search" placeholder="Ej. ventanillas"></div>
+<div id="lista"></div>
+<div class="acciones"><button id="fabrica" type="button">Cargar valores de fábrica de ejemplo</button><button type="button" id="previa" class="principal">Revisar solo cambios</button><button id="deshacer" type="button">Deshacer desde la copia</button></div>
+</section>
+<section id="revision" hidden aria-labelledby="revision-titulo"><h2 id="revision-titulo" tabindex="-1">Vista previa · Solo cambios</h2><ul id="cambios"></ul><button id="confirmar" type="button" class="principal">Confirmar con PIN</button></section>
+<section aria-labelledby="perfil-titulo"><h2 id="perfil-titulo">Perfiles de simulación</h2><p>Un perfil prepara preferencias para revisar. Al importarlo no se aplica nada, y cada módulo se confirma por separado.</p>
+<div class="acciones"><button id="exportar-modulo" type="button">Exportar este módulo</button><button id="exportar-todo" type="button">Exportar perfil global</button></div>
+<div class="acciones"><label for="importar">Abrir perfil JSON</label><input id="importar" type="file" accept=".json,application/json"></div>
+<p id="aviso" class="nota" role="status"></p></section>
+</main>
+<dialog id="dialogo" aria-labelledby="pin-titulo"><form id="form-pin" autocomplete="off">
+<h2 id="pin-titulo"></h2><p id="pin-contexto"></p><label for="pin">PIN de 6 a 12 dígitos</label><div class="acciones"><input id="pin" type="password" inputmode="numeric" minlength="6" maxlength="12" pattern="[0-9]{6,12}" autocomplete="off" required></div>
+<p id="pin-error" role="alert" class="nota"></p><div class="acciones"><button type="button" id="cancelar">Cancelar</button><button type="submit" class="principal">Confirmar simulación</button></div></form></dialog>
+<script src="codificacion-catalogo.js" defer></script><script src="codificacion-sesion.js" defer></script><script src="codificacion-funciones.js" defer></script>
+</body></html>
