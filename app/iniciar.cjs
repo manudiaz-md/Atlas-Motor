@@ -555,6 +555,8 @@ function start(options = {}) {
       }
     }
     const routine = [
+      '/banco/casos',
+      '/banco/casos/guardar',
       '/tension/manual',
       '/tension/medir',
       '/taller/accion',
@@ -573,6 +575,16 @@ function start(options = {}) {
       )
         return send(403, { error: 'Formato de solicitud no permitido.' });
     } else if (len !== 0) return send(403, { error: 'Esta ruta no acepta parámetros.' });
+    if (req.url === '/banco/casos' || req.url === '/banco/casos/guardar') {
+      if (agent) return send(403, { error: 'Historial exclusivo del taller local.' });
+      if (busy) return send(409, { error: 'Operación en curso.' });
+      try {
+        const datos = await parseBody(req, len);
+        return send(200, store.historialBanco(datos, req.url.endsWith('/guardar')));
+      } catch {
+        return send(422, { error: 'Revisa los campos, evita datos de bastidor y comprueba la carpeta Conocimiento.' });
+      }
+    }
     if (req.url === '/primeros-pasos/estado') {
       const conectado = agent?.conexionActiva?.() === true;
       return send(200, {
