@@ -411,6 +411,82 @@ function borradoVisible(meta) {
   if (!date) return 'Último borrado de averías: no consta una fecha válida.';
   return 'Último borrado de averías: semana ' + date.semana + ' de ' + date.ano + '.';
 }
+// Guía pasiva. La selección de un PRG no acredita el cableado ni la compatibilidad del BIN.
+function fichaBancoDme(r) {
+  const panel = node('details');
+  const campos = camposIdent(r);
+  const perfil = r?.variante === 'MS430DS0' ? 'MS43' : r?.variante === 'MS420DS0' ? 'MS42' : '';
+  const evidencia =
+    perfil &&
+    ['demo', 'fisico'].includes(r.modo) &&
+    r.modo === currentMode() &&
+    ['ID_BMW_NR', 'ID_HW_NR', 'ID_SW_NR'].every((k) => campos.has(k)) &&
+    (!r.estadoInforme || r.estadoInforme === 'ok');
+  panel.open = !!r;
+  panel.append(node('summary', 'Banco · Conexiones de la DME'));
+  if (!evidencia) {
+    panel.append(
+      node('p', r
+        ? 'Identificación incompleta o variante desconocida. Sin asignación de pines.'
+        : 'Identifica el motor para consultar su ficha. MS42 y MS43 requieren comprobaciones independientes.'),
+      node('p', 'Con el mazo desconectado, comprueba la continuidad y etiqueta ambos extremos.'),
+    );
+    return panel;
+  }
+  const demo = r.modo === 'demo';
+  panel.append(
+    node('h4', (demo ? 'Simulación · ' : 'Referencia de diagnóstico · ') + perfil),
+    node('p', 'Compatibilidad eléctrica sin verificar. No alimentes la unidad con esta ficha.'),
+    node('p', 'Colores del mazo pendientes. Confirma la referencia de hardware y los números grabados.'),
+  );
+  if (perfil === 'MS42') {
+    panel.append(node('p', 'MS42 pendiente de validación física. No reutilices la configuración de MS43.'));
+  } else {
+    panel.append(node('p', 'MS43 por programa fijo. No confirma el tipo de cambio, el ZUSB ni un firmware compatible.'));
+  }
+  if (perfil === 'MS43') {
+    const plano = node('table');
+    plano.append(node('caption', 'X60001 · Vista de referencia MS43'));
+    const signos = ['Libre', 'Revisar', '—', 'K-Line', 'Masa', 'Masa', 'Masa', '30', '87', '—'];
+    for (const fila of [[7, 8, 9], [4, 5, 6], [1, 2, 3]]) {
+      const tr = node('tr');
+      for (const pin of fila) {
+        const celda = node('td');
+        celda.append(node('strong', pin), node('br'), node('small', signos[pin]));
+        tr.append(celda);
+      }
+      plano.append(tr);
+    }
+    panel.append(
+      node('p', 'Orienta el dibujo por los números moldeados 7 y 1 a la izquierda. Desde el reverso se invierten las columnas.', 'muted'),
+      plano,
+    );
+  }
+  const filas = [
+    ['X60001 / 7', 'DME-30-P07 · Permanente'],
+    ['X60001 / 8', 'DME-87-P08 · Relé principal'],
+    ['X60001 / 4', 'DME-GND-P04 · Masa'],
+    ['X60001 / 5', 'DME-GND-P05 · Masa'],
+    ['X60001 / 6', 'DME-GND-P06 · Masa'],
+    ['X60001 / 3', 'DME-K-P03 · K-Line de banco'],
+    ['X60001 / 1', 'DME-REV-P01 · Aislar hasta verificar'],
+  ];
+  if (perfil === 'MS43') {
+    filas.push(
+      ['X60004 / 32', 'DME-TXD-P32 · Diagnosis alternativa, sin puente'],
+      ['X60004 / 36', 'CAN-H-36-09 → Cuadro X11175 / 9'],
+      ['X60004 / 37', 'CAN-L-37-10 → Cuadro X11175 / 10'],
+    );
+  }
+  appendDL(panel, filas);
+  panel.append(node('p', 'X60005 también tiene nueve vías. Comprueba las guías de X60001 antes de etiquetar.', 'muted'));
+  return panel;
+}
+function actualizarFichaBanco(s, r) {
+  if (!s.fichaBanco) return;
+  s.fichaBanco.hidden = target.value !== 'banco';
+  s.fichaBanco.replaceChildren(fichaBancoDme(r));
+}
 function report(s, r) {
   lastRead = new Date();
   s.estadoInforme = r.estadoInforme ?? null;
@@ -435,6 +511,7 @@ function report(s, r) {
   if (entregaAverias) s.latestFaults = averias;
   if (Array.isArray(r.despues)) s.latestFaults = r.despues;
   if (Array.isArray(r.lectura)) s.latestLive = r.lectura;
+  if (r.identidad || r.accion === 'identificar' || r.estadoInforme) actualizarFichaBanco(s, r);
   if (r.identidad && typeof r.identidad === 'object') {
     s.ident.replaceChildren();
     const values = identidadVisible(s.item.id, r);
@@ -510,6 +587,7 @@ async function action(s, id, confirmed = false) {
   }
   const lszRead = s.item.id === 'luces' && id === 'leer-averias';
   const solicitud = payload(s, id, confirmed);
+  if (id === 'identificar') actualizarFichaBanco(s);
   if (lszRead) {
     s.result.textContent = '';
     s.latestFaults = null;
@@ -907,7 +985,11 @@ function makeSection(item) {
       section.append(details);
     }
   }
-  if (item.banco)
+  if (item.banco && item.id === 'motor') {
+    s.fichaBanco = node('div');
+    info.after(s.fichaBanco);
+    actualizarFichaBanco(s);
+  } else if (item.banco)
     section.append(
       node(
         'p',
@@ -934,6 +1016,7 @@ function limpiarLectura(s) {
   s.estadoInformeTexto = '';
   s.copia = null;
   s.identRead = false;
+  actualizarFichaBanco(s);
   s.latestFaults = null;
   s.latestLive = null;
   if (s.moduleChips) {
