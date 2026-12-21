@@ -70,7 +70,8 @@
         '.',
     ),
   );
-  const servido = location.protocol === 'http:' && location.hostname === '127.0.0.1';
+  const servido =
+    location.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(location.hostname);
   el('volver').hidden = !servido;
   function pintaPreferencias() {
     const d = datos();
@@ -187,6 +188,10 @@
     }
   }
   function mostrarPin() {
+    if (sesion.pinBloqueado()) {
+      mensaje('PIN bloqueado. Reinicia la sesión de simulación para continuar.');
+      return;
+    }
     pin.value = '';
     el('pin-error').textContent = '';
     el('pin-titulo').textContent = sesion.tienePin()
@@ -248,7 +253,7 @@
       el('respuesta').textContent =
         'Simulación verificada: la relectura coincide para ' + datos().nombre + '.';
       el('copia').textContent =
-        'Se actualizó el respaldo anterior a los cambios; puedes deshacerlos.';
+        'La copia de la primera lectura se conserva durante toda la sesión.';
       el('leer').focus();
     } catch (error) {
       el('pin-error').textContent = error.message;

@@ -1,5 +1,6 @@
 'use strict';
 (function (raiz) {
+  const LIMITE_INTENTOS_PIN = 5;
   function crearSesion(catalogo) {
     const modulos = new Map(Object.entries(catalogo.modulos));
     const estado = new Map();
@@ -10,6 +11,9 @@
       opciones: Object.freeze([]),
     });
     let pin = null;
+    let intentosFallidos = 0;
+    const pinBloqueado = () => intentosFallidos >= LIMITE_INTENTOS_PIN;
+    const mensajeBloqueo = 'PIN bloqueado. Reinicia la sesión de simulación para continuar.';
     const copia = (x) => JSON.parse(JSON.stringify(x));
     const validaPin = (valor) => typeof valor === 'string' && /^[0-9]{6,12}$/.test(valor);
     function especificacion(id) {
@@ -56,12 +60,18 @@
       pin = valor;
     }
     function aplicar(plan, valor) {
-      if (!pin || valor !== pin) throw Error('PIN incorrecto. No se aplicaron cambios.');
+      if (pinBloqueado()) throw Error(mensajeBloqueo);
+      if (!pin) throw Error('PIN incorrecto. Configura primero el PIN de esta simulación.');
+      if (valor !== pin) {
+        intentosFallidos++;
+        if (pinBloqueado()) throw Error(mensajeBloqueo);
+        const restantes = LIMITE_INTENTOS_PIN - intentosFallidos;
+        throw Error('PIN incorrecto. Intentos restantes en esta sesión: ' + restantes + '.');
+      }
       const verificable = previa(plan?.id, plan?.valores);
       if (plan.version !== verificable.version || !verificable.cambios.length)
         throw Error('La vista previa cambió o no hay cambios. Vuelve a revisarla.');
       const e = estado.get(plan.id);
-      e.respaldo = copia(e.actual);
       e.actual = copia(verificable.valores);
       e.version++;
       const releida = leer(plan.id).actual;
@@ -110,6 +120,7 @@
       exportar,
       importar,
       tienePin: () => pin !== null,
+      pinBloqueado,
     });
   }
   if (typeof module === 'object') module.exports = { crearSesion };
