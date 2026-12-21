@@ -482,6 +482,26 @@ function fichaBancoDme(r) {
   panel.append(node('p', 'X60005 también tiene nueve vías. Comprueba las guías de X60001 antes de etiquetar.', 'muted'));
   return panel;
 }
+function bibliotecaBancoDme(variante) {
+  const panel = node('details');
+  panel.append(node('summary', 'Biblioteca de banco · Diagnóstico y tandas'));
+  function ficha(titulo, contenido, fuente) {
+    panel.append(node('strong', titulo), node('p', contenido));
+    if (fuente) panel.append(node('p', fuente, 'muted'));
+  }
+  ficha('Recepción', 'Fotografía la etiqueta de la DME y anota referencia BMW, hardware y software. Guarda los fallos antes de borrarlos. Si solo tienes la centralita, deja pendientes el cuadro, el cambio y la presencia de EWS en el vehículo.');
+  if (variante === 'MS420DS0') {
+    ficha('MS42 · Consulta independiente', 'Confirma la versión leída antes de buscar su definición XDF. Pendiente de prueba física en TITÁN. Mantén separadas las lecturas de MS42 y MS43.', 'MS4X · GPL-3.0 · https://github.com/ms4x-net/ms42');
+  } else if (variante === 'MS430DS0') {
+    ficha('MS43 · Original y calibración', 'Confirma el perfil del BIN. MS4X documenta 430037, 430055, 430056, 430064, 430066 y 430069. Conserva la lectura completa de 512 KiB. La calibración de 64 KiB solo cubre una parte. Contrasta una segunda lectura completa con la primera antes de trabajar en una copia. Si difieren, detente y revisa la lectura.', 'MS4X · Definiciones y documentación GPL-3.0 · https://github.com/ms4x-net/ms43');
+    ficha('330Ci · Conversión a manual', 'Registra la caja montada y el cuadro instalado. En el coche, compara el inventario de DME, EGS, DSC y cuadro con el previo a la conversión. Documenta qué módulos responden y los fallos de comunicación. Una ausencia de respuesta requiere comprobación.');
+    ficha('Tandas · Referencia de telemetría', 'Anota circuito, sesión, neumáticos y condiciones. Compara el mismo tramo en dos registros con unidades y tiempos comprobados. Revisa primero RPM y temperatura de refrigerante. Marca las muestras perdidas. Esta referencia usa SocketCAN y requiere una interfaz compatible.', 'MIT · https://github.com/Kfro89/e46-telemetry');
+  } else {
+    ficha('Identificación pendiente', 'Confirma la familia por diagnóstico para consultar su ficha específica. El modelo del coche y el aspecto del conector son insuficientes.');
+  }
+  panel.append(node('p', 'Guía local de consulta. No descarga archivos, valida mapas ni ejecuta cambios.', 'muted'));
+  return panel;
+}
 function competicionMs43(r) {
   const panel = node('details');
   const aviso = node('p', '', 'muted');
@@ -540,6 +560,7 @@ function competicionMs43(r) {
       ['Inspección del coche', inspeccion.value],
       ['EWS en firmware', 'Sin verificar'],
     ]);
+    ficha.append(node('p', 'Para consultar este BIN completo, busca el XDF de MS' + copia.version + ' de 512 KiB. Comprueba que coincidan versión y tamaño antes de interpretar los mapas.'));
     ficha.append(node('p', 'Copia idéntica al archivo aportado. La huella no acredita que el firmware sea de serie o compatible. Escritura deshabilitada.'));
   }
   function invalidar() {
@@ -593,7 +614,7 @@ function actualizarFichaBanco(s, r) {
   s.fichaBanco.hidden = target.value !== 'banco';
   s.fichaBanco.replaceChildren();
   if (!s.fichaBanco.hidden) {
-    s.fichaBanco.append(fichaBancoDme(r));
+    s.fichaBanco.append(fichaBancoDme(r), bibliotecaBancoDme(r?.variante));
     if (!r?.variante || r.variante === 'MS430DS0') s.fichaBanco.append(competicionMs43(r));
   }
 }
