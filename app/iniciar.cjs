@@ -29,6 +29,7 @@ const ajuste = require('../escritorio/actualizaciones-config.json');
 const projectRoot = path.join(__dirname, '..');
 const uiAssets = Object.freeze({
   'app/actualizaciones-ui.js': 'text/javascript; charset=utf-8',
+  'app/banco-dme.js': 'text/javascript; charset=utf-8',
   'app/averias-taller.js': 'text/javascript; charset=utf-8',
   'escritorio/estilo.css': 'text/css; charset=utf-8',
   'escritorio/fuentes/inter.woff2': 'font/woff2',

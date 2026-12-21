@@ -1,4 +1,15 @@
-# TITÁN Rev 6
+# TITÁN Rev 7 · Candidata de pruebas para PC
+
+Integra el historial de banco y la consulta de tandas por MCP. La instalación de pruebas usa una carpeta y un grupo de Inicio propios. Conserva la instalación anterior. La receta del instalador aún necesita compilación y prueba en Windows.
+
+## Comprobación sin vehículo
+
+1. Ejecuta `node --test pruebas/original-ms43.test.cjs pruebas/agente-tandas.test.cjs pruebas/integracion-rev7.test.cjs` en la raíz.
+2. En la copia preparada abre Taller, selecciona Simulación y destino Banco. En Motor abre Casos de taller y tandas. Usa dos alias distintos para las dos MS43. Guarda un caso ficticio y consúltalo tras reiniciar.
+3. Para analizar registros ya guardados sigue la [guía del perfil de tandas](docs/agente-tandas.md). La consulta de CSV es independiente del historial de fichas de taller y no lee el coche.
+4. Antes de probar el 330Ci registra la referencia de la DME y comprueba el cable y EDIABAS. Comienza solo con identificación y lectura de averías. Si falta respuesta, deja el módulo pendiente. No alimentes la DME tomando como única referencia el dibujo de la aplicación.
+
+El archivo de originales conserva un BIN aportado por el usuario. No extrae el firmware de la DME ni acredita que esté de serie. Las carpetas locales Conocimiento y copias contienen datos privados. Conserva una copia aparte.
 
 TITÁN es un taller local en español para el BMW 330Ci E46 de 2001 (motor M54B30, DME MS43). El repositorio contiene el código de TITÁN y datos de prueba, **no software, controladores ni firmware de BMW**.
 
