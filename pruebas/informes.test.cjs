@@ -262,6 +262,7 @@ test('D1 es solo interpretación declarada: serie, inmo-off y sin-dato', async (
   const informes = instancia(t);
   const runs = [];
   for (const [valor, modo, evidencia, contradiccion] of [
+    ['serie','demo','serie',false],
     ['serie','demo','inmo-off',true],
     ['inmo-off','demo','serie',true],
     ['sin-dato','demo','inmo-off',false],
@@ -273,7 +274,12 @@ test('D1 es solo interpretación declarada: serie, inmo-off y sin-dato', async (
       ejecutar: async (solicitud) => {
         trabajos.push(solicitud.modulo + ':' + solicitud.accion);
         assert.equal(Object.hasOwn(solicitud,'inmovilizador'),false);
-        if (solicitud.modulo === 'ews') throw Error('Sin respuesta del módulo simulado.');
+        if (solicitud.modulo === 'ews') {
+          if (valor === 'serie' && evidencia === 'serie')
+            return { ...solicitud, identidad: {ID_BMW_NR:'7770001'},
+              copia: {sha256:'f'.repeat(64)} };
+          throw Error('Sin respuesta del módulo simulado.');
+        }
         const base = { ...solicitud };
         return solicitud.accion === 'identificar'
           ? { ...base, identidad: { ID_BMW_NR: '1234567' }, perfilInmovilizadorSimulado:evidencia }
@@ -288,7 +294,7 @@ test('D1 es solo interpretación declarada: serie, inmo-off y sin-dato', async (
     assert.equal(dato.inmovilizador.valor, valor);
     assert.equal(dato.inmovilizador.contradiccion, contradiccion);
     assert.equal(dato.inmovilizador.ewsNoAplica, valor === 'inmo-off');
-    assert.equal(dato.modulos[1].estado, 'sin respuesta');
+    assert.equal(dato.modulos[1].estado, valor === 'serie' && evidencia === 'serie' ? 'parcial' : 'sin respuesta');
     assert.deepEqual(dato.modulos[0].averias.map(f=>f.esperableInmoOff),[valor==='inmo-off',false]);
     const generado = informes.vehiculo(dato);
     const html = informes.leer(generado.html).toString('utf8');
