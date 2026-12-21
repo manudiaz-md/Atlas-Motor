@@ -843,6 +843,9 @@ button.warning {
   }
 }
 @media (max-width: 460px) {
+  .rotulo-centralita {
+    display: none;
+  }
   .car-map {
     grid-template-columns: minmax(0, 1fr) minmax(20px, 20%) minmax(0, 1fr);
     gap: 8px;

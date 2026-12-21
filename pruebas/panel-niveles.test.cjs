@@ -37,9 +37,15 @@ test('las dos páginas muestran Panel Rev 5 solo en HTTP 127.0.0.1',()=>{
 
 test('menú principal en orden y reprogramación exclusivamente informativa',()=>{
  const nav=panel.match(/<nav class="module-nav"[^>]*>[\s\S]*?<\/nav>/)[0];
- a.deepEqual([...nav.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)].map(m=>m.slice(1)),[
-  ['#motor','Motor M54B30'],['#cuadro','Cuadro'],['#dsc','Frenos'],['#clima','Climatización'],['#luces','Luces'],
-  ['#confort','Confort'],['#airbag','Airbag'],['#ews','Inmovilizador']
+ a.deepEqual([...nav.matchAll(/<a href="([^"]+)">(.*?)<\/a>/g)].map(m=>[m[1],m[2].replace(/<[^>]+>/g, "")]),[
+  ['#motor','Motor M54B30 · centralita MS43'],
+  ['#cuadro','Cuadro · IKE'],
+  ['#dsc','Frenos · DSC MK60'],
+  ['#clima','Climatización · IHKA'],
+  ['#luces','Luces · LSZ'],
+  ['#confort','Confort · GM5'],
+  ['#airbag','Airbag · MRS'],
+  ['#ews','Inmovilizador · EWS']
  ]);
  const coding=panel.match(/<section id="codificacion"[\s\S]*?<\/section>/)[0];
  a.match(coding,/href="\/paginas\/codificacion\.html"/);a.doesNotMatch(coding,/<(?:button|form|script)\b/);

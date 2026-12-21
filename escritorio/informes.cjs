@@ -296,8 +296,7 @@ function prepararVehiculo(entrada, ahora, cambiosPrevios = []) {
 
   for (const [i, m] of ms.entries()) {
     const nombre = limpiar(m.nombre ?? m.id) || 'Módulo ' + (i + 1);
-    const nombreResumen =
-      m.id === 'motor' ? 'Motor M54B30' : m.id === 'confort' ? 'Confort' : nombre;
+    const nombreResumen = m.id === 'motor' ? 'Motor M54B30' : nombre;
     const situacion = estado(m.estado);
     if (m.id === 'ews' && inmovilizador.ewsNoAplica) {
       pendientes.push(nombre + ': No aplica: coche con Inmo off.');
@@ -411,7 +410,7 @@ function prepararVehiculo(entrada, ahora, cambiosPrevios = []) {
           ' en ' +
           nombreResumen +
           (m.id === 'confort' && averias.length === 1 && partes.has('intermitente')
-            ? ' (GM5/ZKE5, intermitente)'
+            ? ' (intermitente)'
             : estados.length
               ? ' (' + estados.join(', ') + ')'
               : ''),

@@ -80,10 +80,21 @@ test('informe de vehículo en HTML y PDF protege sesión y no expone bastidor ni
   const { root, post, home } = await prueba(t);
   const catalogo = JSON.parse(home.match(/id="rev6-catalog">([^<]+)/)[1]);
   const nombres = new Map(catalogo.map(({ id, nombre }) => [id, nombre]));
-  assert.equal(nombres.get('motor'), 'Motor M54B30 · centralita MS43');
-  assert.equal(nombres.get('dsc'), 'Frenos · DSC MK60');
-  assert.equal(nombres.get('luces'), 'Luces · LSZ');
-  assert.match(home, /data-map-module="motor"[^>]*><span>Motor M54B30<\/span>/);
+  assert.deepEqual(Object.fromEntries(nombres), {
+    motor: 'Motor M54B30 · centralita MS43',
+    cuadro: 'Cuadro · IKE',
+    dsc: 'Frenos · DSC MK60',
+    clima: 'Climatización · IHKA',
+    luces: 'Luces · LSZ',
+    confort: 'Confort · GM5',
+    airbag: 'Airbag · MRS',
+    ews: 'Inmovilizador · EWS',
+  });
+  for (const [id, nombre] of nombres) {
+    const mapa = home.match(new RegExp('data-map-module="' + id + '"[^>]*>(.*?)<small>'))?.[1];
+    assert.equal(mapa?.replace(/<[^>]+>/g, ''), nombre, id);
+  }
+  assert.match(home, /Motor M54B30<wbr><span class="rotulo-centralita"> · centralita MS43/);
   assert.equal((await post('/informes/vehiculo', { modo: 'fisico' })).status, 403);
   assert.equal(
     (await post('/informes/vehiculo', { modo: 'fisico', confirmado: true, tension: 12.1 })).status,
@@ -144,7 +155,7 @@ test('informe de vehículo en HTML y PDF protege sesión y no expone bastidor ni
   );
   assert.match(
     principal,
-    /2 averías en Motor M54B30 \(1 estática, 1 intermitente\) · 1 avería en Confort \(GM5\/ZKE5, intermitente\) · 4 de 8 módulos leídos · 2 lecturas parciales · 2 sin respuesta/,
+    /2 averías en Motor M54B30 \(1 estática, 1 intermitente\) · 1 avería en Confort · GM5 \(intermitente\) · 4 de 8 módulos leídos · 2 lecturas parciales · 2 sin respuesta/,
   );
   assert.match(
     principal,
@@ -200,7 +211,7 @@ test('informe de vehículo en HTML y PDF protege sesión y no expone bastidor ni
   assert.equal(copiaRepetida.sha256, huella);
   assert.doesNotMatch(principal, /falta confirmar ALL_BLOCKS/);
   for (const [nombre, referencia] of [
-    ['Cuadro', 'KOMBI46'],
+    ['Cuadro · IKE', 'KOMBI46'],
     ['Frenos · DSC MK60', 'DSC_MK60'],
     ['Climatización · IHKA', 'IHKA46'],
   ]) {
