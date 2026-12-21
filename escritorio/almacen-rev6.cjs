@@ -493,7 +493,41 @@ function makeStore({ root = pathRoot, clock = Date.now } = {}) {
       return false;
     }
   }
+  // El BIN aportado no es la copia JSON de identificación. Nunca reemplazar una lectura.
+  function conservarOriginalDme(bytes) {
+    if (!Buffer.isBuffer(bytes) || bytes.length !== 524288)
+      throw Error('Se requiere una lectura completa de 512 KiB.');
+    const version = bytes.subarray(0x70042, 0x70048).toString('latin1');
+    if (!['430037', '430055', '430056', '430064', '430066', '430069'].includes(version))
+      throw Error('Cabecera MS43 no reconocida.');
+    const huella = sha(bytes);
+    const dir = folder(['copias', 'Originales MS43'], true);
+    const nombre = huella + '.bin';
+    const file = path.join(dir, nombre);
+    let existente = false;
+    let fd;
+    try {
+      fd = fs.openSync(file, 'wx', 0o600);
+    } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+      existente = true;
+    }
+    if (!existente) {
+      try {
+        fs.writeFileSync(fd, bytes);
+        fs.fsyncSync(fd);
+      } finally {
+        fs.closeSync(fd);
+      }
+    }
+    const st = fs.lstatSync(file);
+    if (!st.isFile() || st.isSymbolicLink() || st.nlink !== 1 || st.size !== bytes.length ||
+        !fs.readFileSync(file).equals(bytes))
+      throw Error('No se pudo verificar el original.');
+    return { sha256: huella, version, existente, archivo: 'copias/Originales MS43/' + nombre };
+  }
   return {
+    conservarOriginalDme,
     guardarCopia,
     verificarCopia,
     guardarAverias,
