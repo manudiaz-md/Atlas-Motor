@@ -482,6 +482,86 @@ function fichaBancoDme(r) {
   panel.append(node('p', 'X60005 también tiene nueve vías. Comprueba las guías de X60001 antes de etiquetar.', 'muted'));
   return panel;
 }
+function casosBancoDme(variante) {
+  const panel = node('details');
+  const modo = currentMode();
+  panel.append(node('summary', 'Casos de taller y tandas · ' + (modo === 'demo' ? 'Simulación' : 'Taller')));
+  panel.append(node('p', 'Usa siempre los mismos alias, por ejemplo 330Ci y DME-2. Evita nombres, matrículas y bastidores. Los datos se guardan en este equipo. Cada alta añade una ficha independiente.'));
+  function campo(titulo, opciones, limite, ejemplo) {
+    const label = node('label', titulo + ' ');
+    const el = node(opciones ? 'select' : limite > 100 ? 'textarea' : 'input');
+    if (opciones) for (const valor of opciones) el.append(node('option', valor));
+    else { el.maxLength = limite; el.placeholder = ejemplo; }
+    label.append(el);
+    panel.append(label);
+    return el;
+  }
+  const familia = campo('Familia', ['Selecciona', 'MS42', 'MS43']);
+  if (['MS420DS0', 'MS430DS0'].includes(variante)) {
+    familia.value = variante.slice(0, 4);
+    familia.disabled = true;
+  }
+  const coche = campo('Alias del coche', null, 40, '330Ci');
+  const unidad = campo('Alias de la centralita', null, 40, 'DME-2');
+  const busca = campo('Buscar en el historial', null, 80, 'VANOS, circuito, confirmado…');
+  const lista = node('div');
+  const aviso = node('p');
+  aviso.setAttribute('role', 'status');
+  let revision = 0;
+  function base() {
+    if (modo !== currentMode()) throw Error('Vuelve a abrir la ficha en el modo actual.');
+    if (!['MS42', 'MS43'].includes(familia.value)) throw Error('Selecciona MS42 o MS43.');
+    return { modo, familia: familia.value, coche: coche.value.trim(), unidad: unidad.value.trim() };
+  }
+  function limpiar() { revision++; lista.replaceChildren(); }
+  for (const el of [familia, coche, unidad, busca]) el.addEventListener('input', limpiar);
+  async function consultar() {
+    limpiar();
+    const id = revision;
+    try {
+      const r = await post('/banco/casos', { ...base(), busca: busca.value });
+      if (id !== revision || modo !== currentMode()) return;
+      lista.append(node('p', 'Coincidencias · ' + r.total + ' (hasta 50 recientes). Archivos no verificables · ' + r.omitidos));
+      for (const c of r.casos) {
+        const detalle = node('details');
+        detalle.append(node('summary', [new Date(c.fecha).toLocaleString('es-ES'), c.coche, c.familia, c.unidad, c.tipo, c.estado].join(' · ')));
+        appendDL(detalle, [['Situación', c.contexto], ['Actuación', c.accion], ['Resultado', c.resultado]]);
+        lista.append(detalle);
+      }
+    } catch (e) { if (id === revision) lista.append(node('p', e.message)); }
+  }
+  panel.append(node('p', 'Deja los alias vacíos para consultar toda la familia. Los estados los indica el técnico.'), button('Consultar historial', consultar, true), lista, node('h4', 'Nuevo caso'));
+  const tipo = campo('Trabajo', ['Diagnóstico', 'Reparación', 'Puesta a punto', 'Tanda']);
+  const estado = campo('Resultado según el técnico', ['Pendiente', 'Confirmado', 'Descartado']);
+  const contexto = campo('Situación inicial', null, 250, 'Síntomas, códigos o circuito y condiciones');
+  const accion = campo('Actuación', null, 250, 'Prueba realizada o cambio entre tandas');
+  const resultado = campo('Resultado y evidencias', null, 300, 'Medición antes y después, unidades o prueba pendiente');
+  const guardar = button('Añadir al historial', async () => {
+    const campos = [coche, unidad, tipo, estado, contexto, accion, resultado];
+    try {
+      const datos = base();
+      if (campos.some(el => !el.value.trim())) throw Error('Completa ambos alias y los tres campos del caso.');
+      guardar.disabled = true;
+      for (const el of campos) el.disabled = true;
+      const fijo = familia.disabled;
+      familia.disabled = true;
+      try {
+        await post('/banco/casos/guardar', { ...datos, tipo: tipo.value, estado: estado.value,
+          contexto: contexto.value, accion: accion.value, resultado: resultado.value });
+      } finally { familia.disabled = fijo; }
+      aviso.textContent = 'Caso guardado · ' + datos.coche + ' · ' + datos.unidad;
+      contexto.value = accion.value = resultado.value = busca.value = '';
+      estado.selectedIndex = 0;
+      await consultar();
+    } catch (e) { aviso.textContent = e.message; }
+    finally {
+      guardar.disabled = false;
+      for (const el of campos) el.disabled = false;
+    }
+  });
+  panel.append(guardar, aviso);
+  return panel;
+}
 function bibliotecaBancoDme(variante) {
   const panel = node('details');
   panel.append(node('summary', 'Biblioteca de banco · Diagnóstico y tandas'));
@@ -614,7 +694,7 @@ function actualizarFichaBanco(s, r) {
   s.fichaBanco.hidden = target.value !== 'banco';
   s.fichaBanco.replaceChildren();
   if (!s.fichaBanco.hidden) {
-    s.fichaBanco.append(fichaBancoDme(r), bibliotecaBancoDme(r?.variante));
+    s.fichaBanco.append(fichaBancoDme(r), bibliotecaBancoDme(r?.variante), casosBancoDme(r?.variante));
     if (!r?.variante || r.variante === 'MS430DS0') s.fichaBanco.append(competicionMs43(r));
   }
 }
