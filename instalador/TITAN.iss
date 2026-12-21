@@ -16,10 +16,14 @@
  #error El ejecutable de lanzador no existe.
 #endif
 
+#ifndef VersionTITAN
+ #define VersionTITAN "6.0"
+#endif
+
 [Setup]
 AppId={{0095B88F-B9DF-49E7-A207-9A96AA3E9F20}
 AppName=TITAN
-AppVersion=6.0
+AppVersion={#VersionTITAN}
 AppPublisher=TITAN, proyecto personal
 DefaultDirName={localappdata}\Programs\TITAN
 DefaultGroupName=TITAN
@@ -43,6 +47,13 @@ Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 Name: "agente"; Description: "Añadir también un acceso a TITÁN Agente"; Flags: unchecked
 
 [Files]
+Source: "{#Staging}\app\actualizaciones-ui.js"; DestDir: "{app}\app"; Flags: ignoreversion
+Source: "{#Staging}\escritorio\actualizador.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
+Source: "{#Staging}\escritorio\actualizador-win.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
+Source: "{#Staging}\escritorio\firma-actualizador.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
+Source: "{#Staging}\escritorio\credencial-actualizador.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
+Source: "{#Staging}\escritorio\actualizaciones-config.json"; DestDir: "{app}\escritorio"; Flags: ignoreversion
+Source: "{#Staging}\escritorio\actualizador-copia.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\Primeros pasos.html"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Staging}\Primeros pasos.pdf"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Staging}\docs\primeros-pasos.md"; DestDir: "{app}\docs"; Flags: ignoreversion

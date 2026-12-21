@@ -1,0 +1,16 @@
+# Actualizaciones firmadas de TITÁN
+
+Este canal es independiente del repositorio público Atlas-Motor. Nunca publica en un repositorio público. La instalación normal, los programas BMW y el funcionamiento offline no dependen de este canal.
+
+## Preparación privada del canal
+
+1. Crea una vez un par Ed25519 en una carpeta **privada y fuera del repositorio**, con `node herramientas/firmar-version.cjs --generar-claves CARPETA_PRIVADA`. En Windows la carpeta debe estar bajo un perfil con ACL privada; no copies la llave privada a staging, al servidor de publicación ni a GitHub.
+2. En un staging limpio, añade a `escritorio/actualizaciones-config.json` la versión semántica, el identificador `propietario/repositorio` privado y el PEM público SPKI. El repositorio de código no publica ni trae una clave activa por defecto. El PEM se integra al compilar: no hay ruta web para cambiarlo. `node herramientas/publicar-version.cjs --compilar VERSION STAGING LANZADOR SALIDA ISCC.exe` invoca el manifiesto fijo solo TITÁN con el compilador Inno Setup admitido; no descarga ni ejecuta el instalador.
+3. Firma el instalador `TITAN-X.Y.Z-windows-x64.exe` con `node herramientas/firmar-version.cjs VERSION INSTALADOR CLAVE_PRIVADA_PEM CARPETA_SALIDA`. Produce `manifiesto.json` y `manifiesto.ed25519`. El manifiesto firma la versión, el nombre, tamaño y SHA-256 exactos del único instalador.
+4. Si el destino es privado y tiene etiqueta exacta preexistente, `node herramientas/publicar-version.cjs PROPIETARIO/REPO VERSION CARPETA_RELEASE CLAVE_PUBLICA_PEM --publicar` verifica de nuevo los archivos y consulta la privacidad antes de crear la release. No publica el ZIP completo ni software BMW. Revisa antes de ejecutar el comando. No enviar la clave privada ni el token.
+
+## Ajustes en TITÁN
+
+En el Administrador de credenciales de Windows se usa una credencial genérica llamada `TITAN Actualizaciones PROPIETARIO/REPO`, con token de lectura del repositorio privado como contraseña. No se registra ni guarda el token en archivos. En Ajustes, pulsa **Buscar actualizaciones**, revisa versión y cambios y pulsa **Descargar y verificar** para autorizar la descarga. El código vuelve a consultar la privacidad; no envía el token a la CDN ni sigue redirecciones arbitrarias. El staging fuera del programa solo se crea tras firma y huella correctas.
+
+**Bloqueo deliberado:** la instalación automática y la vuelta a la versión anterior todavía están deshabilitadas en Windows. En dos árboles ficticios se comprobó la copia validada, la conservación de datos nuevos, el rechazo a un respaldo alterado y la recuperación de un intercambio interrumpido. El motor de actualización se probó con arranque y rollback simulados. Falta integrar y verificar en Windows 11 una recuperación externa que espere al lanzador y al servidor exactos, compruebe que no hay trabajos ni conexión de diagnóstico, ejecute solo el instalador local verificado, y confirme por un desafío local que ha arrancado la **versión esperada**. También queda por comprobar cómo revertir los metadatos de desinstalación de Inno. Hasta entonces no basta con que coincidan el paquete y la firma. Los trabajos ocupados, la velocidad no nula y el estado incierto se rechazan.
