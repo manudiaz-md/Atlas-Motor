@@ -64,3 +64,24 @@ test('C: una reproducción no autoriza escribir y la vuelta a la versión demo r
  const restored=(await std('versiones')).result.versionesSimuladas.at(-1);
  a.equal(restored.estado,0);a.equal(restored.modulo,'motor');a.equal(restored.origen,'simulado');
 });
+
+test('la reproducción local no aprueba, no ejecuta ni altera una propuesta', async t => {
+  const {std,panel,adelantar}=await fixture(t);
+  const propuesta=(await std('preparar-plan',{pasos:[{tipo:'codificacion',modulo:'cuadro'},{tipo:'adaptacion',modulo:'motor'}]})).result;
+  a.equal(propuesta.estado,'propuesto');
+  const id=propuesta.id;
+  a.equal((await std('simular-plan-guardado',{id})).status,409);
+  a.equal((await panel('virtual',{accion:'caso',id:'vanos'})).status,200);
+  a.equal((await std('simular-plan-guardado',{id,pin:'635819'})).status,400);
+  a.equal((await std('simular-plan-guardado',{id},cred.consulta,'/agente/consulta')).status,403);
+  a.equal((await std('preparar-plan',{pasos:[{tipo:'codificacion',modulo:'ews'}]})).status,409);
+  const replay=await std('simular-plan-guardado',{id});
+  a.equal(replay.status,200,JSON.stringify(replay));
+  a.equal(replay.result.ejecutado,false);
+  a.equal(replay.result.aprobado,false);
+  a.equal(replay.result.pasos[0].resultado,'datos-pendientes');
+  a.equal(replay.result.pasos[1].evidencia.identificacion,true);
+  a.deepEqual((await std('estado-operacion',{id})).result,propuesta);
+  adelantar(Date.parse(propuesta.expira));
+  a.equal((await std('simular-plan-guardado',{id})).status,409);
+});

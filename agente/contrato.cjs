@@ -107,6 +107,11 @@ const tools = [
     true,
   ),
   t(
+    'simular-plan-guardado',
+    'Revisa una propuesta contra la captura simulada ya cargada, sin ejecutar ni aprobar.',
+    schema({ id }),
+  ),
+  t(
     'estado-operacion',
     'Consulta el estado de una propuesta. No aprueba ni ejecuta.',
     schema({ id }),
@@ -288,4 +293,36 @@ function valid(s, v) {
     );
   return false;
 }
+prompts.push(
+  ...[
+    [
+      'diagnostico-completo',
+      'Diagnóstico completo',
+      'Revisa solo el expediente y las lecturas guardadas. Separa módulos identificados, averías leídas y módulos sin datos. Distingue evidencia aportada de simulación. No inicies lecturas ni informes nuevos.',
+    ],
+    [
+      'revisar-averias-modulo',
+      'Revisar averías de un módulo',
+      'Pide el módulo si no consta. Lee la evidencia guardada de ese módulo. Separa ausencia de lectura de cero averías, y hallazgos de hipótesis. No borres averías.',
+    ],
+    [
+      'preparar-codificacion-modulo',
+      'Preparar codificación de un módulo',
+      'Describe una propuesta de configuración ordinaria de un solo módulo. Exige referencia exacta y copia comprobada o marca datos pendientes. Excluye seguridad e inmovilizador. Solo simula contra una captura guardada; no ejecutes cambios.',
+    ],
+    [
+      'comparar-informe-anterior',
+      'Comparar con el informe anterior',
+      'Compara solo dos informes ya disponibles de procedencia, módulo y alcance equivalentes. Si falta uno, pide que la persona lo aporte sin datos identificativos. No vuelvas a leer el coche para completar la comparación.',
+    ],
+  ].map(([name, title, description]) => ({
+    name,
+    title,
+    description,
+    arguments: [],
+    texto:
+      description +
+      ' No apruebes ni ejecutes operaciones. La aprobación corresponde exclusivamente a la persona en el panel local; nunca solicites el PIN.',
+  })),
+);
 module.exports = { tools, resources, instructions, chatTools, chatResources, prompts, valid };

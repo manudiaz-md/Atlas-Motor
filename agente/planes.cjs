@@ -553,6 +553,16 @@ function crearMotor({
       activo = null;
     }
   }
-  return Object.freeze({ preparar, listar, estado, aprobar, pinEstado });
+  function propuesta(id) {
+    const plan = planes.get(id);
+    const actual = clock();
+    return plan &&
+      plan.estado === 'propuesto' &&
+      Number.isFinite(actual) &&
+      Math.max(actual, ultimoTiempo) < plan.expira
+      ? snapshot(plan)
+      : null;
+  }
+  return Object.freeze({ preparar, listar, estado, propuesta, aprobar, pinEstado });
 }
 module.exports = { crearMotor };

@@ -397,6 +397,37 @@ function createAgent({
         ? { traduccion: x, alcance: 'orientativa; no es diagnóstico' }
         : { mensaje: 'Sin traducción concluyente en el glosario.', alcance: 'orientativa' };
     }
+    if (name === 'simular-plan-guardado') {
+      const plan = motor.propuesta(args.id);
+      if (!plan) throw err(409, 'No hay una propuesta vigente sin iniciar.');
+      const captura = virtual.resumen();
+      if (!captura.disponible || captura.origen !== 'simulado')
+        throw err(409, 'Carga primero una captura de diagnóstico simulada y validada.');
+      return {
+        modo: 'simulacion',
+        estado: 'revision-de-evidencia',
+        ejecutado: false,
+        aprobado: false,
+        pasos: plan.pasos.map(({ indice, tipo, modulo }) => {
+          const dato = captura.modulos.find((fila) => fila.modulo === modulo);
+          const evidencia = {
+            identificacion: dato?.identificado === true,
+            averiasConsultadas: Number.isInteger(dato?.averias),
+            copiaDeclarada: (dato?.copias ?? 0) > 0,
+          };
+          return {
+            indice,
+            tipo,
+            modulo,
+            evidencia,
+            resultado: Object.values(evidencia).every(Boolean)
+              ? 'datos-presentes'
+              : 'datos-pendientes',
+          };
+        }),
+        nota: 'La captura es simulada. La presencia de datos no verifica una acción ni acredita una copia para escribir. No se ha ejecutado ningún paso.',
+      };
+    }
     if (name === 'estado-operacion') return motor.estado(args.id);
     if (name === 'preparar-plan') return motor.preparar(verificarVersion(args.pasos));
     if (name.startsWith('preparar-'))
