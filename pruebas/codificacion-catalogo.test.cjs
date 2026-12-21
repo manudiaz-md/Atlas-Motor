@@ -4,6 +4,12 @@ const test = require('node:test');
 const { createHash } = require('node:crypto');
 const { marcos, preferencias, diccionario } = require('../herramientas/codificacion-catalogo.cjs');
 const catalogo = require('../paginas/codificacion-catalogo.js');
+const referencia = require('../docs/fichas/codificacion-preferencias-e46.json');
+
+test('la copia de navegador coincide con los metadatos de docs', () => {
+  assert.deepEqual(catalogo, referencia);
+  assert.match(catalogo.huellaInventario, /^[a-f0-9]{64}$/);
+});
 
 const word = (n) => Buffer.from([n & 255, n >>> 8]);
 const str = (v) => Buffer.from(v + '\0', 'ascii');

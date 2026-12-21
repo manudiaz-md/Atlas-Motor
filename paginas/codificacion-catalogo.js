@@ -4,6 +4,7 @@
   const catalogo = {
     "formato": "titan-preferencias-e46/1",
     "recuentoInventario": 153,
+    "huellaInventario": "4a9a0223c743ed4062db1d3c24f2c69b7c6dbb3c5c8d94c949da5cfe46b1536f",
     "fuentes": {
       "SWTFSW06.DAT": "572873487e0c8f9df2aaeec61c553e711fde66fc4c45d04bfa2b08f471c4dec8",
       "SWTPSW06.DAT": "614b858f0750df12fe43974ba5ae56011c5d25d92b34494032b08590211642ea",
@@ -272,7 +273,7 @@
         ]
       }
     },
-    "huella": "384c65c1b0bb09d993096ff5a4619089611fd99b24e6978d260b28b88ba86d9b"
+    "huella": "2b425d1b9b75a938cf28917a82c8a6ec4b0dfebb408d9c3a9757b50379666354"
   };
   if (typeof module === 'object') module.exports = catalogo;
   else raiz.TitanCatalogoCodificacion = catalogo;
