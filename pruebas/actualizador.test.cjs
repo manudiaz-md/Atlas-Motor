@@ -204,3 +204,38 @@ test('si la aplicación anterior existe, solicita su restauración con cita sepa
   );
   assert.equal(x.restored.length, 1);
 });
+
+test('Ajustes rechaza firma ausente o de otra clave antes de descargar o preparar', async (t) => {
+  const { once } = require('node:events');
+  const iniciar = require('../app/iniciar.cjs');
+  for (const opciones of [{ noSig: true }, { badKey: true }]) {
+    const x = setup(opciones);
+    const server = iniciar({
+      ventanaNativa: true,
+      actualizador: x.a,
+      runCatalog: () => assert.fail('Hardware no autorizado'),
+    });
+    t.after(() => new Promise((resolve) => server.close(resolve)));
+    if (!server.listening) await once(server, 'listening');
+    const url = 'http://127.0.0.1:' + server.address().port;
+    const home = await (await fetch(url)).text();
+    const key = JSON.parse(home.match(/id="rev6-session">([^<]+)/)[1]);
+    const post = (accion, body) =>
+      fetch(url + '/actualizaciones/' + accion, {
+        method: 'POST',
+        headers: {
+          Origin: url,
+          'X-Session': key,
+          ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+    assert.equal((await post('buscar')).status, 200);
+    const result = await post('preparar', { version: V });
+    assert.equal(result.status, 503);
+    assert.equal((await result.json()).codigo, 'firma');
+    assert.equal(x.stages.size, 0);
+    assert.ok(!x.calls.some((c) => c.url.endsWith('/30')));
+    assert.equal(await x.platform.readPending(), null);
+  }
+});

@@ -59,3 +59,38 @@ test('si se interrumpe el intercambio antes de colocar la candidata, repone el Ã
   );
   assert.equal(await a.recuperarIntercambio(), false);
 });
+
+test('rollback conserva copias, informes y datos ficticios externos si el respaldo falla y si se restaura', async (t) => {
+  const { root, data, a } = await caso(t);
+  const external = path.join(path.dirname(root), 'datos del coche ficticios.json');
+  const copias = path.join(root, 'copias'),
+    informes = path.join(root, 'informes');
+  const files = [path.join(copias, 'motor.json'), path.join(informes, 'revision.html'), external];
+  await fs.mkdir(copias);
+  await fs.mkdir(informes);
+  const bytes = [
+    Buffer.from('copia anterior'),
+    Buffer.from('informe anterior'),
+    Buffer.from('datos ficticios externos'),
+  ];
+  for (const [i, file] of files.entries()) await fs.writeFile(file, bytes[i]);
+  const backupId = await a.backup({ version: '1.0.0' });
+  const respaldo = path.join(data, 'Respaldos', backupId, 'app', 'TITAN.exe');
+  await fs.writeFile(path.join(root, 'TITAN.exe'), 'candidata ficticia rota');
+  bytes[0] = Buffer.from('copia posterior');
+  bytes[1] = Buffer.from('informe posterior');
+  for (const i of [0, 1]) await fs.writeFile(files[i], bytes[i]);
+  const anterior = await fs.readFile(respaldo);
+  await fs.writeFile(respaldo, 'alteraciÃ³n');
+  await assert.rejects(a.restore({ backupId, version: '1.0.0' }), /no coincide/);
+  assert.deepEqual(await Promise.all(files.map((file) => fs.readFile(file))), bytes);
+  assert.equal(await fs.readFile(path.join(root, 'TITAN.exe'), 'utf8'), 'candidata ficticia rota');
+  await fs.writeFile(respaldo, anterior);
+  const r = await a.restore({ backupId, version: '1.0.0' });
+  assert.deepEqual(await Promise.all(files.map((file) => fs.readFile(file))), bytes);
+  assert.deepEqual(await fs.readFile(path.join(root, 'TITAN.exe')), anterior);
+  assert.equal(
+    await fs.readFile(path.join(r.conservado, 'TITAN.exe'), 'utf8'),
+    'candidata ficticia rota',
+  );
+});
