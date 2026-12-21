@@ -7,6 +7,48 @@
 <a href="/#banco">← TITÁN PC · Banco de pruebas</a>
 <h1>Virtual Dyno</h1>
 <p>Curvas de par y potencia en el tramo común de las lanzadas. Análisis local de solo lectura para banco de rodillos.</p>
+<style>
+#transmision label{display:grid;gap:4px;font-size:14px;color:#c6d9ee}#transmision input:not([type=checkbox]),#transmision select{padding:9px;background:#0b1727;color:white;border:1px solid #416282;border-radius:6px;min-width:0;width:100%;margin:0;font:inherit;box-sizing:border-box}
+#transmision .campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px;margin:12px 0}
+#transmision .grupo{display:grid;grid-template-columns:2fr 1fr 2fr auto;align-items:end;gap:9px;margin:8px 0}
+#transmision .grupo button{margin:0}#transmision table{border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums;width:100%}#transmision td,#transmision th{border-bottom:1px solid #34516a;text-align:right;padding:8px}#transmision td:first-child,#transmision th:first-child{text-align:left}#transmision summary{color:#61e0ca}#transmision .primario{background:#61e0ca;color:#061a21}#transmision .aviso{color:#ffcb78}#transmision details{padding:14px}#tx-tabla{overflow:auto}#transmision input[type=checkbox]{width:auto}#transmision .check{display:block}
+@media(max-width:640px){#transmision .grupo{grid-template-columns:2fr 1fr}#transmision{padding:12px}}
+</style>
+<details id="transmision"><summary>Simulador de transmisión · Caja, diferencial y neumático</summary>
+<p>Grupo instalado sin confirmar. Los valores iniciales son ejemplos editables. Comprueba las relaciones de la caja y la medida trasera antes de interpretar una simulación.</p>
+<h2>Grupos disponibles</h2><div id="tx-grupos"></div>
+<button id="tx-add" class="primario">+ Añadir diferencial</button>
+<button id="tx-save">Guardar configuración JSON</button>
+<label>Recuperar configuración<input id="tx-load" type="file" accept=".json"></label>
+<p><small>La relación y el bloqueo se registran por separado. El modelo calcula par total en el eje motriz. No predice reparto entre ruedas, agarre, compatibilidad del montaje ni tiempos de aceleración.</small></p>
+<h2>Caja y ruedas traseras</h2>
+<label>Relaciones desde primera, separadas por espacios<input id="tx-caja" value="4,21 2,49 1,66 1,24 1,00"></label>
+<div class="campos">
+<label>Ancho · mm<input id="tx-ancho" value="225"></label><label>Perfil · %<input id="tx-perfil" value="45"></label><label>Llanta · pulgadas<input id="tx-llanta" value="17"></label>
+<label>Rodadura medida · m<input id="tx-medida" placeholder="Opcional"></label>
+<label>RPM de comparación<input id="tx-rpm" value="4000"></label>
+<label>Par motor · Nm<input id="tx-par" value="250"></label>
+<label>Rendimiento · %<input id="tx-ef" value="100"></label></div>
+<p><small>Con 100 % el cálculo es ideal, sin pérdidas. La rodadura medida prevalece sobre la geometría nominal. No se calcula la velocidad máxima real.</small></p>
+<button id="tx-run" class="primario">Calcular y comparar</button>
+<output id="tx-aviso" class="aviso" role="status"></output>
+<div id="tx-result" hidden>
+<p id="tx-resumen"></p>
+<div class="campos"><label>Grupo A<select id="tx-a"></select></label><label>Grupo B<select id="tx-b"></select></label>
+<label>Marcha<select id="tx-marcha"></select></label></div>
+<p id="tx-delta" class="accent"></p>
+<div id="tx-tabla"></div>
+<small>RPM tras subir una marcha a velocidad constante. La caída depende del escalonamiento de la caja y es igual para ambos grupos.</small>
+<div class="campos"><label>Gráfico<select id="tx-eje"><option>Velocidad por régimen · km/h</option><option>Par en eje por régimen · Nm</option></select></label></div>
+<svg id="tx-chart" role="img" aria-label="Comparación de desarrollos" viewBox="0 0 820 310"></svg>
+<output id="tx-fuente"></output>
+<p><small>Verde · A &nbsp; / &nbsp; Ámbar · B &nbsp; / &nbsp; Eje horizontal · RPM. Para usar la curva de par de Virtual Dyno carga una serie en la sección de lanzadas.</small></p>
+<details><summary>Estimar la relación a partir de una grabación del PC</summary>
+<p>Usa un tramo ya grabado con la marcha seleccionada arriba, tiempo, RPM de motor y velocidad en km/h. Mínimo 10 muestras en 5 s o más. Evita tramos con cambios, patinamiento o convertidor sin bloquear. Los márgenes son criterios de TITÁN. El resultado orienta y no identifica el tipo de bloqueo.</p>
+<label class="check"><input type="checkbox" id="tx-fijo"> Confirmo marcha fija y transmisión acoplada sin deslizamiento.</label>
+<label>Registro de diagnosis CSV<input id="tx-file" type="file" accept=".csv"></label>
+<button id="tx-detect">Estimar grupo</button><output id="tx-estimacion" class="aviso"></output>
+</details></div></details>
 <details open><summary>Guía de lanzada y grabación en PC</summary>
 <p><b>Prueba básica del PC · 30 segundos.</b> En parado, con ventilación adecuada y al ralentí estable, comprueba que las muestras llegan sin interrupciones. Guarda y abre el CSV. Es una prueba de conexión, no una curva de potencia.</p>
 <p><b>Registro largo · 1, 3 o 5 minutos.</b> Para estudiar transiciones y cambios de marcha en circuito cerrado usa el temporizador y registra la sesión completa sin manejar el PC en movimiento. No hace falta pasar de primera a quinta. No mantengas el motor a plena carga durante todo el registro. Para comparar par en rodillos, usa siempre la misma marcha fija y rampa en las pasadas equivalentes.</p><p><b>Lanzada de referencia o comparativa.</b> Graba el registro completo desde 10 s antes del barrido hasta 5 s después. La duración del barrido la decide el operador, sin prolongar la aceleración para conseguir muestras. En la copia para análisis recorta solo el tramo ascendente. El programa comprueba ese tramo, no los márgenes previos y posteriores.</p><ol>
@@ -20,7 +62,7 @@
 </ol>
 <p>Referencias de operación · <a href="https://www.hpacademy.com/previous-webinars/098-dyno-setup-and-operation/" target="_blank" rel="noreferrer">High Performance Academy, ajuste del banco</a> y <a href="https://www.dynojet.com/amfile/file/download/file/185/category/165/" target="_blank" rel="noreferrer">Dynojet, guía del modelo 224</a>. Los tiempos y filtros de muestreo son criterios de TITÁN.</p></details>
 <section><h2>01 · Cargar lanzadas</h2>
-<p>Un solo CSV separado por punto y coma. Añade todas las pasadas en bloques con identificadores únicos. Solo alias sin espacios. Origen <code>banco</code> o <code>demo</code>. El nivel 0 es tu referencia. Usa 0–100 como posición numérica normalizada de <strong>una sola variable</strong> documentada, nunca como número arbitrario de mapa. No mezcles calibraciones que cambian varias variables.</p>
+<p>Añade las columnas finales relacion_marcha, grupo y rodadura_m con las relaciones realmente utilizadas y la circunferencia en metros. Las series anteriores sin estos campos solo muestran la referencia. Un solo CSV separado por punto y coma. Añade todas las pasadas en bloques con identificadores únicos. Solo alias sin espacios. Origen <code>banco</code> o <code>demo</code>. El nivel 0 es tu referencia. Usa 0–100 como posición numérica normalizada de <strong>una sola variable</strong> documentada, nunca como número arbitrario de mapa. No mezcles calibraciones que cambian varias variables.</p>
 <p><small>Tiempo relativo en milisegundos enteros por pasada. Mínimo de análisis de TITÁN · 16 puntos por pasada en el tramo común, tiempo creciente sin huecos mayores de 500 ms, RPM crecientes, saltos de hasta 500 rpm y tramo común de 1.000 rpm. Hasta 60 pasadas y 20.000 filas. Ejemplo ficticio, sin valores de ajuste para la ECU.</small></p>
 <button id="demo">Ver ejemplo ficticio</button><button id="plantilla">Plantilla CSV</button><button id="ejemplo">CSV de ejemplo</button>
 <p><label>Importar archivo <input type="file" id="archivo" accept=".csv"></label></p>
@@ -40,4 +82,4 @@
 <p>El modelo interpola linealmente entre medias de niveles vecinos. Evalúa 500 posiciones por intervalo y penaliza la mayor pérdida local por encima del doble del error observado. Para cada régimen se usa el mayor entre la desviación máxima de las repeticiones y el error al retirar un nivel interior y predecirlo con sus vecinos. Solo se destaca una alternativa si la mejora penalizada supera dos veces el error medio ponderado del objetivo. Es un filtro exploratorio, sin garantía estadística.</p>
 <p>El modelo depende de cómo se hayan etiquetado las pruebas. No identifica causas, no predice la seguridad térmica, no reconstruye mapas y no genera BIN. Los puntos interpolados no equivalen a lanzadas reales. Los resultados del ejemplo son ficticios.</p>
 </details>
-<script src="virtual-dyno.js"></script><script src="virtual-dyno-ui.js"></script></html>
+<script src="banco-analisis.js"></script><script src="transmision.js"></script><script src="transmision-ui.js"></script><script src="virtual-dyno.js"></script><script src="virtual-dyno-ui.js"></script></html>

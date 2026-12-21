@@ -1,7 +1,8 @@
 'use strict';
 const TitanDyno = (() => {
-  const cabecera =
+  const anterior =
     'origen;coche;dme;serie;marcha;combustible;nivel;pasada;tiempo_ms;rpm;par_nm;iat_c;refrigerante_c';
+  const cabecera = anterior + ';relacion_marcha;grupo;rodadura_m';
   function exigir(ok, texto) {
     if (!ok) throw Error(texto);
   }
@@ -17,8 +18,10 @@ const TitanDyno = (() => {
   function leer(csv) {
     exigir(typeof csv === 'string' && csv.length <= 2_000_000, 'El CSV supera el límite de 2 MB.');
     const filas = csv.trim().split(/\r?\n/);
+    const titulo = filas.shift(),
+      completo = titulo === cabecera;
     exigir(
-      filas.shift() === cabecera,
+      completo || titulo === anterior,
       'Descarga la plantilla. Se requieren RPM y par de motor en Nm del banco, con todas las columnas en orden.',
     );
     exigir(filas.length <= 20000, 'Máximo 20 000 muestras.');
@@ -29,22 +32,30 @@ const TitanDyno = (() => {
       const f = linea.split(';').map((s) => s.trim()),
         n = i + 2;
       exigir(
-        f.length === 13 &&
+        f.length === (completo ? 16 : 13) &&
           f.slice(0, 6).every((s) => /^[\w.-]{1,36}$/.test(s)) &&
           /^(demo|banco)$/.test(f[0]) &&
           /^[1-9]$/.test(f[4]) &&
           /^[\w-]{1,24}$/.test(f[7]),
         'Fila ' + n + ' · Revisa origen, alias, marcha y pasada.',
       );
-      const clave = f.slice(0, 6).join(';');
+      const transmision = completo ? f.slice(13).map((x) => numero(x, n)) : [];
+      if (completo) {
+        const [m, g, c] = transmision;
+        exigir(
+          m >= 0.2 && m <= 12 && g >= 1 && g <= 8 && c >= 1 && c <= 3.5,
+          'Revisa relación de marcha, grupo y rodadura en metros.',
+        );
+      }
+      const clave = f.slice(0, 6).concat(transmision).join(';');
       contexto ??= clave;
       exigir(
         contexto === clave,
-        'Mezcla de vehículos, DME, series, marchas, combustibles u orígenes.',
+        'Mezcla de vehículos, DME, series, marchas, diferenciales, rodaduras, combustibles u orígenes.',
       );
       const nivel = numero(f[6], n),
         id = f[7];
-      const [t, rpm, par, iat, temp] = f.slice(8).map((x) => numero(x, n));
+      const [t, rpm, par, iat, temp] = f.slice(8, 13).map((x) => numero(x, n));
       exigir(
         nivel >= 0 &&
           nivel <= 100 &&
@@ -122,6 +133,8 @@ const TitanDyno = (() => {
       return { nivel, pasadas: rep.map((r) => r.id), par, dispersion };
     });
     const faltas = [];
+    if (contexto.length === 6)
+      faltas.push('Faltan datos de transmisión. Solo se muestra la referencia.');
     if (grupos.length < 3)
       faltas.push(
         'Faltan niveles. Se necesitan la referencia y al menos dos niveles distintos de una sola variable.',
@@ -240,6 +253,9 @@ const TitanDyno = (() => {
               par.toFixed(2),
               25 + r,
               89,
+              1.66,
+              2.93,
+              1.99,
             ].join(';'),
           );
         }

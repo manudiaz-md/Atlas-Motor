@@ -17,7 +17,7 @@
 #endif
 
 #ifndef VersionTITAN
- #define VersionTITAN "8.0.0"
+ #define VersionTITAN "8.1.0"
 #endif
 
 [Setup]
@@ -77,6 +77,8 @@ Source: "{#Staging}\paginas\proyecto-e46.html"; DestDir: "{app}\paginas"; Flags:
 Source: "{#Staging}\paginas\proyecto-e46.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\proyecto-e46-ui.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\virtual-dyno.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\transmision.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\transmision-ui.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\virtual-dyno-ui.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\registro-conduccion.html"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\registro-conduccion.js"; DestDir: "{app}\paginas"; Flags: ignoreversion

@@ -49,7 +49,16 @@ async function prueba() {
     await page.click('#deshacer');
     assert.equal(await cell.inputValue(), valor);
     await page.goto(url + '/paginas/virtual-dyno.html');
+    await page.click('#transmision summary');
+    await page.selectOption('#tx-b', '3');
+    assert.match(await page.textContent('#tx-delta'), /43,34/);
+    await page.click('#tx-add');
+    await page.locator('#tx-grupos .grupo').last().locator('input').last().fill('3,91');
+    await page.click('#tx-run');
+    assert.equal(await page.locator('#tx-b option').count(), 5);
     await page.click('#demo');
+    await page.selectOption('#tx-eje', { index: 1 });
+    assert.match(await page.textContent('#tx-fuente'), /Ejemplo ficticio/);
     assert.equal(await page.locator('#candidatos article').count(), 3);
     assert.deepEqual(errores, []);
     console.log(

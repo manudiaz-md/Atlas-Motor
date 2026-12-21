@@ -35,6 +35,19 @@
     const j = grupos.findIndex((g) => g.nivel >= n);
     const medido = grupos[j].nivel === n;
     const punto = medido ? grupos[j] : { par: mezclar(grupos[j - 1], grupos[j], n) };
+    window.dispatchEvent(
+      new CustomEvent('titan-curva', {
+        detail: {
+          rpm: eje,
+          par: punto.par,
+          fuente:
+            (modelo.contexto[0] === 'demo' ? 'Ejemplo ficticio' : 'Banco declarado') +
+            ' · nivel ' +
+            fmt(n) +
+            (medido ? ' observado' : ' interpolado'),
+        },
+      }),
+    );
     const potencia = el('magnitud').selectedIndex === 1;
     const valores = (g) => g.par.map((v, i) => (potencia ? cv(v, eje[i]) : v));
     const a = valores(grupos[0]),
@@ -81,6 +94,7 @@
     controlId++;
     el('control').value = '';
     el('contraste').textContent = '';
+    window.dispatchEvent(new CustomEvent('titan-curva', { detail: null }));
     modelo = null;
     el('resultado').hidden = true;
     el('estado').textContent = 'Leyendo…';
@@ -102,7 +116,22 @@
       el('titulo').textContent =
         contexto.slice(1, 4).join(' · ') + ' · Marcha ' + contexto[4] + ' · ' + contexto[5];
       el('calidad').textContent =
-        eje[0] + '–' + eje.at(-1) + ' rpm · ' + grupos.length + ' niveles. ' + faltas.join(' ');
+        eje[0] +
+        '–' +
+        eje.at(-1) +
+        ' rpm · ' +
+        grupos.length +
+        ' niveles. ' +
+        (contexto.length > 6
+          ? 'Marcha × grupo · ' +
+            contexto[6] +
+            ' × ' +
+            contexto[7] +
+            ' · Rodadura ' +
+            contexto[8] +
+            ' m. '
+          : '') +
+        faltas.join(' ');
       const cursor = el('cursor');
       cursor.max = grupos.at(-1).nivel || 1;
       cursor.disabled = !simulaciones;
