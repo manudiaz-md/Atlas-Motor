@@ -301,7 +301,10 @@ test('D1 es solo interpretación declarada: serie, inmo-off y sin-dato', async (
     assert.equal(html.includes('No aplica: coche con Inmo off'), valor === 'inmo-off');
     assert.equal(html.includes('Esperable con Inmo off'), valor === 'inmo-off');
     assert.equal(html.includes('el escenario simulado contradice el perfil declarado'), contradiccion);
-    assert.match(html, /EWS: Kommunikation/);
+    const [cuerpo, anexo] = html.split('<section class="tecnica">');
+    assert.match(cuerpo, /Inmovilizador: sin comunicación entre la DME y el EWS/);
+    assert.doesNotMatch(cuerpo, /EWS: Kommunikation/);
+    assert.match(anexo, /EWS: Kommunikation/);
     if(valor === 'inmo-off') assert.match(html, /Respuesta original: Sin respuesta/);
     assert.match(informes.leer(generado.pdf).toString('ascii'), /Inmovilizador:/);
   }

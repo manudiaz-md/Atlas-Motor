@@ -405,7 +405,7 @@ test('un resultado no confirmado no aporta averías ni cero a la pantalla de la 
 
 test('declaración del inmovilizador local y control sin acción ni ruta', () => {
   const panel = read('app/panel.html');
-  const script = read('app/rev6-ui.js');
+  const script = read('app/rev6-ui.js').replaceAll('\r\n', '\n');
   const ajustes = panel.match(/<select id="inmovilizador"[^>]*>(.*?)<\/select>/s)[1];
   assert.match(ajustes, /value="sin-dato" selected/);
   assert.match(ajustes, /value="serie"/);

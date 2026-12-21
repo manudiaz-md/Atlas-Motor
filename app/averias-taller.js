@@ -67,6 +67,8 @@
     ]
       .map(asText)
       .join(' ');
+    if (/\bews\s*:\s*kommunikation\b/i.test(source))
+      return 'Inmovilizador: sin comunicación entre la DME y el EWS.';
     const part = workshopParts.find(([pattern]) => pattern.test(source))?.[1];
     const symptoms = workshopSymptoms
       .filter(([pattern]) => pattern.test(source))

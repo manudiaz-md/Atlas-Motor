@@ -193,7 +193,12 @@ test('informe de vehículo en HTML y PDF protege sesión y no expone bastidor ni
   assert.equal(copiaRepetida.archivo, muestraLsz.copia.archivo);
   assert.equal(copiaRepetida.sha256, huella);
   assert.doesNotMatch(principal, /falta confirmar ALL_BLOCKS/);
-  for (const nombre of ['Cuadro', 'Frenos DSC MK60', 'Climatización IHKA']) {
+  for (const [nombre, referencia] of [
+    ['Cuadro', 'KOMBI46'],
+    ['Frenos DSC MK60', 'DSC_MK60'],
+    ['Climatización IHKA', 'IHKA46'],
+  ]) {
+    assert.ok(secciones.get(nombre)?.includes('Referencia de diagnóstico: ' + referencia));
     assert.ok(secciones.has(nombre), nombre);
     assert.match(secciones.get(nombre), /Sin averías registradas/);
     assert.doesNotMatch(

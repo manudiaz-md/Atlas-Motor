@@ -178,10 +178,12 @@ const demoFields = {
   dsc: [{ clave: 'SIM_RUEDA_DI', etiqueta: 'Rueda delantera izquierda', unidad: 'km/h' }],
   clima: [{ clave: 'SIM_CLIMA', etiqueta: 'Temperatura interior', unidad: '°C' }],
 };
+const demoReferences = Object.freeze({ cuadro: 'KOMBI46', dsc: 'DSC_MK60', clima: 'IHKA46' });
 function synthetic(mod, a, state, now) {
   const job = demoJob(a.id);
+  const referencia = demoReferences[mod.id] ?? mod.sgbd ?? mod.id;
   const row = [
-    { set: 0, campos: { VARIANTE: mod.sgbd || mod.id } },
+    { set: 0, campos: { VARIANTE: referencia } },
     { set: 1, campos: { JOB_STATUS: 'OKAY' } },
   ];
   if (a.id === 'identificar')
@@ -214,7 +216,8 @@ function synthetic(mod, a, state, now) {
     );
   return {
     job,
-    unit: mod.sgbd || mod.id,
+    unit: referencia,
+    resolvedVariant: referencia,
     complete: true,
     exit: 0,
     error: 0,
