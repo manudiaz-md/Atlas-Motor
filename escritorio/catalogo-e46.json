@@ -4,7 +4,7 @@
   "modulos": {
     "motor": {
       "id": "motor",
-      "nombre": "Motor MS43",
+      "nombre": "Motor M54B30 · centralita MS43",
       "banco": true,
       "variantes": [
         {
@@ -187,7 +187,7 @@
     },
     "cuadro": {
       "id": "cuadro",
-      "nombre": "Cuadro",
+      "nombre": "Cuadro · IKE",
       "banco": true,
       "variantes": [
         {
@@ -202,7 +202,7 @@
     },
     "dsc": {
       "id": "dsc",
-      "nombre": "Frenos DSC MK60",
+      "nombre": "Frenos · DSC MK60",
       "banco": false,
       "variantes": [
         {
@@ -217,7 +217,7 @@
     },
     "clima": {
       "id": "clima",
-      "nombre": "Climatización IHKA",
+      "nombre": "Climatización · IHKA",
       "banco": false,
       "variantes": [
         {
@@ -256,7 +256,7 @@
     },
     "confort": {
       "id": "confort",
-      "nombre": "Confort · GM5/ZKE5",
+      "nombre": "Confort · GM5",
       "banco": false,
       "variantes": [
         {

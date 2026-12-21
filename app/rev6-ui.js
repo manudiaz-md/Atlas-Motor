@@ -29,14 +29,14 @@ const confirmText = {
 };
 const states = new Map();
 const modules = [
-  ['motor', 'Motor'],
+  ['motor', 'Motor M54B30'],
   ['cuadro', 'Cuadro'],
-  ['dsc', 'Frenos DSC'],
+  ['dsc', 'Frenos'],
   ['clima', 'Climatización'],
   ['luces', 'Luces'],
   ['confort', 'Confort'],
   ['airbag', 'Airbag'],
-  ['ews', 'EWS'],
+  ['ews', 'Inmovilizador'],
 ];
 const actionGroups = [
   ['diagnostico', 'Diagnóstico'],
@@ -1210,6 +1210,7 @@ function dashboard() {
               : 'registrada';
     for (const link of links) {
       link.dataset.status = status;
+      link.title = s.item.nombre;
       let caption = link.querySelector('small');
       if (!caption) {
         caption = node('small');
