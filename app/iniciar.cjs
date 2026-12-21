@@ -537,6 +537,23 @@ function start(options = {}) {
     }
     if (cerrandoPorActualizacion)
       return send(409, { error: 'Hay una actualización pendiente. Cierra TITÁN.' });
+    // Los BIN no pasan por el lector JSON, el agente o los registros de diagnóstico.
+    if (req.url === '/banco/original-ms43') {
+      if (agent || req.headers['content-type'] !== 'application/octet-stream' ||
+          req.headers['content-length'] !== '524288')
+        return send(403, { error: 'Se requiere un BIN completo en el taller local.' });
+      if (busy) return send(409, { error: 'Operación en curso.' });
+      busy = true;
+      try {
+        const partes = [];
+        for await (const parte of req) partes.push(parte);
+        return send(200, store.conservarOriginalDme(Buffer.concat(partes)));
+      } catch {
+        return send(422, { error: 'Revisa la lectura MS43 y el archivo local. No se validó la copia.' });
+      } finally {
+        busy = false;
+      }
+    }
     const routine = [
       '/tension/manual',
       '/tension/medir',
