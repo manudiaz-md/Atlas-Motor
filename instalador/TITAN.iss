@@ -1,4 +1,4 @@
-; Instala solo TITAN local desde un staging privado y preparado explícitamente.
+﻿; Instala solo TITAN local desde un staging privado y preparado explícitamente.
 ; El compilador no descarga ni copia nada del sistema.
 #ifndef Staging
  #error Define Staging con una ruta absoluta a la copia preparada de TITAN.
@@ -72,6 +72,9 @@ Source: "{#Launcher}"; DestDir: "{app}"; DestName: "TITAN.exe"; Flags: ignorever
 Source: "{#Staging}\Abrir TITAN Agente.cmd"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Staging}\Abrir TITAN.cmd"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Staging}\paginas\banco.html"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\registro-conduccion.html"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\registro-conduccion.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\registro-conduccion-ui.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\codificacion.html"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\dme.html"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\evaluacion.html"; DestDir: "{app}\paginas"; Flags: ignoreversion

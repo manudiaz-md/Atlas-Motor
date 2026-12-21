@@ -58,6 +58,8 @@
   "paginas/preparacion-ui.js",
   "paginas/preparacion.js",
   "paginas/prevuelo.js",
+  "paginas/registro-conduccion-ui.js",
+  "paginas/registro-conduccion.js",
   "paginas/taller-ui.js",
   "paginas/taller.js",
   "paginas/testo-demo.js",
@@ -71,5 +73,6 @@
   "pruebas/interfaz-titan.test.cjs",
   "pruebas/lsz-lectura.test.cjs",
   "pruebas/primeros-pasos.test.cjs",
-  "pruebas/recoger-vehiculo.test.cjs"
+  "pruebas/recoger-vehiculo.test.cjs",
+  "pruebas/registro-conduccion.test.cjs"
 ]
