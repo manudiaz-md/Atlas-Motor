@@ -1,8 +1,9 @@
 'use strict';
+const { bastidorFicticio, serieFicticiaAlterna } = require('./datos-privacidad-ficticios.cjs');
 const test=require('node:test'),a=require('node:assert/strict'),vm=require('node:vm');
 const fs=require('node:fs'),path=require('node:path');
 const {parsearTraza,parsearOrden,compararOpciones,modulos}=require('../paginas/trazas-ncs.js');
-const vin='WBAAB123456789012';
+const vin=bastidorFicticio;
 test('traza NCS en claro: pares indentados o en línea, conserva tokens y marca traducciones',()=>{
  const parsed=parsearTraza('\uFEFFFSW_PSW.TRC\r\n; comentario\r\nGETRIEBEART\r\n\tmanuell\r\nAbC_X = wert_01\r\n',
   {modulo:'cuadro',origen:'simulado',completa:true});
@@ -16,10 +17,10 @@ test('rechaza módulos excluidos antes de leer y elimina bastidor, EWS, secretos
  for(const m of ['ews','cas','inmovilizador','desconocido'])a.throws(()=>parsearTraza('GETRIEBEART = manuell',{modulo:m}),/fuera/);
  a.throws(()=>parsearTraza('; Modul: EWS3\nDATO = abc',{modulo:'cuadro'}),/excluido/);
  a.throws(()=>parsearTraza('# SGBD: EWS_3\nDATO = abc',{modulo:'cuadro'}),/excluido/);
- const safe=parsearTraza('VIN = '+vin+'\nISN = ABC123\nFG_NR = AB12345\nWFS_SIGNAL = aktiv\nOPCION = 00ABECFF01234567\nTAGFAHRLICHT = aktiv',
+ const safe=parsearTraza('VIN = '+vin+'\nISN = ABC123\nFG_NR = '+serieFicticiaAlterna+'\nWFS_SIGNAL = aktiv\nOPCION = 00ABECFF01234567\nTAGFAHRLICHT = aktiv',
   {modulo:'luces',origen:'taller',completa:true});
  a.equal(safe.omitidas,5);a.equal(safe.completa,false);a.equal(safe.pruebaFabrica,false);
- a.doesNotMatch(JSON.stringify(safe),/WBA|ABC123|AB12345|WFS|00ABECFF/);
+ a.doesNotMatch(JSON.stringify(safe),new RegExp('WBA|ABC123|' + serieFicticiaAlterna + '|WFS|00ABECFF'));
  a.equal(safe.opciones[0].nombre,'TAGFAHRLICHT');
 });
 test('no conjetura al faltar datos: rechaza duplicadas, valor ausente y exportación no estructurada',()=>{

@@ -1,8 +1,9 @@
 'use strict';
+const { bastidorFicticio } = require('./datos-privacidad-ficticios.cjs');
 const test=require('node:test'),a=require('node:assert/strict');
 const {crearMotor}=require('../agente/planes.cjs');
 const P='268453',inicio=Date.parse('2026-12-20T12:00:00Z');
-const primer={tipo:'borrado-averias',modulo:'motor'},otro={tipo:'servicio',modulo:'cuadro'},vin='WBAAB123456789012';
+const primer={tipo:'borrado-averias',modulo:'motor'},otro={tipo:'servicio',modulo:'cuadro'},vin=bastidorFicticio;
 const seguro=({paso})=>({conectado:true,contacto:true,velocidad:0,tension:13,cargador:true,temperatura:80,averiaCritica:false,puerto:'COM1',enchufado:true,sinSuspension:true,copia:{verificada:true,mismaSesion:true,modulo:paso.modulo},
  banco:{pieza:false,verificado:false,enBanco:false},cable:'K+DCAN'});
 function motor(extra={}){

@@ -1,4 +1,5 @@
 'use strict';
+const { bastidorFicticio } = require('./datos-privacidad-ficticios.cjs');
 const test=require('node:test'),a=require('node:assert/strict');
 const {unit,session,verify,allowed,simulate,demoSession}=require('../escritorio/policy.cjs');
 const bridge=require('../escritorio/bridge.cjs'),contract=require('../escritorio/ms43.cjs');
@@ -41,7 +42,7 @@ test('FS_LESEN rechaza contador incoherente, datos incompletos y estado no conoc
  a.equal(simulate(fs,{...d,JOB_STATUS:'DESCONOCIDO'}),null);
  a.equal(simulate(fs,{...d,JOB_STATUS:undefined,JOBSTATUS:'SIMULADO'}),null);
  a.equal(simulate(fs,{...d,faults:[{...fault,F_HFK:-1}]}),null);
- a.equal(simulate(fs,{...d,faults:[{...fault,F_ORT_TEXT:'VIN: WBAAA11000AA12345'}]}),null);
+ a.equal(simulate(fs,{...d,faults:[{...fault,F_ORT_TEXT:'VIN: ' + bastidorFicticio}]}),null);
  const optional={...fault,F_ART8_TEXT:'Tipo simulado'};
  a.equal(simulate(fs,{...d,faults:[optional]}).faults[0].F_ART8_TEXT,'Tipo simulado');
 });
