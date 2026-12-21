@@ -92,15 +92,20 @@ test('informe de vehículo en HTML y PDF protege sesión y no expone bastidor ni
   assert.equal(r.status, 200);
   const ref = await r.json();
   assert.match(ref.html, /Informe del vehículo\.html$/);
+  assert.equal(ref.lecturaPanel.modo, 'demo');
+  assert.equal(ref.lecturaPanel.modulos.filter((m) => m.estado === 'ok').length, 4);
+  const muestraLsz = ref.lecturaPanel.modulos.find((m) => m.id === 'luces');
+  assert.deepEqual(muestraLsz.averias, []);
+  assert.equal(muestraLsz.estadoLecturaAverias, 'sin confirmar en el coche');
   const html = await (await post('/informes/archivo', { archivo: ref.html })).text();
   assert.match(html, /Datos simulados/);
-  assert.match(html, /Número de pieza: [0-9]/);
+  assert.match(html, /Referencia BMW: [0-9]/);
   const [principal, anexo] = html.split('<section class="tecnica">');
   assert.match(principal, /Referencia de diagnóstico: LSZ/);
   assert.match(principal, /Fabricación: semana 24 de 2001/);
   assert.match(principal, /Fabricación: semana 37 de 2001/);
-  assert.match(principal, /Software: 17/);
-  assert.match(principal, /Software: 32/);
+  assert.match(principal, /Versión de software: 17/);
+  assert.match(principal, /Versión de software: 32/);
   assert.match(principal, /Referencia de diagnóstico: ZKE5\b/);
   assert.match(principal, /Tipo de módulo: básico, con LIN/);
   assert.match(principal, /Índice de codificación: 01/);
@@ -108,7 +113,7 @@ test('informe de vehículo en HTML y PDF protege sesión y no expone bastidor ni
   assert.match(anexo, /ID_VARIANTE: ZKE5_LOW_LIN/);
   assert.match(anexo, /ID_COD_INDEX: 01/);
   assert.match(principal, /Último borrado de averías: semana 5 de 2024 · simulación/);
-  assert.match(principal, /Tensión de batería: 13,8 V · DME/);
+  assert.match(principal, /Tensión de batería: 13,8 V · DME simulada/);
   assert.match(
     principal,
     /2 averías en Motor \(1 estática, 1 intermitente\) · 1 avería en Confort · GM5\/ZKE5 \(1 intermitente\) · 4 de 8 módulos leídos · 2 lecturas parciales · 2 sin respuesta/,
@@ -134,11 +139,12 @@ test('informe de vehículo en HTML y PDF protege sesión y no expone bastidor ni
   );
   assert.equal(leidos.length, 6);
   for (const [nombre, bloque] of leidos)
-    assert.match(bloque, /Copia comprobada \(SHA-256\): [a-f0-9]{64}/, nombre);
+    assert.match(bloque, /Copia guardada \(SHA-256\): [a-f0-9]{64}/, nombre);
   const luces = secciones.get('Luces · LSZ');
-  assert.match(luces, /Lectura de averías: sin confirmar en el coche/);
-  assert.match(luces, /Sin averías registradas/);
-  const huella = /Copia comprobada \(SHA-256\): ([a-f0-9]{64})/.exec(luces)[1];
+  assert.match(luces, /Averías de ejemplo: sin confirmar en el coche/);
+  assert.match(luces, /El ejemplo no contiene averías/);
+  assert.doesNotMatch(luces, /Sin averías registradas/);
+  const huella = /Copia guardada \(SHA-256\): ([a-f0-9]{64})/.exec(luces)[1];
   const { createHash } = require('node:crypto');
   const copias = fs
     .readdirSync(path.join(root, 'copias'), { recursive: true })
@@ -148,6 +154,7 @@ test('informe de vehículo en HTML y PDF protege sesión y no expone bastidor ni
     (bytes) => createHash('sha256').update(bytes).digest('hex') === huella,
   );
   assert.ok(copiaLsz, 'La huella de Luces tiene que corresponder a una copia real guardada');
+  assert.equal(muestraLsz.copia.sha256, huella);
   const datosLsz = JSON.parse(copiaLsz);
   assert.equal(datosLsz.modulo, 'luces');
   assert.equal(datosLsz.modo, 'demo');
@@ -160,7 +167,10 @@ test('informe de vehículo en HTML y PDF protege sesión y no expone bastidor ni
     accion: 'leer-averias',
   });
   assert.equal(repetir.status, 200);
-  assert.equal((await repetir.json()).copia.cambios, 'Sin cambios.');
+  const copiaRepetida = (await repetir.json()).copia;
+  assert.equal(copiaRepetida.cambios, 'Igual que la copia anterior.');
+  assert.equal(copiaRepetida.archivo, muestraLsz.copia.archivo);
+  assert.equal(copiaRepetida.sha256, huella);
   assert.doesNotMatch(principal, /falta confirmar ALL_BLOCKS/);
   for (const nombre of ['Cuadro', 'Frenos DSC MK60', 'Climatización IHKA']) {
     assert.ok(secciones.has(nombre), nombre);

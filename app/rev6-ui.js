@@ -149,7 +149,8 @@ function pintarPruebaLsz(s, intentos = [], verificada = false, variante, fallo) 
   const block = s.lsz;
   if (!block) return;
   const nombre = verificada ? lszVerificada : lszSinConfirmar;
-  block.estado.textContent = 'Lectura de averías: ' + nombre;
+  block.estado.textContent =
+    (currentMode() === 'demo' ? 'Averías de ejemplo: ' : 'Lectura de averías: ') + nombre;
   block.estado.className = 'chip ' + (verificada ? 'ok' : 'warning');
   block.resultado.replaceChildren();
   block.resultado.hidden = !intentos?.length && !variante && !fallo;
@@ -222,14 +223,18 @@ const { faultStatus, faultDescription, faultCode, faultFrequency, sortFaults } =
 function faultPill(status) {
   return node('span', status.label, 'chip' + (status.tone ? ' ' + status.tone : ''));
 }
-function renderFaults(place, faults) {
+function renderFaults(place, faults, ejemploLsz = false) {
   place.replaceChildren();
   if (!Array.isArray(faults)) {
     place.append(node('p', 'No hay una lectura todavía.'));
     return;
   }
   if (!faults.length) {
-    place.append(node('p', 'Sin averías devueltas por esta lectura.', 'good'));
+    place.append(
+      ejemploLsz
+        ? node('p', 'El ejemplo no contiene averías. El coche no se ha comprobado.', 'muted')
+        : node('p', 'Sin averías devueltas por esta lectura.', 'good'),
+    );
     return;
   }
   const wrap = node('div', null, 'fault-table-wrap'),
@@ -374,6 +379,7 @@ function borradoVisible(meta, modo) {
 }
 function report(s, r) {
   lastRead = new Date();
+  s.estadoInforme = r.estadoInforme ?? null;
   if (r.identidad) s.identRead = true;
   if (s.moduleChips && r.variante && /^[A-Z0-9_]{2,32}$/i.test(r.variante)) {
     s.moduleChips.variant.textContent = 'Referencia de diagnóstico: ' + fmt(r.variante);
@@ -401,7 +407,7 @@ function report(s, r) {
     s.copia = r.copia;
     s.copy.replaceChildren(
       node('p', 'Copia guardada', 'good'),
-      node('p', fmt(r.copia.archivo), 'muted'),
+      ...(r.copia.archivo ? [node('p', fmt(r.copia.archivo), 'muted')] : []),
     );
     if (r.copia.sha256) s.copy.append(node('p', 'SHA-256: ' + fmt(r.copia.sha256), 'muted'));
     if (r.copia.cambios != null)
@@ -415,7 +421,7 @@ function report(s, r) {
       );
   }
   if (Array.isArray(r.averias)) {
-    renderFaults(s.faults, r.averias);
+    renderFaults(s.faults, r.averias, s.item.id === 'luces' && r.modo === 'demo');
     if (s.item.id === 'confort') {
       const texto = borradoVisible(r.metaAverias, r.modo);
       s.faults.prepend(node('p', texto, 'field'));
@@ -580,7 +586,7 @@ function moduleTabs(section, s, groups, grid, line, evidence, evidenceAvailable)
     ['vivo', 'Datos en vivo'],
     ['pruebas', 'Pruebas'],
     ['servicio', 'Servicio y ajustes'],
-    ['codificacion', 'Codificación'],
+    ['codificacion', 'Codificación (solo lectura)'],
     ['historial', 'Historial'],
   ];
   const breadcrumb = node('nav', null, 'breadcrumbs');
@@ -604,7 +610,11 @@ function moduleTabs(section, s, groups, grid, line, evidence, evidenceAvailable)
     variant,
     software,
     copy,
-    node('span', s.item.banco ? 'Banco disponible' : 'Sin módulo de banco', 'chip'),
+    node(
+      'span',
+      s.item.banco ? 'Banco disponible' : 'Sin pruebas de banco para este módulo',
+      'chip',
+    ),
   );
   s.moduleChips = { variant, software, copy };
   section.querySelector('h2').after(chips);
@@ -695,7 +705,10 @@ function moduleTabs(section, s, groups, grid, line, evidence, evidenceAvailable)
   r.append(groups, grid);
   panes
     .get('codificacion')
-    .append(node('p', 'La codificación en TITÁN se prepara sin escribir en el vehículo.'));
+    .append(
+      node('h3', 'Codificación (solo lectura)'),
+      node('p', 'Consulta y compara datos guardados. Esta vista no escribe en el vehículo.'),
+    );
   const prep = node('a', 'Ir a Codificación', 'pill');
   prep.href = '#codificacion';
   panes.get('codificacion').append(prep);
@@ -792,7 +805,10 @@ function makeSection(item) {
       const why = etiquetaPublica(p.falta ?? p.explicacion ?? p.nota);
       ul.append(node('li', title + (why ? ' · ' + why : '')));
     }
-    pendientes.append(node('summary', item.pendientes.length + ' funciones esperan ficha'), ul);
+    pendientes.append(
+      node('summary', item.pendientes.length + ' funciones aún sin datos de referencia'),
+      ul,
+    );
   }
   if (s.controls.size) {
     section.append(note, result);
@@ -856,32 +872,37 @@ modules.forEach(([id, nombre]) => {
     acciones: Array.isArray(item?.acciones) ? item.acciones : [],
   });
 });
+function limpiarLectura(s) {
+  s.estadoInforme = null;
+  s.copia = null;
+  s.identRead = false;
+  s.latestFaults = null;
+  s.latestLive = null;
+  if (s.moduleChips) {
+    s.moduleChips.variant.textContent = 'Referencia de diagnóstico sin leer';
+    s.moduleChips.software.textContent = '';
+    s.moduleChips.software.hidden = true;
+    s.moduleChips.copy.textContent = 'Sin copia de la sesión';
+    for (const chip of Object.values(s.moduleChips)) chip.className = 'chip unread';
+  }
+  if (s.history)
+    s.history.textContent = 'No hay operaciones registradas en esta vista durante la sesión.';
+  s.copy.replaceChildren(node('p', 'Aún no hay copia guardada.'));
+  s.ident.replaceChildren(node('p', 'Aún sin identificar.'));
+  if (s.borradoResumen)
+    s.borradoResumen.textContent = 'Último borrado de averías: sin datos en esta sesión.';
+  renderFaults(s.faults, null);
+  if (s.lsz) pintarPruebaLsz(s);
+  s.live.replaceChildren(node('p', 'Aún no hay muestras.'));
+  for (const n of [s.result, s.notice, s.capture]) n.textContent = '';
+}
 function resetView() {
   lastRead = null;
+  tensionEjemploInforme = null;
   for (const s of states.values()) {
     stopPolling(s);
-    s.copia = null;
-    s.identRead = false;
-    s.latestFaults = null;
-    s.latestLive = null;
-    if (s.moduleChips) {
-      s.moduleChips.variant.textContent = 'Referencia de diagnóstico sin leer';
-      s.moduleChips.software.textContent = '';
-      s.moduleChips.software.hidden = true;
-      s.moduleChips.copy.textContent = 'Sin copia de la sesión';
-      for (const chip of Object.values(s.moduleChips)) chip.className = 'chip unread';
-    }
-    if (s.history)
-      s.history.textContent = 'No hay operaciones registradas en esta vista durante la sesión.';
     s.recording = false;
-    s.copy.replaceChildren(node('p', 'Aún no hay copia guardada.'));
-    s.ident.replaceChildren(node('p', 'Aún sin identificar.'));
-    if (s.borradoResumen)
-      s.borradoResumen.textContent = 'Último borrado de averías: sin datos en esta sesión.';
-    renderFaults(s.faults, null);
-    if (s.lsz) pintarPruebaLsz(s);
-    s.live.replaceChildren(node('p', 'Aún no hay muestras.'));
-    for (const n of [s.result, s.notice, s.capture]) n.textContent = '';
+    limpiarLectura(s);
     refresh(s);
   }
   dashboard();
@@ -1060,10 +1081,12 @@ byId('ensayo-parar').addEventListener('click', () => ensayoAccion('parar', true)
 
 let activeRead = null,
   lastRead = null,
+  tensionEjemploInforme = null,
   cablePresent = null;
 const availableReads = () => [...states.values()].filter((s) => allowedInView(s, 'identificar'));
 function syncHeader() {
   const simulated = currentMode() === 'demo';
+  byId('chip-modo').className = 'chip' + (simulated ? ' simulacion' : '');
   byId('chip-modo').textContent = simulated
     ? 'Simulación'
     : target.value === 'banco'
@@ -1077,11 +1100,11 @@ function syncHeader() {
         ? 'K+DCAN · COM1'
         : 'K+DCAN no detectado';
   c.className = 'chip ' + (cablePresent ? 'ok' : 'unread');
-  const dato = !simulated ? conexionMedida?.tension : null;
+  const dato = simulated ? tensionEjemploInforme : conexionMedida?.tension;
   const bateria = Number.isFinite(dato?.valor)
     ? String(dato.valor).replace('.', ',') +
       ' V' +
-      (dato.origen === 'manual' ? ' · manual' : ' · DME')
+      (simulated ? ' · ejemplo' : dato.origen === 'manual' ? ' · manual' : ' · DME')
     : null;
   byId('chip-tension').textContent = bateria ? 'Batería ' + bateria : 'Batería sin dato';
   byId('dashboard-cable').textContent = c.textContent;
@@ -1107,19 +1130,25 @@ function dashboard() {
   syncHeader();
   let modulesRead = 0,
     faultsCount = 0;
+  const estadosInforme = { ok: 0, parcial: 0, 'sin respuesta': 0, 'no comprobado': 0 };
   const liveFaults = [];
   for (const s of states.values()) {
     const links = document.querySelectorAll(
       '[data-map-module="' + s.item.id + '"],.module-nav a[href="#' + s.item.id + '"]',
     );
+    const contadoEnInforme = Object.hasOwn(estadosInforme, s.estadoInforme);
+    if (contadoEnInforme) estadosInforme[s.estadoInforme]++;
     const counted = Array.isArray(s.latestFaults);
+    const lszEjemplo = counted && s.item.id === 'luces' && currentMode() === 'demo';
     const statuses = counted ? s.latestFaults.map(faultStatus) : [];
     const status = s.reading
       ? 'reading'
       : !counted
         ? 'unread'
         : !statuses.length
-          ? 'ok'
+          ? lszEjemplo
+            ? 'warning'
+            : 'ok'
           : statuses.some((state) => state.tone === 'danger')
             ? 'danger'
             : statuses.some((state) => state.tone === 'warning')
@@ -1132,30 +1161,52 @@ function dashboard() {
         caption = node('small');
         link.append(caption);
       }
+      const averias =
+        lszEjemplo && !s.latestFaults.length
+          ? 'Sin averías en el ejemplo'
+          : counted
+            ? s.latestFaults.length + (s.latestFaults.length === 1 ? ' avería' : ' averías')
+            : '';
+      const estado = {
+        ok: 'Respondió',
+        parcial: 'Lectura parcial',
+        'sin respuesta': 'Sin respuesta',
+        'no comprobado': 'No comprobado',
+      }[s.estadoInforme];
       caption.textContent = s.reading
         ? 'Leyendo…'
-        : !counted
-          ? s.identRead
-            ? 'Identificado'
-            : 'Sin leer'
-          : s.latestFaults.length + (s.latestFaults.length === 1 ? ' avería' : ' averías');
+        : estado
+          ? estado + (averias ? ' · ' + averias : '')
+          : averias || (s.identRead ? 'Identificado' : 'Sin leer');
     }
     if (!counted) continue;
     modulesRead++;
     faultsCount += s.latestFaults.length;
     for (const [i, f] of s.latestFaults.entries()) liveFaults.push([s.item.nombre, f, statuses[i]]);
   }
-  byId('dashboard-title').textContent = !modulesRead
-    ? lastRead
-      ? 'Lecturas parciales en esta sesión'
-      : 'El coche aún no se ha leído'
-    : faultsCount +
-      (faultsCount === 1 ? ' avería registrada' : ' averías registradas') +
-      ' · ' +
-      modulesRead +
-      ' de ' +
-      states.size +
-      ' módulos leídos';
+  const hayFotoCompleta = Object.values(estadosInforme).reduce((a, b) => a + b, 0) === states.size;
+  if (hayFotoCompleta) {
+    const { ok, parcial, ['sin respuesta']: sin, ['no comprobado']: ns } = estadosInforme;
+    byId('dashboard-title').textContent = [
+      faultsCount + (faultsCount === 1 ? ' avería registrada' : ' averías registradas'),
+      ok + ' de ' + states.size + ' módulos leídos',
+      ...(parcial ? [parcial + (parcial === 1 ? ' lectura parcial' : ' lecturas parciales')] : []),
+      ...(sin ? [sin + ' sin respuesta'] : []),
+      ...(ns ? [ns + ' sin comprobar'] : []),
+    ].join(' · ');
+  } else {
+    byId('dashboard-title').textContent = !modulesRead
+      ? lastRead
+        ? 'Lecturas parciales en esta sesión'
+        : 'El coche aún no se ha leído'
+      : faultsCount +
+        (faultsCount === 1 ? ' avería registrada' : ' averías registradas') +
+        ' · ' +
+        modulesRead +
+        (modulesRead === 1
+          ? ' módulo con averías consultadas'
+          : ' módulos con averías consultadas');
+  }
   byId('dashboard-last').textContent = lastRead
     ? 'Última respuesta: ' +
       new Intl.DateTimeFormat('es-ES', { dateStyle: 'short', timeStyle: 'short' }).format(
@@ -1351,6 +1402,58 @@ function pintarDescargas(files) {
     box.append(link);
   }
 }
+function aplicarLecturaInforme(lectura) {
+  if (
+    !Array.isArray(lectura?.modulos) ||
+    lectura.modo !== currentMode() ||
+    lectura.destino !== target.value
+  )
+    return;
+  for (const s of states.values()) limpiarLectura(s);
+  for (const m of lectura.modulos) {
+    const s = states.get(m.id);
+    if (!s || !['ok', 'parcial', 'sin respuesta', 'no comprobado'].includes(m.estado)) continue;
+    const tipo = m.estado;
+    if (tipo === 'ok' || tipo === 'parcial') {
+      report(s, {
+        modo: lectura.modo,
+        variante: m.identificacion?.variante,
+        identidad: m.identidadLeida ? m.identificacion : undefined,
+        copia: m.copia?.verificada ? m.copia : undefined,
+        averias: m.averias,
+        metaAverias: m.metaAverias,
+        lectura: m.datosVivos,
+        estadoInforme: tipo,
+      });
+      if (s.lsz && Array.isArray(m.averias))
+        pintarPruebaLsz(
+          s,
+          [],
+          lectura.modo === 'fisico' && m.estadoLecturaAverias === lszVerificada,
+          m.identificacion?.variante,
+        );
+      s.result.textContent =
+        (lectura.modo === 'demo' ? 'Simulación · ' : '') +
+        'Datos de la misma lectura que el informe del vehículo.';
+    } else {
+      s.estadoInforme = tipo;
+      pintarMotivoInforme(s, m);
+    }
+    if (s.history)
+      s.history.textContent =
+        'Última operación de esta sesión: Informe del vehículo' +
+        (lectura.modo === 'demo' ? ' · Simulación' : '');
+  }
+  if (lectura.modo === 'demo')
+    tensionEjemploInforme = Number.isFinite(lectura.tension?.valor) ? lectura.tension : null;
+  const fecha = new Date(lectura.fecha);
+  if (Number.isFinite(fecha.getTime())) lastRead = fecha;
+  dashboard();
+}
+function pintarMotivoInforme(s, m) {
+  const texto = m.estado === 'sin respuesta' ? 'Sin respuesta en esta lectura.' : 'No comprobado.';
+  s.notice.textContent = texto;
+}
 async function pedirInforme(tipo) {
   if (busy || generandoInforme || activeRead) return;
   const estado = byId('informe-resultado');
@@ -1392,7 +1495,9 @@ async function pedirInforme(tipo) {
             cargador: charger.checked,
             confirmado: fisico,
           };
-    pintarDescargas(await post('/informes/' + tipo, body));
+    const files = await post('/informes/' + tipo, body);
+    if (tipo === 'vehiculo') aplicarLecturaInforme(files.lecturaPanel);
+    pintarDescargas(files);
     estado.textContent = 'Informe guardado en este equipo. Puedes descargar el HTML o el PDF.';
   } catch (e) {
     estado.textContent = errText(e);

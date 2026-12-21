@@ -109,9 +109,9 @@ function detalles(x, modulo, ahora) {
     [especial ? 'Referencia de diagnóstico' : 'Variante', d.variante ?? d.VARIANTE],
     ...(modulo === 'confort' ? [['Tipo de módulo', perfilGm5(d.ID_VARIANTE)]] : []),
     ...(especial ? [['Índice de codificación', d.ID_COD_INDEX]] : []),
-    ['Número de pieza', d.numeroPieza ?? d.numeroBMW ?? d.ID_BMW_NR],
-    ['Hardware', d.hardware ?? d.numeroHW ?? d.ID_HW_NR],
-    ['Software', d.software ?? d.numeroSW ?? d.ID_SW_NR],
+    ['Referencia BMW', d.numeroPieza ?? d.numeroBMW ?? d.ID_BMW_NR],
+    ['Versión de hardware', d.hardware ?? d.numeroHW ?? d.ID_HW_NR],
+    ['Versión de software', d.software ?? d.numeroSW ?? d.ID_SW_NR],
     ...(fecha ? [['Fabricación', 'semana ' + fecha.semana + ' de ' + fecha.ano]] : []),
   ].flatMap(([k, v]) => (limpiar(v) ? [k + ': ' + limpiar(v)] : []));
 }
@@ -242,6 +242,8 @@ function prepararVehiculo(entrada, ahora, cambiosPrevios = []) {
     anexo = [];
   const md = objeto(motor);
   const lecturaTension = textoTension(tension);
+  const origenDmeSimulado =
+    lecturaTension && origenComparable(origen) === 'demo' && tension?.origen === 'dme';
 
   for (const [i, m] of ms.entries()) {
     const nombre = limpiar(m.nombre ?? m.id) || 'Módulo ' + (i + 1);
@@ -284,15 +286,16 @@ function prepararVehiculo(entrada, ahora, cambiosPrevios = []) {
       typeof copia.sha256 === 'string' &&
       SHA.test(copia.sha256.toLowerCase())
     )
-      lineas.push('Copia comprobada (SHA-256): ' + copia.sha256);
+      lineas.push('Copia guardada (SHA-256): ' + copia.sha256);
     if (Array.isArray(m.averias)) {
       lecturasAverias++;
       const sinConfirmar =
         m.id === 'luces' &&
         (m.estadoLecturaAverias !== 'verificada en el coche' ||
           origenComparable(origen) !== 'fisico');
-      if (sinConfirmar) lineas.push('Lectura de averías: sin confirmar en el coche.');
-      if (!averias.length) lineas.push('Sin averías registradas.');
+      if (sinConfirmar) lineas.push('Averías de ejemplo: sin confirmar en el coche.');
+      if (!averias.length)
+        lineas.push(sinConfirmar ? 'El ejemplo no contiene averías.' : 'Sin averías registradas.');
       for (const a of averias) {
         const f = objeto(a),
           codigo = faultCode(f),
@@ -385,7 +388,9 @@ function prepararVehiculo(entrada, ahora, cambiosPrevios = []) {
     titulo: 'Resumen',
     lineas: [
       ms.length ? resumen.join(' · ') : 'No hay módulos comprobados.',
-      ...(lecturaTension ? ['Tensión de batería: ' + lecturaTension] : []),
+      ...(lecturaTension
+        ? ['Tensión de batería: ' + lecturaTension + (origenDmeSimulado ? ' simulada' : '')]
+        : []),
       ...primero,
     ],
   });

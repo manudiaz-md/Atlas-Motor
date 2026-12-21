@@ -88,7 +88,12 @@ async function recogerVehiculo({
         if (data?.modulo !== m.id || data?.modo !== modo || data?.accion !== accion)
           throw Error('Se descartó una respuesta que no corresponde a este módulo y trabajo.');
         if (/^[A-Fa-f0-9]{64}$/.test(data.copia?.sha256 ?? ''))
-          m.copia = { sha256: data.copia.sha256, verificada: true };
+          m.copia = {
+            sha256: data.copia.sha256,
+            verificada: true,
+            ...(typeof data.copia.archivo === 'string' ? { archivo: data.copia.archivo } : {}),
+            ...(typeof data.copia.cambios === 'string' ? { cambios: data.copia.cambios } : {}),
+          };
         if (accion === 'identificar') {
           if (!data?.identidad) throw Error('El módulo no devolvió una identificación.');
           const keys = new Set([
@@ -111,6 +116,7 @@ async function recogerVehiculo({
           if (['confort', 'luces'].includes(m.id) && typeof data.origenVariante === 'string')
             m.identificacion.origenVariante = data.origenVariante;
           m.estado = 'ok';
+          m.identidadLeida = true;
         } else if (accion === 'leer-averias') {
           if (!Array.isArray(data?.averias))
             throw Error('El módulo no devolvió averías en formato compatible.');

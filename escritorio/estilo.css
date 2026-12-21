@@ -421,6 +421,11 @@ button.warning {
   color: var(--warn);
   border: 1px solid var(--warn-line);
 }
+.chip.simulacion {
+  color: #eadbff;
+  background: #30204e;
+  border-color: #916bc2;
+}
 .chip.unread,
 .tag.unread {
   border: 1px dashed var(--unread-line);

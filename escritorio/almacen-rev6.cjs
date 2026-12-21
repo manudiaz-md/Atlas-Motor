@@ -119,6 +119,7 @@ function changeKeys(a, b, base = '', out = []) {
 }
 function makeStore({ root = pathRoot, clock = Date.now } = {}) {
   root = fs.realpathSync(path.resolve(root));
+  const copiasDeSesion = new Map();
   const moduleName = (m) => name(Object.hasOwn(modules, m) ? modules[m] : m);
   const folders = (base, modo) => (modo === 'demo' ? [base, 'Simulación'] : [base]);
   function pieces(parts) {
@@ -248,14 +249,30 @@ function makeStore({ root = pathRoot, clock = Date.now } = {}) {
       d = date(clock()),
       parts = [...folders('copias', m.modo), moduleName(m.modulo)];
     const current = record('copia', { ...m, sesion }, d, x.datos);
-    const prev = records(parts, 'copia', m).at(-1)?.x;
+    const anterior = records(parts, 'copia', m).at(-1);
+    const prev = anterior?.x;
+    const iguales = prev?.huellaDatos === current.huellaDatos;
     const cambios = !prev
       ? 'Sin copia anterior.'
-      : prev.huellaDatos === current.huellaDatos
-        ? 'Sin cambios.'
+      : iguales
+        ? 'Igual que la copia anterior.'
         : 'Campos que han cambiado: ' + changeKeys(prev.datos, current.datos).join(', ') + '.';
+    // El sufijo distingue copias diferentes en el mismo minuto. No duplica una réplica idéntica
+    // de esta misma sesión, ni reaprovecha como propia una copia de otra sesión.
+    const key = canonical({ ...m, sesion });
+    const cached = copiasDeSesion.get(key);
+    if (
+      iguales &&
+      prev.sesion === sesion &&
+      cached?.archivo === anterior.archivo &&
+      verificarCopia({ ...x, ref: cached })
+    )
+      return { ...cached, cambios };
     const base = stamp(d) + ' ' + moduleName(m.modulo) + ' ' + name(m.variante);
-    return { ...write(parts, base, '.json', JSON.stringify(current, null, 2) + '\n'), cambios };
+    const ref = write(parts, base, '.json', JSON.stringify(current, null, 2) + '\n');
+    copiasDeSesion.set(key, ref);
+    if (copiasDeSesion.size > 128) copiasDeSesion.delete(copiasDeSesion.keys().next().value);
+    return { ...ref, cambios };
   }
   function verificarCopia(x) {
     try {

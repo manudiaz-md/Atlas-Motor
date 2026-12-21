@@ -23,12 +23,14 @@ test('copia automática archivable: SHA, aislamiento y comparación por contenid
   a.equal(s.verificarCopia({...one,...other,ref}),false);
  }
  const same=s.guardarCopia({...one,sesion:'otra',datos:{averias:[{texto:'Kurzschluss nach Masse'}],identidad:{SW:'10'}}});
- a.equal(same.cambios,'Sin cambios.');
+ a.equal(same.cambios,'Igual que la copia anterior.');
  a.notEqual(same.archivo,ref.archivo);
  const changed=s.guardarCopia({...one,sesion:'otra',datos:{averias:[{texto:'Kurzschluss nach Masse'}],identidad:{SW:'11'}}});
  a.match(changed.cambios,/identidad\.SW/);
  const repeated=s.guardarCopia({...one,sesion:'ultima',datos:{identidad:{SW:'11'},averias:[{texto:'Kurzschluss nach Masse'}]}});
- a.equal(repeated.cambios,'Sin cambios.');
+ a.equal(repeated.cambios,'Igual que la copia anterior.');
+ const dedup=s.guardarCopia({...one,sesion:'ultima',datos:{identidad:{SW:'11'},averias:[{texto:'Kurzschluss nach Masse'}]}});
+ a.deepEqual(dedup,repeated);
  a.equal(s.verificarCopia({...one,ref:{...ref,archivo:'copias/Motor/../../pruebas/test.json'}}),false);
 });
 test('un archivo modificado o fuera de scope no cuenta como copia ni archivo de averías',t=>{
