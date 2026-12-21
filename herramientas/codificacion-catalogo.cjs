@@ -279,12 +279,25 @@ function leerCatalogo(dir = instalado) {
     }
     if (resultado.some((x) => x.editable)) modulos[id] = { nombre, archivo, funciones: resultado };
   }
+  const candidatas = [
+    { id: 'pdc', nombre: 'Ayuda al aparcamiento (PDC)', archivos: ['PDC.C01', 'PDC.C02', 'PDC.C03'], motivo: 'C01 y C02 ofrecen perfiles de plataforma, no niveles de volumen. En C03, el volumen trasero tiene claves sin escala documentada y el delantero usa perfiles de plataforma. No se ofrece cambiar los avisos acústicos.' },
+    { id: 'rls', nombre: 'Sensor de lluvia y luz (RLS)', archivos: ['RLS.C02'], motivo: 'La función del limpiaparabrisas consultada tiene valores sin significado verificado. No se ofrece cambiar una función de visibilidad.' },
+    { id: 'radio', nombre: 'Radio', archivos: [], motivo: 'No se localizó una ficha Cxx reconocible de radio en este inventario E46.' },
+    { id: 'motor', nombre: 'Motor', archivos: [], motivo: 'No se localizó una ficha Cxx de DME MS43/MS42 en este inventario E46.' },
+  ].map(({ archivos, ...datos }) => ({
+    ...datos,
+    referencias: archivos.filter((n) => inventario.some(([nombre]) => nombre === n)).map((n) => {
+      leer(n);
+      return { archivo: n, sha256: fuentes[n] };
+    }),
+  }));
   const carga = {
     formato: 'titan-preferencias-e46/1',
     recuentoInventario,
     huellaInventario,
     fuentes,
     modulos,
+    candidatas,
   };
   return { ...carga, huella: sha(JSON.stringify(carga)) };
 }
