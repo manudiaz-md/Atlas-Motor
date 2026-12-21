@@ -1,4 +1,5 @@
 'use strict';
+const { bastidorFicticio } = require('./datos-privacidad-ficticios.cjs');
 const test=require('node:test'),a=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const {verificar,ejemplo}=require('../paginas/dme-oem.js');
@@ -13,7 +14,7 @@ test('el contraste exige ZUSB, hardware y mercado exactos y devuelve la variante
 test('referencia contradictoria, bastidor o campos extra no habilitan nada',()=>{
  const r=JSON.parse(ejemplo());r.registros.push({...r.registros[0],caja:'manual'});
  a.equal(verificar(auto,JSON.stringify(r)).estado,'ambigua');
- a.throws(()=>verificar({...auto,VIN:'WBAAB123456789012'},ejemplo()),/únicamente/);
+ a.throws(()=>verificar({...auto,VIN:bastidorFicticio},ejemplo()),/únicamente/);
  a.throws(()=>verificar({...auto,zusb:'xyz'},ejemplo()),/ZUSB/);
  r.registros[0].archivo='local';a.throws(()=>verificar(auto,JSON.stringify(r)),/Cada registro/);
 });

@@ -1,4 +1,5 @@
 'use strict';
+const { bastidorFicticio } = require('./datos-privacidad-ficticios.cjs');
 const test=require('node:test'),a=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {once}=require('node:events');
@@ -29,7 +30,7 @@ test('A/B: coche virtual solo por el panel, procedencia agregada, y petición co
  const salud=await std('salud-motor');
  a.equal(salud.status,200);a.ok(Array.isArray(salud.result.indicadores));
  a.equal((await std('salud-motor',{},cred.consulta,'/agente/consulta')).status,403);
- a.equal((await std('anotar-expediente',{modulo:'motor',nota:'Hipótesis de toma de aire; bastidor: WBAAB123456789012'})).status,200);
+ a.equal((await std('anotar-expediente',{modulo:'motor',nota:'Hipótesis de toma de aire; bastidor: ' + bastidorFicticio})).status,200);
  const req=await std('proponer-prueba',{modulo:'motor',tipo:'valor-vivo',pregunta:'¿Consta la corrección de mezcla en ralentí?'});
  a.equal(req.status,200);a.equal(req.result.hayRespuesta,false);const id=req.result.id;
  a.equal((await std('registrar-resultado',{id,evaluacion:'confirmado'})).status,409);
@@ -42,7 +43,7 @@ test('A/B: coche virtual solo por el panel, procedencia agregada, y petición co
  a.equal(snapshot.pruebas[0].respuesta,'La captura de prueba aporta correcciones altas.');
  a.equal(snapshot.notas[0].autor,'IA');
  const journal=fs.readFileSync(path.join(root,'expediente agente.jsonl'),'utf8');
- a.doesNotMatch(journal,/WBAAB123456789012|635819/);
+ a.doesNotMatch(journal,new RegExp(bastidorFicticio + "|635819"));
 });
 test('C: una reproducción no autoriza escribir y la vuelta a la versión demo requiere PIN y copia de la sesión',async t=>{
  const {std,panel,adelantar}=await fixture(t);

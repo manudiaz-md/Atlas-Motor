@@ -1,4 +1,5 @@
 'use strict';
+const { bastidorFicticio } = require('./datos-privacidad-ficticios.cjs');
 const test=require('node:test'),a=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {once}=require('node:events');
@@ -34,7 +35,7 @@ test('pasarela real local: Claude propone, ChatGPT consulta, y solo el panel con
  a.equal((await std('leer-averias',{modulo:'motor'},cred.consulta,'/agente/consulta')).result.modo,'demo');
  a.equal((await std('leer-averias',{modulo:'motor'},cred.token,'/agente/consulta')).status,401);
  a.equal((await std('preparar-plan',{pasos:[{tipo:'servicio',modulo:'cuadro'}]},cred.consulta,'/agente/consulta')).status,403);
- a.equal((await std('identificar-modulo',{modulo:'motor',VIN:'WBAAB123456789012'})).status,400);
+ a.equal((await std('identificar-modulo',{modulo:'motor',VIN:bastidorFicticio})).status,400);
  a.equal((await std('identificar-modulo',{modulo:'motor'})).result.modo,'demo');
  a.equal((await std('preparar-bin',{tabla:'avance-demo',valores:[10]})).status,422);
  const created=(await std('preparar-plan',{pasos:[{tipo:'borrado-averias',modulo:'motor'},{tipo:'adaptacion',modulo:'motor'}]}));
@@ -64,7 +65,7 @@ test('pasarela real local: Claude propone, ChatGPT consulta, y solo el panel con
  const afterTampering=await panel('aprobar',{id:altered.id,pin:'635819',alcance:'todo'});
  a.equal(afterTampering.plan.estado,'bloqueado');
  const audit=fs.readFileSync(path.join(root,'registro-local.jsonl'),'utf8');
- a.match(audit,/preparar-plan/);a.doesNotMatch(audit,/635819|123456(?=")|WBAAB123456789012|Bearer/);
+ a.match(audit,/preparar-plan/);a.doesNotMatch(audit,new RegExp('635819|123456(?=")|' + bastidorFicticio + '|Bearer'));
  a.equal((await fetch(url+'/agente/panel')).status,403);
 });
 test('archivo de credenciales local se publica y se retira sin reutilizar las dos credenciales',t=>{

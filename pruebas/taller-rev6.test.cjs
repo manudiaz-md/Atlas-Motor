@@ -1,4 +1,5 @@
 'use strict';
+const { bastidorFicticio } = require('./datos-privacidad-ficticios.cjs');
 const test=require('node:test'),a=require('node:assert/strict');
 const {makeWorkshop,orientativa,payload,scrub}=require('../escritorio/taller-rev6.cjs');
 const {modules,publicCatalog}=require('../escritorio/catalogo-rev6.cjs');
@@ -96,8 +97,8 @@ test('la rama física con puente simulado recoge IDENT y averías y no acredita 
  a.deepEqual(ids,['identificar','leer-averias']);a.match(r.origenVariante,/grupo pendiente/);a.equal(r.variante,'MS430DS0');
 });
 test('la copia y las respuestas no conservan bastidor etiquetado ni valores con forma de VIN',()=>{
- const d=scrub({VIN:'privado',F_ORT_TEXT:'WBAAA11000AA12345: Nockenwelle',row:{FAHRGESTELLNR:'reservado'},F_ORT_NR:'17'});
- a.doesNotMatch(JSON.stringify(d),/privado|reservado|WBAAA11000AA12345/);
+ const d=scrub({VIN:'privado',F_ORT_TEXT:bastidorFicticio + ': Nockenwelle',row:{FAHRGESTELLNR:'reservado'},F_ORT_NR:'17'});
+ a.doesNotMatch(JSON.stringify(d),new RegExp('privado|reservado|' + bastidorFicticio));
  a.match(d.F_ORT_TEXT,/Nockenwelle/);
 });
 test('servidor Rev 6: panel, módulos, banco, idioma, sesión y límites de ruta sin programa BMW',async t=>{

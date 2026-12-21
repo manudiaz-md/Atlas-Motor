@@ -1,4 +1,5 @@
 'use strict';
+const { bastidorFicticioGenerico } = require('./datos-privacidad-ficticios.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -69,7 +70,7 @@ test('informe de conexión conserva soluciones y errores sencillos', t => {
 });
 test('privacidad en HTML/PDF, escape del texto y lectura restringida', t => {
   const informes = instancia(t);
-  const identificadorFicticio = 'ZZZ12345678901234';
+  const identificadorFicticio = bastidorFicticioGenerico;
   const nombres = informes.vehiculo({modulos:[{nombre:'Motor',estado:'error',motivo:'VIN: ABC1234',identificacion:{VIN:identificadorFicticio},datosVivos:{ID_FG_NR:'SHORT12',test:identificadorFicticio}}],lecturaIA:'<script>alert(1)</script> '+ identificadorFicticio });
   const html = informes.leer(nombres.html).toString('utf8');
   const pdf = comprobarPdf(informes.leer(nombres.pdf));

@@ -1,9 +1,10 @@
 'use strict';
+const { bastidorFicticio, serieFicticia, serieFicticiaAlterna } = require('./datos-privacidad-ficticios.cjs');
 const test=require('node:test'),a=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {makeStore}=require('../escritorio/almacen-rev6.cjs'),{importar}=require('../paginas/testo.js');
 const first=Date.parse('2026-12-20T11:00:00Z');
-const vin='WBAAB123456789012';
+const vin=bastidorFicticio;
 const motor={modo:'fisico',modulo:'motor',variante:'MS430DS0',destino:'coche'};
 function setup(t){
  const base=fs.realpathSync(os.tmpdir()),root=fs.mkdtempSync(path.join(base,'titan-rev6-store-'));
@@ -73,8 +74,8 @@ test('CSV español con unidades, tiempo creciente, compatibilidad RPM y temperat
 });
 test('registro conserva alemán y oculta bastidores etiquetados o incrustados',t=>{
  const {s,read}=setup(t);
- s.registrar({fecha:'2026-12-20',modulo:'motor',sesion:'privada',resultado:'Leitungsunterbrechung '+vin,VIN:'7H11222',extra:{FAHRGESTELL:'7H11222',detalle:'FIN: AB12345'}});
+ s.registrar({fecha:'2026-12-20',modulo:'motor',sesion:'privada',resultado:'Leitungsunterbrechung '+vin,VIN:serieFicticia,extra:{FAHRGESTELL:serieFicticia,detalle:'FIN: ' + serieFicticiaAlterna}});
  const txt=read('registro-local.jsonl');
- a.doesNotMatch(txt,/WBAAB|7H11222|AB12345|privada|FAHRGESTELL/);
+ a.doesNotMatch(txt,new RegExp([vin.slice(0, 5), serieFicticia, serieFicticiaAlterna, 'privada', 'FAHRGESTELL'].join('|')));
  a.match(txt,/Leitungsunterbrechung \[bastidor oculto\]/);
 });
