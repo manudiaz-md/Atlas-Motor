@@ -482,10 +482,120 @@ function fichaBancoDme(r) {
   panel.append(node('p', 'X60005 también tiene nueve vías. Comprueba las guías de X60001 antes de etiquetar.', 'muted'));
   return panel;
 }
+function competicionMs43(r) {
+  const panel = node('details');
+  const aviso = node('p', '', 'muted');
+  aviso.setAttribute('role', 'status');
+  panel.append(node('summary', 'Competición · Segunda MS43'));
+  const campos = camposIdent(r);
+  const identificada = r?.modo === 'fisico' && currentMode() === 'fisico' &&
+    r.variante === 'MS430DS0' && (!r.estadoInforme || r.estadoInforme === 'ok') &&
+    ['ID_BMW_NR', 'ID_HW_NR', 'ID_SW_NR'].every((k) => campos.has(k));
+  function elegir(titulo, valores) {
+    const label = node('label', titulo + ' ');
+    const select = node('select');
+    for (const texto of valores) select.append(node('option', texto));
+    label.append(select);
+    panel.append(label);
+    return select;
+  }
+  const cuadro = elegir('Cuadro declarado', ['Sin confirmar', '330Ci', 'M3 SMG', 'M3', 'Otro']);
+  const ews = elegir('EWS según el cliente', ['Sin dato', 'Instalado', 'No instalado']);
+  const inspeccion = elegir('Inspección física en el coche', ['Pendiente', 'Presente', 'Ausente']);
+  const contraste = node('p', '', 'muted');
+  function contrastar() {
+    const conflicto = ews.selectedIndex > 0 && inspeccion.selectedIndex > 0 &&
+      ews.selectedIndex !== inspeccion.selectedIndex;
+    contraste.textContent = conflicto
+      ? 'El montaje observado contradice la declaración del cliente. Revisa la procedencia de la DME.'
+      : 'La MS43 aislada no demuestra si el coche lleva EWS. El estado del firmware sigue sin verificar.';
+  }
+  ews.addEventListener('change', contrastar);
+  inspeccion.addEventListener('change', contrastar);
+  contrastar();
+  panel.append(contraste, node('p', 'Solo para esta ficha. No modifica la autorización de arranque ni descarta averías.'));
+  if (!identificada) {
+    panel.append(node('p', 'Para archivar el BIN identifica físicamente la MS43 en Banco. La simulación no permite guardar originales.'));
+    return panel;
+  }
+  const entrada = node('input');
+  entrada.type = 'file';
+  entrada.accept = '.bin';
+  entrada.setAttribute('aria-label', 'Lectura original completa de la segunda MS43');
+  const confirmar = node('input');
+  confirmar.type = 'checkbox';
+  const label = node('label');
+  label.append(confirmar, ' Confirmo que es la lectura original de esta segunda DME.');
+  const ficha = node('div');
+  let copia = null;
+  let revision = 0;
+  function actualizar() {
+    ficha.replaceChildren();
+    if (!copia) return;
+    appendDL(ficha, [
+      ['Archivo verificado', copia.archivo],
+      ['Perfil base', 'MS' + copia.version],
+      ['Cuadro declarado', cuadro.value],
+      ['EWS según cliente', ews.value],
+      ['Inspección del coche', inspeccion.value],
+      ['EWS en firmware', 'Sin verificar'],
+    ]);
+    ficha.append(node('p', 'Copia idéntica al archivo aportado. La huella no acredita que el firmware sea de serie o compatible. Escritura deshabilitada.'));
+  }
+  function invalidar() {
+    revision++;
+    copia = null;
+    aviso.textContent = '';
+    actualizar();
+  }
+  entrada.addEventListener('change', () => { confirmar.checked = false; invalidar(); });
+  confirmar.addEventListener('change', invalidar);
+  cuadro.addEventListener('change', actualizar);
+  ews.addEventListener('change', actualizar);
+  inspeccion.addEventListener('change', actualizar);
+  const guardar = button('Conservar y verificar original', async () => {
+    invalidar();
+    const actual = revision;
+    const file = entrada.files?.[0];
+    if (!confirmar.checked || file?.size !== 524288 || target.value !== 'banco' ||
+        currentMode() !== 'fisico' || !panel.isConnected) {
+      aviso.textContent = 'Selecciona y confirma el BIN original completo de 512 KiB en Banco.';
+      return;
+    }
+    guardar.disabled = true;
+    try {
+      const bytes = await file.arrayBuffer();
+      const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+      const huella = Array.from(hash, (n) => n.toString(16).padStart(2, '0')).join('');
+      if (revision !== actual || !panel.isConnected) return;
+      const resp = await fetch('/banco/original-ms43', {
+        method: 'POST',
+        headers: { 'X-Session': key, 'Content-Type': 'application/octet-stream' },
+        body: bytes,
+      });
+      const result = await resp.json();
+      if (revision !== actual || !panel.isConnected) return;
+      if (!resp.ok || result.sha256 !== huella) throw Error();
+      copia = result;
+      aviso.textContent = result.existente ? 'Original ya archivado y verificado.' : 'Original conservado y verificado.';
+      actualizar();
+    } catch {
+      if (revision === actual) aviso.textContent = 'Copia sin verificar. Revisa el archivo, la carpeta y la sesión.';
+    } finally {
+      guardar.disabled = false;
+    }
+  });
+  panel.append(node('p', 'Selecciona un BIN leído previamente. Se guarda en copias/Originales MS43. Conserva también un respaldo fuera de TITÁN.'), entrada, label, guardar, aviso, ficha);
+  return panel;
+}
 function actualizarFichaBanco(s, r) {
   if (!s.fichaBanco) return;
   s.fichaBanco.hidden = target.value !== 'banco';
-  s.fichaBanco.replaceChildren(fichaBancoDme(r));
+  s.fichaBanco.replaceChildren();
+  if (!s.fichaBanco.hidden) {
+    s.fichaBanco.append(fichaBancoDme(r));
+    if (!r?.variante || r.variante === 'MS430DS0') s.fichaBanco.append(competicionMs43(r));
+  }
 }
 function report(s, r) {
   lastRead = new Date();
