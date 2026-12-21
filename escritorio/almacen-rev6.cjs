@@ -494,6 +494,59 @@ function makeStore({ root = pathRoot, clock = Date.now } = {}) {
     }
   }
   // El BIN aportado no es la copia JSON de identificación. Nunca reemplazar una lectura.
+  function historialBanco(datos, guardar) {
+    const { modo, familia } = datos;
+    if (!['demo', 'fisico'].includes(modo) || !['MS42', 'MS43'].includes(familia))
+      throw Error('Perfil no válido.');
+    const dir = folder(folders('Conocimiento', modo).concat(familia), true);
+    function campo(valor, limite, obligatorio = true) {
+      if (typeof valor !== 'string' || valor.length > limite || (obligatorio && !valor.trim()) ||
+          /[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(valor) || redactText(valor) !== valor)
+        throw Error('Campo no válido.');
+      return valor.trim();
+    }
+    function ficha(d) {
+      if (!['Diagnóstico', 'Reparación', 'Puesta a punto', 'Tanda'].includes(d.tipo) ||
+          !['Pendiente', 'Confirmado', 'Descartado'].includes(d.estado) ||
+          d.familia !== familia || d.modo !== modo) throw Error('Ficha no válida.');
+      return { modo, familia, coche: campo(d.coche, 40), unidad: campo(d.unidad, 40),
+        tipo: d.tipo, estado: d.estado, contexto: campo(d.contexto, 250),
+        accion: campo(d.accion, 250), resultado: campo(d.resultado, 300) };
+    }
+    if (guardar) {
+      const registro = { ...ficha(datos), fecha: new Date(clock()).toISOString() };
+      const json = JSON.stringify(registro);
+      const file = path.join(dir, randomUUID() + '-' + sha(json) + '.json');
+      fs.writeFileSync(file, json, { flag: 'wx', mode: 0o600 });
+      return { fecha: registro.fecha };
+    }
+    const normal = x => x.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+    const coche = normal(campo(datos.coche, 40, false));
+    const unidad = normal(campo(datos.unidad, 40, false));
+    const busca = normal(campo(datos.busca, 80, false));
+    const casos = [];
+    let omitidos = 0;
+    for (const nombre of fs.readdirSync(dir)) {
+      const m = /^[a-f0-9-]{36}-([a-f0-9]{64})\.json$/.exec(nombre);
+      if (!m) continue;
+      try {
+        const file = path.join(dir, nombre);
+        const st = fs.lstatSync(file);
+        if (!st.isFile() || st.isSymbolicLink() || st.nlink !== 1 || st.size > 8192) throw Error();
+        const json = fs.readFileSync(file, 'utf8');
+        if (sha(json) !== m[1]) throw Error();
+        const d = JSON.parse(json);
+        const caso = ficha(d);
+        if (new Date(d.fecha).toISOString() !== d.fecha) throw Error();
+        if (coche && normal(caso.coche) !== coche) continue;
+        if (unidad && normal(caso.unidad) !== unidad) continue;
+        if (busca && !normal(Object.values(caso).join(' ')).includes(busca)) continue;
+        casos.push({ ...caso, fecha: d.fecha });
+      } catch { omitidos++; }
+    }
+    casos.sort((a, b) => b.fecha.localeCompare(a.fecha));
+    return { casos: casos.slice(0, 50), total: casos.length, omitidos };
+  }
   function conservarOriginalDme(bytes) {
     if (!Buffer.isBuffer(bytes) || bytes.length !== 524288)
       throw Error('Se requiere una lectura completa de 512 KiB.');
@@ -527,6 +580,7 @@ function makeStore({ root = pathRoot, clock = Date.now } = {}) {
     return { sha256: huella, version, existente, archivo: 'copias/Originales MS43/' + nombre };
   }
   return {
+    historialBanco,
     conservarOriginalDme,
     guardarCopia,
     verificarCopia,
