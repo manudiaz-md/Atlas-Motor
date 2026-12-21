@@ -245,9 +245,13 @@ test('LSZ solo confirma respuestas físicas verificadas y lista intentos sin exp
       this.children = items;
     }
   }
+  let modoVisible = 'fisico';
   const ops = require('node:vm').runInNewContext(
     script.slice(start, end) + ';({lecturaLszVerificada,pintarPruebaLsz,intentosLsz})',
-    { node: (tag, text, className) => new Element(tag, text, className) },
+    {
+      node: (tag, text, className) => new Element(tag, text, className),
+      currentMode: () => modoVisible,
+    },
   );
   const actual = {
     modo: 'fisico',
@@ -292,4 +296,68 @@ test('LSZ solo confirma respuestas físicas verificadas y lista intentos sin exp
   assert.match(estado.textContent, /sin confirmar en el coche/);
   ops.pintarPruebaLsz(ui, tries, true, 'LSZ_2');
   assert.match(estado.textContent, /verificada en el coche/);
+  modoVisible = 'demo';
+  ops.pintarPruebaLsz(ui);
+  assert.match(estado.textContent, /^Averías de ejemplo: sin confirmar en el coche$/);
+});
+
+test('la pantalla aplica la misma lectura del informe sin leer otro escenario ni otro modo', () => {
+  const script = read('app/rev6-ui.js');
+  const start = script.indexOf('function aplicarLecturaInforme');
+  const end = script.indexOf('async function pedirInforme', start);
+  const luz = { lsz: true, result: {}, history: {} },
+    motor = { result: {} },
+    srs = { notice: {} };
+  const states = new Map([
+    ['luces', luz],
+    ['motor', motor],
+    ['airbag', srs],
+  ]);
+  const actualizaciones = [];
+  const ctx = {
+    states,
+    currentMode: () => 'demo',
+    target: { value: 'coche' },
+    lastRead: null,
+    tensionEjemploInforme: null,
+    lszVerificada: 'verificada en el coche',
+    limpiarLectura: (s) => {
+      s.estadoInforme = null;
+      s.limpio = true;
+    },
+    report: (s, r) => {
+      s.estadoInforme = r.estadoInforme;
+      actualizaciones.push(r);
+    },
+    pintarPruebaLsz: (_s, _i, ok) => {
+      luz.comprobada = ok;
+    },
+    dashboard: () => {},
+  };
+  const usar = require('node:vm').runInNewContext(
+    script.slice(start, end) + ';aplicarLecturaInforme',
+    ctx,
+  );
+  const copia = { verificada: true, archivo: 'copias/demo.json', sha256: 'a'.repeat(64) };
+  const modulos = [
+    {
+      id: 'luces',
+      estado: 'parcial',
+      averias: [],
+      identidadLeida: true,
+      identificacion: { variante: 'LSZ' },
+      copia,
+    },
+    { id: 'motor', estado: 'ok', averias: [{ codigo: '1' }] },
+    { id: 'airbag', estado: 'sin respuesta' },
+  ];
+  usar({ modo: 'fisico', destino: 'coche', modulos });
+  assert.equal(actualizaciones.length, 0);
+  usar({ modo: 'demo', destino: 'coche', modulos, fecha: '2026-12-20T23:00:00.000Z' });
+  assert.equal(luz.estadoInforme, 'parcial');
+  assert.equal(luz.comprobada, false);
+  assert.equal(motor.estadoInforme, 'ok');
+  assert.equal(srs.estadoInforme, 'sin respuesta');
+  assert.equal(actualizaciones[0].copia.sha256, copia.sha256);
+  assert.match(luz.result.textContent, /misma lectura/);
 });
