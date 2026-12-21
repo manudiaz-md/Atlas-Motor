@@ -288,7 +288,7 @@ function leerCatalogo(dir = instalado) {
     ...datos,
     referencias: archivos.filter((n) => inventario.some(([nombre]) => nombre === n)).map((n) => {
       leer(n);
-      return { archivo: n, sha256: fuentes[n] };
+      return { archivo: n };
     }),
   }));
   const carga = {

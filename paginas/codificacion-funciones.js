@@ -49,7 +49,7 @@
       const detalle = nodo('details');
       detalle.append(nodo('summary', 'Referencias y huellas SHA-256'));
       const lista = nodo('ul');
-      referencias.forEach(({ archivo, sha256 }) => lista.append(nodo('li', archivo + ' · ' + sha256)));
+      referencias.forEach(({ archivo }) => lista.append(nodo('li', archivo + ' · ' + cat.fuentes[archivo])));
       detalle.append(lista);
       li.append(detalle);
     }

@@ -94,6 +94,6 @@ test('PDC y RLS son candidatos con huellas; ni estos ni radio/DME se activan', (
   assert.deepEqual(candidatos.motor.referencias, []);
   for (const [id, candidato] of Object.entries(candidatos)) {
     assert.equal(catalogo.modulos[id], undefined);
-    for (const ref of candidato.referencias) assert.equal(ref.sha256, catalogo.fuentes[ref.archivo]);
+    for (const ref of candidato.referencias) assert.match(catalogo.fuentes[ref.archivo], /^[a-f0-9]{64}$/);
   }
 });
