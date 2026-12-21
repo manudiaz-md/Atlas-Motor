@@ -201,6 +201,17 @@ async function post(route, body) {
   return data;
 }
 const currentMode = () => (mode.value === 'demo' ? 'demo' : 'fisico');
+const actualizarFichaBanco = crearFichaBanco({
+  node,
+  button,
+  appendDL,
+  camposIdent,
+  currentMode,
+  target,
+  post,
+  key,
+});
+
 function payload(s, id, confirmed) {
   return {
     modo: currentMode(),
@@ -412,10 +423,6 @@ function borradoVisible(meta) {
   return 'Último borrado de averías: semana ' + date.semana + ' de ' + date.ano + '.';
 }
 // Guía pasiva. La selección de un PRG no acredita el cableado ni la compatibilidad del BIN.
-const actualizarFichaBanco = crearFichaBanco({
-  node, button, appendDL, camposIdent, currentMode, target, post, key,
-});
-
 function report(s, r) {
   lastRead = new Date();
   s.estadoInforme = r.estadoInforme ?? null;

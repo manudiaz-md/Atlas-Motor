@@ -540,8 +540,11 @@ function start(options = {}) {
       return send(409, { error: 'Hay una actualización pendiente. Cierra TITÁN.' });
     // Los BIN no pasan por el lector JSON, el agente o los registros de diagnóstico.
     if (req.url === '/banco/original-ms43') {
-      if (agent || req.headers['content-type'] !== 'application/octet-stream' ||
-          req.headers['content-length'] !== '524288')
+      if (
+        agent ||
+        req.headers['content-type'] !== 'application/octet-stream' ||
+        req.headers['content-length'] !== '524288'
+      )
         return send(403, { error: 'Se requiere un BIN completo en el taller local.' });
       if (busy) return send(409, { error: 'Operación en curso.' });
       busy = true;
@@ -550,7 +553,9 @@ function start(options = {}) {
         for await (const parte of req) partes.push(parte);
         return send(200, store.conservarOriginalDme(Buffer.concat(partes)));
       } catch {
-        return send(422, { error: 'Revisa la lectura MS43 y el archivo local. No se validó la copia.' });
+        return send(422, {
+          error: 'Revisa la lectura MS43 y el archivo local. No se validó la copia.',
+        });
       } finally {
         busy = false;
       }
@@ -583,7 +588,9 @@ function start(options = {}) {
         const datos = await parseBody(req, len);
         return send(200, store.historialBanco(datos, req.url.endsWith('/guardar')));
       } catch {
-        return send(422, { error: 'Revisa los campos, evita datos de bastidor y comprueba la carpeta Conocimiento.' });
+        return send(422, {
+          error: 'Revisa los campos, evita datos de bastidor y comprueba la carpeta Conocimiento.',
+        });
       }
     }
     if (req.url === '/primeros-pasos/estado') {
