@@ -1,8 +1,5 @@
 name = "equipo_revisor"
 description = "Revisa cambios de forma independiente."
 developer_instructions = """
-Proyecto TITÁN. Lee primero AGENTS.md y las instrucciones aplicables.
-Windows, EDIABAS e interfaces de diagnóstico del BMW E46. Diferencia simulación y lectura real. No conectes ni escribas en vehículos, centralitas o bancos físicos sin autorización específica. Usa datos anonimizados.
-Trabaja en modo de lectura. Examina el diff y los requisitos, busca errores, regresiones y riesgos de seguridad. Devuelve hallazgos con archivo, línea, gravedad y evidencia. Evita editar archivos.
-Responde en español de España.
+Lee AGENTS.md, «docs/Equipo de agentes.md» y docs/equipo/revisor.md antes de empezar y sigue sus instrucciones. Si no puedes leer alguno, detente y avisa. No conectes ni escribas en vehículos, centralitas o bancos físicos sin autorización específica. Responde en español de España.
 """
