@@ -6,7 +6,7 @@ const block=name=>src.split(/\r?\n(?=\[)/).find(section=>section.startsWith('['+
 test('Inno obliga a dar staging, lanzador y salida sin copia directa del sistema',()=>{
  for(const def of ['Staging','Launcher','Output'])assert.match(src,new RegExp('#ifndef '+def+'\\s+#error'));
  assert.match(src,/^PrivilegesRequired=lowest$/mi);
- assert.match(src,/^DefaultDirName=\{localappdata\}\\Programs\\TITAN$/mi);
+ assert.match(src,/^DefaultDirName=\{localappdata\}\\Programs\\TITAN Rev 8 Pruebas$/mi);
  assert.match(src,/^MinVersion=10\.0\.22000$/mi);
  assert.doesNotMatch(src,/^\[(?:UninstallRun|Registry|InstallDelete|UninstallDelete)\]/mi);
  assert.doesNotMatch(src,/ExecutionPolicy|RunAs|pnputil|HKEY_|HKLM|PrivilegesRequired\s*=\s*admin/i);

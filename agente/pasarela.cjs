@@ -166,7 +166,7 @@ function createAgent({
       if (ok) registrarCopiaDemo(paso.modulo, r);
       return ok;
     },
-    runStep: async ({ modo, paso, indice }) => {
+    runStep: async ({ modo, paso }) => {
       if (modo !== 'demo') throw Error('Solo simulación.');
       if (paso.tipo === 'borrado-averias') {
         const out = await workshop.action({

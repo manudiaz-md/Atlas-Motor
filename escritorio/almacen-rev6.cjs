@@ -10,7 +10,13 @@ const format = Object.freeze({
   averias: 'titan-averias/1',
   banco: 'titan-banco/1',
 });
-const modules = { motor: 'Motor', cuadro: 'Cuadro', dsc: 'Frenos DSC', clima: 'Climatización' };
+const modules = {
+  motor: 'Motor',
+  cuadro: 'Cuadro',
+  dsc: 'Frenos DSC',
+  clima: 'Climatización',
+  ews: 'EWS',
+};
 const ident = /^[\p{L}\d][\p{L}\d _-]{0,79}$/u;
 const privateKey =
   /VIN|FAHRGESTELL|CHASIS|CHASSIS|(?:^|_)FG(?:NR|_NR|_NUMMER|NUMMER)?(?:_|$)|(?:^|_)FIN(?:_|$)|BASTIDOR|TOKEN|PASSWORD|PASSPHRASE|SECRETO|IMMOBILIZER|ISN|(?:^|_)EWS_KEY/i;
@@ -293,6 +299,31 @@ function makeStore({ root = pathRoot, clock = Date.now } = {}) {
       return false;
     }
   }
+  /* Bytes exactos de la traza: es lo que NCS necesita para volver a la codificación anterior. */
+  function guardarTrazaNcs({ modulo, bytes }) {
+    if (!token(modulo) || !Buffer.isBuffer(bytes) || !bytes.length)
+      throw Error('Traza de codificación no válida.');
+    const parts = ['copias', 'Codificación NCS', moduleName(modulo)];
+    return releida(write(parts, stamp(date(clock())) + ' ' + moduleName(modulo), '.trc', bytes));
+  }
+  function guardarOrdenZcs({ origen, zcs }) {
+    if (!token(origen)) throw Error('Origen del ZCS no válido.');
+    const d = date(clock()),
+      registro = { formato: 'titan-zcs/1', origen, fecha: d.toISOString(), zcs };
+    return releida(
+      write(
+        ['copias', 'Orden ZCS'],
+        stamp(d) + ' ' + moduleName(origen),
+        '.json',
+        JSON.stringify(registro, null, 2) + '\n',
+      ),
+    );
+  }
+  function releida(ref) {
+    if (sha(fs.readFileSync(artifact(ref.archivo))) !== ref.sha256)
+      throw Error('La copia guardada no coincide con la lectura.');
+    return ref;
+  }
   function guardarAverias(x) {
     const m = scope(x),
       d = date(clock()),
@@ -493,9 +524,123 @@ function makeStore({ root = pathRoot, clock = Date.now } = {}) {
       return false;
     }
   }
+  // El BIN aportado no es la copia JSON de identificación. Nunca reemplazar una lectura.
+  function historialBanco(datos, guardar) {
+    const { modo, familia } = datos;
+    if (!['demo', 'fisico'].includes(modo) || !['MS42', 'MS43'].includes(familia))
+      throw Error('Perfil no válido.');
+    const dir = folder(folders('Conocimiento', modo).concat(familia), true);
+    function campo(valor, limite, obligatorio = true) {
+      if (
+        typeof valor !== 'string' ||
+        valor.length > limite ||
+        (obligatorio && !valor.trim()) ||
+        /[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(valor) ||
+        redactText(valor) !== valor
+      )
+        throw Error('Campo no válido.');
+      return valor.trim();
+    }
+    function ficha(d) {
+      if (
+        !['Diagnóstico', 'Reparación', 'Puesta a punto', 'Tanda'].includes(d.tipo) ||
+        !['Pendiente', 'Confirmado', 'Descartado'].includes(d.estado) ||
+        d.familia !== familia ||
+        d.modo !== modo
+      )
+        throw Error('Ficha no válida.');
+      return {
+        modo,
+        familia,
+        coche: campo(d.coche, 40),
+        unidad: campo(d.unidad, 40),
+        tipo: d.tipo,
+        estado: d.estado,
+        contexto: campo(d.contexto, 250),
+        accion: campo(d.accion, 250),
+        resultado: campo(d.resultado, 300),
+      };
+    }
+    if (guardar) {
+      const registro = { ...ficha(datos), fecha: new Date(clock()).toISOString() };
+      const json = JSON.stringify(registro);
+      const file = path.join(dir, randomUUID() + '-' + sha(json) + '.json');
+      fs.writeFileSync(file, json, { flag: 'wx', mode: 0o600 });
+      return { fecha: registro.fecha };
+    }
+    const normal = (x) => x.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+    const coche = normal(campo(datos.coche, 40, false));
+    const unidad = normal(campo(datos.unidad, 40, false));
+    const busca = normal(campo(datos.busca, 80, false));
+    const casos = [];
+    let omitidos = 0;
+    for (const nombre of fs.readdirSync(dir)) {
+      const m = /^[a-f0-9-]{36}-([a-f0-9]{64})\.json$/.exec(nombre);
+      if (!m) continue;
+      try {
+        const file = path.join(dir, nombre);
+        const st = fs.lstatSync(file);
+        if (!st.isFile() || st.isSymbolicLink() || st.nlink !== 1 || st.size > 8192) throw Error();
+        const json = fs.readFileSync(file, 'utf8');
+        if (sha(json) !== m[1]) throw Error();
+        const d = JSON.parse(json);
+        const caso = ficha(d);
+        if (new Date(d.fecha).toISOString() !== d.fecha) throw Error();
+        if (coche && normal(caso.coche) !== coche) continue;
+        if (unidad && normal(caso.unidad) !== unidad) continue;
+        if (busca && !normal(Object.values(caso).join(' ')).includes(busca)) continue;
+        casos.push({ ...caso, fecha: d.fecha });
+      } catch {
+        omitidos++;
+      }
+    }
+    casos.sort((a, b) => b.fecha.localeCompare(a.fecha));
+    return { casos: casos.slice(0, 50), total: casos.length, omitidos };
+  }
+  function conservarOriginalDme(bytes) {
+    if (!Buffer.isBuffer(bytes) || bytes.length !== 524288)
+      throw Error('Se requiere una lectura completa de 512 KiB.');
+    const version = bytes.subarray(0x70042, 0x70048).toString('latin1');
+    if (!['430037', '430055', '430056', '430064', '430066', '430069'].includes(version))
+      throw Error('Cabecera MS43 no reconocida.');
+    const huella = sha(bytes);
+    const dir = folder(['copias', 'Originales MS43'], true);
+    const nombre = huella + '.bin';
+    const file = path.join(dir, nombre);
+    let existente = false;
+    let fd;
+    try {
+      fd = fs.openSync(file, 'wx', 0o600);
+    } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+      existente = true;
+    }
+    if (!existente) {
+      try {
+        fs.writeFileSync(fd, bytes);
+        fs.fsyncSync(fd);
+      } finally {
+        fs.closeSync(fd);
+      }
+    }
+    const st = fs.lstatSync(file);
+    if (
+      !st.isFile() ||
+      st.isSymbolicLink() ||
+      st.nlink !== 1 ||
+      st.size !== bytes.length ||
+      !fs.readFileSync(file).equals(bytes)
+    )
+      throw Error('No se pudo verificar el original.');
+    return { sha256: huella, version, existente, archivo: 'copias/Originales MS43/' + nombre };
+  }
   return {
+    historialBanco,
+    conservarOriginalDme,
     guardarCopia,
     verificarCopia,
+    guardarTrazaNcs,
+    guardarOrdenZcs,
     guardarAverias,
     verificarAverias,
     guardarCSV,

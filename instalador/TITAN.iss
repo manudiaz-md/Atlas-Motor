@@ -17,16 +17,16 @@
 #endif
 
 #ifndef VersionTITAN
- #define VersionTITAN "6.0"
+ #define VersionTITAN "8.1.0"
 #endif
 
 [Setup]
-AppId={{0095B88F-B9DF-49E7-A207-9A96AA3E9F20}
-AppName=TITAN
+AppId={{F1C58B3B-352B-4A49-9138-0A36A3561C90}
+AppName=TITAN Rev 8 Pruebas
 AppVersion={#VersionTITAN}
 AppPublisher=TITAN, proyecto personal
-DefaultDirName={localappdata}\Programs\TITAN
-DefaultGroupName=TITAN
+DefaultDirName={localappdata}\Programs\TITAN Rev 8 Pruebas
+DefaultGroupName=TITAN Rev 8 Pruebas
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
@@ -35,7 +35,7 @@ WizardStyle=modern
 Compression=lzma2
 SolidCompression=yes
 OutputDir={#Output}
-OutputBaseFilename=Instalar TITAN local 6.0
+OutputBaseFilename=Instalar TITAN local {#VersionTITAN}
 UninstallDisplayIcon={app}\TITAN.exe
 RestartApplications=no
 CloseApplications=no
@@ -72,6 +72,14 @@ Source: "{#Launcher}"; DestDir: "{app}"; DestName: "TITAN.exe"; Flags: ignorever
 Source: "{#Staging}\Abrir TITAN Agente.cmd"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Staging}\Abrir TITAN.cmd"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Staging}\paginas\banco.html"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\virtual-dyno.html"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\proyecto-e46.html"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\proyecto-e46.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\proyecto-e46-ui.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\virtual-dyno.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\transmision.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\transmision-ui.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
+Source: "{#Staging}\paginas\virtual-dyno-ui.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\registro-conduccion.html"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\registro-conduccion.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\registro-conduccion-ui.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
@@ -105,9 +113,11 @@ Source: "{#Staging}\agente\panel.html"; DestDir: "{app}\agente"; Flags: ignoreve
 Source: "{#Staging}\agente\pasarela.cjs"; DestDir: "{app}\agente"; Flags: ignoreversion
 Source: "{#Staging}\agente\planes.cjs"; DestDir: "{app}\agente"; Flags: ignoreversion
 Source: "{#Staging}\agente\servidor-mcp.cjs"; DestDir: "{app}\agente"; Flags: ignoreversion
+Source: "{#Staging}\agente\tandas.cjs"; DestDir: "{app}\agente"; Flags: ignoreversion
 Source: "{#Staging}\agente\token.cjs"; DestDir: "{app}\agente"; Flags: ignoreversion
 Source: "{#Staging}\agente\virtual.cjs"; DestDir: "{app}\agente"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\almacen-rev6.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
+Source: "{#Staging}\escritorio\copias-ncs.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\bridge.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\app\browser.cjs"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\cables.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
@@ -149,6 +159,9 @@ Source: "{#Staging}\paginas\preparacion.js"; DestDir: "{app}\paginas"; Flags: ig
 Source: "{#Staging}\paginas\prevuelo.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\app\averias-taller.js"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "{#Staging}\app\rev6-ui.js"; DestDir: "{app}\app"; Flags: ignoreversion
+Source: "{#Staging}\app\banco-dme.js"; DestDir: "{app}\app"; Flags: ignoreversion
+Source: "{#Staging}\app\lecturas-pc.js"; DestDir: "{app}\app"; Flags: ignoreversion
+Source: "{#Staging}\app\copias-ui.js"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "{#Staging}\paginas\taller-ui.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\taller.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\testo-demo.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
@@ -160,6 +173,7 @@ Source: "{#Staging}\runtime\LICENSE"; DestDir: "{app}\runtime"; Flags: ignorever
 Source: "{#Staging}\LEEME.md"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#Staging}\docs\agente A B C.md"; DestDir: "{app}\docs"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#Staging}\docs\agente instalacion.md"; DestDir: "{app}\docs"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#Staging}\docs\agente-tandas.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "{#Staging}\docs\agente seguridad.md"; DestDir: "{app}\docs"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#Staging}\docs\instalador-local.md"; DestDir: "{app}\docs"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#Staging}\docs\taller-rev6.md"; DestDir: "{app}\docs"; Flags: ignoreversion skipifsourcedoesntexist

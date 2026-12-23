@@ -201,6 +201,17 @@ async function post(route, body) {
   return data;
 }
 const currentMode = () => (mode.value === 'demo' ? 'demo' : 'fisico');
+const actualizarFichaBanco = crearFichaBanco({
+  node,
+  button,
+  appendDL,
+  camposIdent,
+  currentMode,
+  target,
+  post,
+  key,
+});
+
 function payload(s, id, confirmed) {
   return {
     modo: currentMode(),
@@ -276,6 +287,9 @@ function renderFaults(place, faults) {
   wrap.append(table);
   place.append(wrap);
 }
+function grabacionActiva() {
+  return [...states.values()].find((s) => s.recording);
+}
 function refresh(s) {
   for (const [id, b] of s.controls) {
     const definition = catalogAction(s, id);
@@ -283,21 +297,24 @@ function refresh(s) {
     b.hidden =
       (writesAction(definition) && !s.copia) ||
       (currentMode() === 'fisico' && (definition?.nivel === 4 || definition?.nivelMaximo === 4));
-    b.disabled = busy || !available;
+    b.disabled = busy || !available || !!grabacionActiva();
     const tip = etiquetaPublica(definition?.explicacion);
     if (tip) b.title = tip;
     else b.removeAttribute('title');
   }
   if (s.writeNotice) s.writeNotice.hidden = currentMode() !== 'fisico';
   const canLive = allowedInView(s, 'datos-vivo');
-  for (const b of [s.play, s.startCsv]) b.disabled = busy || !canLive;
-  s.stop.disabled = !s.playing;
-  s.saveCsv.disabled = busy || !s.recording;
+  const activa = grabacionActiva();
+  s.play.disabled = busy || !canLive || s.playing || !!activa;
+  s.startCsv.disabled = busy || !canLive || !!activa;
+  s.duracion.disabled = s.every.disabled = !!activa;
+  s.stop.disabled = !s.playing || s.recording;
+  s.saveCsv.disabled = !s.recording || s.cerrando;
 }
 function lock(flag) {
   busy = flag;
   for (const e of [mode, target, volts, charger, byId('cargar-ejemplo'), byId('update')])
-    e.disabled = flag;
+    e.disabled = flag || !!grabacionActiva();
   for (const s of states.values()) refresh(s);
   syncHeader();
 }
@@ -353,26 +370,6 @@ function perfilGm5(valor) {
   }[v];
   return nombre ? nombre + ' (' + v + ')' : 'No determinado';
 }
-function referenciaVisible(r) {
-  const variante = asText(r?.variante).trim();
-  return /^(?:[A-Z0-9_]{2,32})$/i.test(variante) &&
-    ![
-      'motor',
-      'dsc',
-      'clima',
-      'cuadro',
-      'confort',
-      'luces',
-      'airbag',
-      'ews',
-      'desconocido',
-      'desconocida',
-      'sin_dato',
-    ].includes(variante.toLowerCase()) &&
-    etiquetaPublica(variante)
-    ? variante
-    : '';
-}
 function nombreCanal(canal) {
   const etiqueta = etiquetaPublica(canal?.etiqueta);
   return canal?.clave === 'SIM_RUEDA_DI' || etiqueta === 'Rueda delantera izquierda'
@@ -411,6 +408,7 @@ function borradoVisible(meta) {
   if (!date) return 'Último borrado de averías: no consta una fecha válida.';
   return 'Último borrado de averías: semana ' + date.semana + ' de ' + date.ano + '.';
 }
+// Guía pasiva. La selección de un PRG no acredita el cableado ni la compatibilidad del BIN.
 function report(s, r) {
   lastRead = new Date();
   s.estadoInforme = r.estadoInforme ?? null;
@@ -435,6 +433,7 @@ function report(s, r) {
   if (entregaAverias) s.latestFaults = averias;
   if (Array.isArray(r.despues)) s.latestFaults = r.despues;
   if (Array.isArray(r.lectura)) s.latestLive = r.lectura;
+  if (r.identidad || r.accion === 'identificar' || r.estadoInforme) actualizarFichaBanco(s, r);
   if (r.identidad && typeof r.identidad === 'object') {
     s.ident.replaceChildren();
     const values = identidadVisible(s.item.id, r);
@@ -500,6 +499,8 @@ function report(s, r) {
 }
 async function action(s, id, confirmed = false) {
   if (busy) return false;
+  const activa = grabacionActiva();
+  if (activa && (activa !== s || !['datos-vivo', 'guardar-csv'].includes(id))) return false;
   if (!allowedInView(s, id)) {
     s.notice.textContent = 'Acción no disponible en este modo.';
     return false;
@@ -510,6 +511,7 @@ async function action(s, id, confirmed = false) {
   }
   const lszRead = s.item.id === 'luces' && id === 'leer-averias';
   const solicitud = payload(s, id, confirmed);
+  if (id === 'identificar') actualizarFichaBanco(s);
   if (lszRead) {
     s.result.textContent = '';
     s.latestFaults = null;
@@ -541,9 +543,29 @@ async function action(s, id, confirmed = false) {
     report(s, r);
     if (id === 'iniciar-csv') {
       s.recording = true;
-      s.capture.textContent = 'Grabando muestras para CSV.';
+      s.inicio = performance.now();
+      s.muestras = 0;
+      s.fin = Number(s.duracion.value) * 1000;
+      s.capture.textContent = 'Esperando primera muestra…';
     }
-    if (id === 'guardar-csv') s.recording = false;
+    if (id === 'datos-vivo' && s.recording) {
+      s.muestras++;
+      const segundos = Math.floor((performance.now() - s.inicio) / 1000);
+      s.capture.textContent =
+        (r.modo === 'demo' ? 'Simulación' : 'PC') +
+        ' · ' +
+        s.muestras +
+        ' muestras · ' +
+        segundos +
+        ' s' +
+        (s.fin ? ' de ' + s.fin / 1000 + ' s' : '');
+    }
+    if (id === 'guardar-csv') {
+      s.recording = false;
+      s.capture.textContent = r.archivo
+        ? s.capture.textContent + ' · ' + s.muestras + ' muestras'
+        : 'Sin muestras. No se creó ningún archivo.';
+    }
     if (s.history)
       s.history.textContent =
         'Última operación de esta sesión: ' +
@@ -554,7 +576,7 @@ async function action(s, id, confirmed = false) {
       'Operación completada: ' +
       (s.item.acciones.find((a) => a.id === id)?.nombre || id) +
       '.';
-    return true;
+    return r;
   } catch (e) {
     s.notice.textContent = errText(e);
     if (lszRead) pintarPruebaLsz(s, e.intentosAllBlocks, false, e.variante, errText(e));
@@ -596,6 +618,18 @@ function stopPolling(s) {
   clearTimeout(s.timer);
   refresh(s);
 }
+async function finalizarGrabacion(s) {
+  if (!s.recording || s.cerrando) return;
+  s.cerrando = true;
+  stopPolling(s);
+  while (busy) await new Promise((resolve) => setTimeout(resolve, 80));
+  const ok = await action(s, 'guardar-csv');
+  s.cerrando = false;
+  if (!ok)
+    s.capture.textContent =
+      'Guardado pendiente. Conserva la sesión y vuelve a pulsar Detener y guardar CSV.';
+  refresh(s);
+}
 function playPolling(s) {
   if (s.playing) return;
   for (const other of states.values()) if (other !== s) stopPolling(other);
@@ -603,15 +637,33 @@ function playPolling(s) {
   refresh(s);
   const tick = async () => {
     if (!s.playing) return;
+    if (s.recording && s.fin && performance.now() - s.inicio >= s.fin) return finalizarGrabacion(s);
     const interval = 1000 * Math.max(0.2, Math.min(60, Number(s.every.value) || 1));
     if (!busy && !(await action(s, 'datos-vivo'))) {
+      const motivo = s.notice.textContent;
       stopPolling(s);
+      if (s.recording && !s.cerrando) {
+        await finalizarGrabacion(s);
+        s.notice.textContent = 'Lectura interrumpida. ' + motivo;
+      }
       return;
     }
-    if (s.playing) s.timer = setTimeout(tick, interval);
+    if (!s.playing) return;
+    if (s.recording && s.muestras >= 3600) return finalizarGrabacion(s);
+    const espera =
+      s.recording && s.fin
+        ? Math.min(interval, Math.max(0, s.fin - (performance.now() - s.inicio)))
+        : interval;
+    s.timer = setTimeout(tick, espera);
   };
   void tick();
 }
+window.addEventListener('beforeunload', (event) => {
+  if (grabacionActiva()) {
+    event.preventDefault();
+    event.returnValue = '';
+  }
+});
 
 function moduleTabs(section, s, groups, grid, line, evidence, evidenceAvailable) {
   const tabs = [
@@ -843,9 +895,36 @@ function makeSection(item) {
   }
   s.play = button('Iniciar lectura periódica', () => playPolling(s), true);
   s.stop = button('Detener lectura', () => stopPolling(s), true);
-  s.startCsv = button('Grabar CSV', () => action(s, 'iniciar-csv'), true);
-  s.saveCsv = button('Guardar CSV', () => action(s, 'guardar-csv'), true);
-  line.append(s.play, s.stop, s.startCsv, s.saveCsv);
+  const duracion = node('label', 'Duración ');
+  s.duracion = node('select');
+  for (const [valor, etiqueta] of [
+    [30, '30 s · Conexión'],
+    [60, '1 min'],
+    [180, '3 min'],
+    [300, '5 min'],
+    [0, 'Manual'],
+  ]) {
+    const op = node('option', etiqueta);
+    op.value = String(valor);
+    s.duracion.append(op);
+  }
+  duracion.append(s.duracion);
+  s.startCsv = button('Iniciar grabación', async () => {
+    stopPolling(s);
+    if (await action(s, 'iniciar-csv')) playPolling(s);
+  });
+  s.saveCsv = button('Detener y guardar CSV', () => finalizarGrabacion(s), true);
+  line.append(
+    s.play,
+    s.stop,
+    duracion,
+    s.startCsv,
+    s.saveCsv,
+    node(
+      'small',
+      'Guardado al finalizar o a las 3.600 muestras. Mantén la ventana abierta. La diagnosis no mide el par del banco.',
+    ),
+  );
   const pendientes = node('details', null, 'muted pending-list');
   if (item.pendientes?.length) {
     const ul = node('ul');
@@ -907,7 +986,11 @@ function makeSection(item) {
       section.append(details);
     }
   }
-  if (item.banco)
+  if (item.banco && item.id === 'motor') {
+    s.fichaBanco = node('div');
+    info.after(s.fichaBanco);
+    actualizarFichaBanco(s);
+  } else if (item.banco)
     section.append(
       node(
         'p',
@@ -934,6 +1017,7 @@ function limpiarLectura(s) {
   s.estadoInformeTexto = '';
   s.copia = null;
   s.identRead = false;
+  actualizarFichaBanco(s);
   s.latestFaults = null;
   s.latestLive = null;
   if (s.moduleChips) {
@@ -1686,4 +1770,16 @@ byId('arranque-configurar').addEventListener('click', () => {
   byId('arranque-configurar').setAttribute('aria-expanded', String(!p.hidden));
 });
 window.addEventListener('pagehide', () => clearTimeout(arranqueTimer));
+crearControlLectura({
+  byId,
+  post,
+  modo: currentMode,
+  destino: () => target.value,
+  autorizado: () => agreedPhysical,
+  ocupado: () =>
+    busy || !!activeRead || !!grabacionActiva() || [...states.values()].some((s) => s.playing),
+  leer: (id) => action(states.get('motor'), id),
+  confirmar: requestConfirm,
+});
+crearControlCopias({ byId, post, node, modo: currentMode, destino: () => target.value });
 void consultarArranque();

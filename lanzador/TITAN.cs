@@ -14,7 +14,7 @@ using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyTitle("TITÁN")]
 [assembly: System.Reflection.AssemblyProduct("TITÁN · Taller BMW E46")]
-[assembly: System.Reflection.AssemblyVersion("6.0.0.0")]
+[assembly: System.Reflection.AssemblyVersion("8.1.0.0")]
 
 static class Titan
 {

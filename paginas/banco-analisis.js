@@ -740,5 +740,12 @@
     }
     return out.join('\r\n') + '\r\n';
   }
-  return Object.freeze({ analizar, comparar, PROTOCOLOS, LIMITES, demo });
+  function lecturasTransmision(csv) {
+    const avisos = [];
+    const rows = read(csv, avisos);
+    if (avisos.some((x) => x.includes('marcha')))
+      throw Error('Revisa la unidad de marcha en el CSV.');
+    return rows.map(({ t, rpm, velocidad, marcha }) => ({ t, rpm, velocidad, marcha }));
+  }
+  return Object.freeze({ lecturasTransmision, analizar, comparar, PROTOCOLOS, LIMITES, demo });
 });

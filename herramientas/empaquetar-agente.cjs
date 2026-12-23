@@ -11,8 +11,8 @@ function compilarNativo(inside,finalRuntime){
  const csc=path.join(system,'Microsoft.NET','Framework64','v4.0.30319','csc.exe');
  const ps=path.join(system,'System32','WindowsPowerShell','v1.0','powershell.exe');
  if(!fs.existsSync(csc))throw Error('No encontré el compilador de Windows x64.');
- const cert=run(ps,['-NoProfile','-NonInteractive','-Command',
-  "$s=Get-AuthenticodeSignature -LiteralPath '"+csc.replaceAll("'","''")+"';if($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch 'Microsoft') {exit 2}"]).toString('utf8');
+ run(ps,['-NoProfile','-NonInteractive','-Command',
+  "$s=Get-AuthenticodeSignature -LiteralPath '"+csc.replaceAll("'","''")+"';if($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch 'Microsoft') {exit 2}"]);
  const icon=path.join(inside,'lanzador','titan.ico'),src=path.join(inside,'lanzador','TITAN.cs'),out=path.join(inside,'TITAN.exe');
  if(!fs.existsSync(icon)||!fs.existsSync(src)||!fs.existsSync(finalRuntime))throw Error('Falta el lanzador de la revisión.');
  run(csc,['/nologo','/target:winexe','/codepage:65001','/out:'+out,'/win32icon:'+icon,'/r:System.Windows.Forms.dll','/r:System.Drawing.dll',src]);

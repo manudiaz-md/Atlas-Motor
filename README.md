@@ -1,4 +1,20 @@
-# TITÁN Rev 6
+# TITÁN Rev 8 · Candidata de pruebas para PC
+
+Desde Inicio puedes abrir Primera lectura del motor o Proyecto E46. En conexión física solo se comprueban las lecturas admitidas por el catálogo. En simulación puedes ensayar el flujo sin cable y exportar el informe local.
+
+Proyecto E46 permite revisar dos órdenes de taller, contrastar lecturas completas de MS43 y editar archivos titan-mapas/1. La recuperación de un BIN con huella conocida produce otra copia local. No hay escritura de DME, cambio de caja automático por software ni conversión de tablas a firmware. Guarda las propuestas antes de cerrar.
+
+Para Virtual Dyno reserva una pasada aparte y comprueba su desviación en la sección de validación. Consulta [el perfil de tandas del agente](docs/agente-tandas.md) para el acceso MCP de solo lectura.
+ La instalación de pruebas usa una carpeta y un grupo de Inicio propios. Conserva la instalación anterior. El flujo de Windows comprueba instalación y desinstalación y ejercita la interfaz en Edge con datos simulados. Falta validar en vehículo.
+
+## Comprobación sin vehículo
+
+1. Ejecuta `node --test pruebas/original-ms43.test.cjs pruebas/agente-tandas.test.cjs pruebas/integracion-rev7.test.cjs` en la raíz.
+2. En la copia preparada abre Taller, selecciona Simulación y destino Banco. En Motor abre Casos de taller y tandas. Usa dos alias distintos para las dos MS43. Guarda un caso ficticio y consúltalo tras reiniciar.
+3. Para analizar registros ya guardados sigue la [guía del perfil de tandas](docs/agente-tandas.md). La consulta de CSV es independiente del historial de fichas de taller y no lee el coche.
+4. Antes de probar el 330Ci registra la referencia de la DME y comprueba el cable y EDIABAS. Comienza solo con identificación y lectura de averías. Si falta respuesta, deja el módulo pendiente. No alimentes la DME tomando como única referencia el dibujo de la aplicación.
+
+El archivo de originales conserva un BIN aportado por el usuario. No extrae el firmware de la DME ni acredita que esté de serie. Las carpetas locales Conocimiento y copias contienen datos privados. Conserva una copia aparte.
 
 TITÁN es un taller local en español para el BMW 330Ci E46 de 2001 (motor M54B30, DME MS43). El repositorio contiene el código de TITÁN y datos de prueba, **no software, controladores ni firmware de BMW**.
 

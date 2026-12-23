@@ -1,0 +1,34 @@
+name: TITAN PC Windows
+on:
+  push:
+    branches: [titan/pc-rev8]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.24.0'
+      - name: Preparar pruebas de interfaz en Edge fuera del paquete
+        shell: pwsh
+        run: |
+          npm install --prefix "$env:RUNNER_TEMP/test-ui" --ignore-scripts --no-audit --no-fund playwright-core@1.51.1
+          if ($LASTEXITCODE) { throw 'No se pudo preparar la prueba de interfaz.' }
+          "NODE_PATH=$env:RUNNER_TEMP/test-ui/node_modules" >> $env:GITHUB_ENV
+      - name: Compilar y comprobar paquete Windows
+        shell: pwsh
+        run: ./instalador/validar-rev7.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TITAN-PC-Rev8-Windows-x64
+          path: ${{ runner.temp }}/TITAN-salida/*
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0

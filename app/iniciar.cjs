@@ -21,6 +21,7 @@ const {
   leerRespuestaDme,
 } = require('../escritorio/voltaje.cjs');
 const { obd } = require('../escritorio/config.cjs');
+const { crearCopiasNcs, cobertura, CopiaError } = require('../escritorio/copias-ncs.cjs');
 const { crearActualizador } = require('../escritorio/actualizador.cjs');
 const { crearPlataformaWindows } = require('../escritorio/actualizador-win.cjs');
 const { cargarCredencial } = require('../escritorio/credencial-actualizador.cjs');
@@ -29,6 +30,9 @@ const ajuste = require('../escritorio/actualizaciones-config.json');
 const projectRoot = path.join(__dirname, '..');
 const uiAssets = Object.freeze({
   'app/actualizaciones-ui.js': 'text/javascript; charset=utf-8',
+  'app/lecturas-pc.js': 'text/javascript; charset=utf-8',
+  'app/copias-ui.js': 'text/javascript; charset=utf-8',
+  'app/banco-dme.js': 'text/javascript; charset=utf-8',
   'app/averias-taller.js': 'text/javascript; charset=utf-8',
   'escritorio/estilo.css': 'text/css; charset=utf-8',
   'escritorio/fuentes/inter.woff2': 'font/woff2',
@@ -77,6 +81,13 @@ const legacyStatic = Object.freeze({
   'rev6-ui.js': 'app/rev6-ui.js',
   'agente ui.js': 'agente/ui.js',
 });
+const rutasCopias = Object.freeze({
+  '/copias/estado': (copias, body) => copias.estado(body),
+  '/copias/ncs/esperar': (copias, body) => copias.ncs.esperar(body.modulo),
+  '/copias/ncs/revisar': (copias) => copias.ncs.revisar(),
+  '/copias/ncs/cancelar': (copias) => copias.ncs.cancelar(),
+  '/copias/zcs': (copias, body) => copias.ncs.guardarZcs(body),
+});
 const inlineJson = (x) => JSON.stringify(x).replaceAll('<', '\\u003c');
 function parseBody(req, len) {
   return new Promise((ok, no) => {
@@ -104,13 +115,31 @@ function parseBody(req, len) {
 function start(options = {}) {
   const key = randomBytes(32).toString('hex');
   const store = options.store || makeStore({ root: options.root || projectRoot });
+  const catalogo = options.catalog || modules;
+  const ncs = crearCopiasNcs({
+    store,
+    rutaTraza: options.rutaTrazaNcs,
+    nombres: Object.fromEntries(Object.values(catalogo).map((m) => [m.id, m.nombre])),
+  });
+  // Las trazas de NCS son del coche: no completan la cobertura de una simulación ni del banco.
+  const estadoCopias = ({ modo, destino }) => {
+    if (!['demo', 'fisico'].includes(modo) || !['coche', 'banco'].includes(destino))
+      throw new CopiaError('Modo o destino no válido.');
+    return cobertura({
+      catalogo: Object.values(catalogo),
+      taller: workshop.estadoCopias({ modo, destino }),
+      ncs: modo === 'fisico' && destino === 'coche' ? ncs : null,
+    });
+  };
   const ensayo = makeEnsayos({ clock: options.clock || Date.now });
   const workshop =
     options.workshop ||
     makeWorkshop({
-      catalog: options.catalog || modules,
+      catalog: catalogo,
       runCatalog: options.runCatalog || bridge.runCatalog,
       runLsz: options.runLsz,
+      copiaRestaurable: ({ modulo, ...sesion }) =>
+        estadoCopias(sesion).modulos.find((m) => m.id === modulo)?.tipo === 'restaurable',
       store,
       clock: options.clock || Date.now,
     });
@@ -143,6 +172,12 @@ function start(options = {}) {
     generacionCable = 0;
   const reloj = options.clock || Date.now;
   const TTL_SONDA_MS = 10000;
+  const identificaDme = (x) =>
+    !!cableTension &&
+    x?.modo === 'fisico' &&
+    x.destino === 'coche' &&
+    x.modulo === 'motor' &&
+    x.accion === 'identificar';
   async function medicion(c, { destino = destinoTension, sondear = false } = {}) {
     const id = c?.k === 0 && typeof c?.idK === 'string' && c.idK !== '' ? c.idK : null;
     if (id !== cableTension) {
@@ -267,22 +302,14 @@ function start(options = {}) {
           { status: 422 },
         );
     }
-    const catalogo = publicCatalog().map((m) =>
+    const equipos = publicCatalog().map((m) =>
       modo === 'demo' ? { ...m, acciones: Object.values(demoActions(m.id)) } : m,
     );
     const data = await recogerVehiculo({
-      catalogo,
+      catalogo: equipos,
       ejecutar: async (solicitud) => {
         const resultado = await workshop.action(solicitud);
-        if (
-          cableTension &&
-          solicitud.modo === 'fisico' &&
-          solicitud.destino === 'coche' &&
-          solicitud.modulo === 'motor' &&
-          solicitud.accion === 'identificar' &&
-          resultado?.modo === 'fisico' &&
-          resultado.identidad
-        )
+        if (identificaDme(solicitud) && resultado?.modo === 'fisico' && resultado.identidad)
           ultimaDme = 'respuesta';
         return resultado;
       },
@@ -371,6 +398,377 @@ function start(options = {}) {
     '/actualizaciones/instalar': ['solicitarInstalacion', true],
     '/actualizaciones/restaurar': ['solicitarVuelta', false],
   });
+  async function estadoActualizaciones(send) {
+    try {
+      const s = await actualizador.estado();
+      const version = (v) =>
+        typeof v === 'string' &&
+        /^(?:0|[1-9]\d{0,7})\.(?:0|[1-9]\d{0,7})\.(?:0|[1-9]\d{0,7})$/.test(v)
+          ? v
+          : null;
+      const codigo = ['revertido', 'actualizado'].includes(s.aviso?.codigo) ? s.aviso.codigo : null;
+      return send(200, {
+        instalada: version(s.instalada),
+        anterior: version(s.anterior),
+        pendiente: ['instalacion', 'restauracion'].includes(s.pendiente) ? s.pendiente : null,
+        disponible: s.disponible === true,
+        puedeInstalar: s.puedeInstalar === true,
+        aviso: codigo && version(s.aviso.version) ? { codigo, version: s.aviso.version } : null,
+      });
+    } catch {
+      return send(503, { error: 'No se pudo consultar el estado de actualizaciones.' });
+    }
+  }
+
+  function servirPagina(req, send) {
+    if (req.url === '/')
+      return send(
+        200,
+        Buffer.from(
+          fs
+            .readFileSync(path.join(__dirname, 'panel.html'), 'utf8')
+            .replace('__SESSION__', key)
+            .replace(
+              '__AGENT_LINK__',
+              agent
+                ? '<small>Planes del agente: abre la ventana que inició el lanzador. Para reabrirla, reinicia TITÁN Agente.</small>'
+                : '',
+            )
+            .replace('__REV6_CATALOG__', () => inlineJson(publicCatalog())),
+        ),
+        'text/html; charset=utf-8',
+      );
+    let name;
+    try {
+      name = decodeURIComponent(req.url.slice(1));
+    } catch {
+      return send(400, {});
+    }
+    if (Object.hasOwn(uiAssets, name)) {
+      const asset = path.join(projectRoot, name);
+      const stat = fs.lstatSync(asset, { throwIfNoEntry: false });
+      if (!stat?.isFile() || stat.isSymbolicLink()) return send(404, {});
+      return send(
+        200,
+        fs.readFileSync(asset),
+        uiAssets[name],
+        name === 'Primeros pasos.html'
+          ? {
+              'Content-Security-Policy':
+                "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'",
+            }
+          : {},
+      );
+    }
+    if (Object.hasOwn(legacyStatic, name)) {
+      const target = legacyStatic[name];
+      if (target.endsWith('.html'))
+        return send(302, {}, 'application/json', { Location: '/' + target });
+      name = target;
+    }
+    if (name.startsWith('app/') && name !== 'app/rev6-ui.js') return send(404, {});
+    if (name.startsWith('agente/') && name !== 'agente/ui.js') return send(404, {});
+    const m =
+      /^(?:(?:media|paginas|app|agente)\/)?[\p{L}\d _.-]+\.(html|js|svg|jpg|webp|mp4)$/u.exec(name);
+    if (!m || !name.includes('/') || name.startsWith('.') || name.includes('..'))
+      return send(404, {});
+    const file = path.join(projectRoot, name);
+    if (!fs.existsSync(file) || fs.lstatSync(file).isSymbolicLink() || !fs.statSync(file).isFile())
+      return send(404, {});
+    return send(
+      200,
+      fs.readFileSync(file),
+      {
+        html: 'text/html; charset=utf-8',
+        js: 'text/javascript',
+        svg: 'image/svg+xml',
+        jpg: 'image/jpeg',
+        webp: 'image/webp',
+        mp4: 'video/mp4',
+      }[m[1]],
+    );
+  }
+
+  async function gestionarActualizacion(req, send) {
+    if (agent)
+      return send(403, { error: 'Gestiona actualizaciones desde TITÁN, no desde el agente.' });
+    const [accion, conBody] = rutasActualizador[req.url],
+      len = Number(req.headers['content-length'] || 0);
+    if (
+      conBody
+        ? !Number.isSafeInteger(len) ||
+          len < 2 ||
+          len > 512 ||
+          req.headers['content-type'] !== 'application/json'
+        : len !== 0
+    )
+      return send(403, { error: 'Formato de solicitud no permitido.' });
+    const muta = accion === 'solicitarInstalacion' || accion === 'solicitarVuelta';
+    if (muta && (busy || cerrandoPorActualizacion))
+      return send(409, { error: 'Hay una operación local en curso.', codigo: 'seguridad' });
+    let body;
+    if (conBody) {
+      try {
+        body = await parseBody(req, len);
+        const campo = accion === 'preparar' ? 'version' : 'stageId';
+        if (!body || Object.keys(body).length !== 1 || typeof body[campo] !== 'string')
+          throw Error();
+      } catch {
+        return send(400, { error: 'Parámetros de actualización inválidos.' });
+      }
+    }
+    if (muta && (busy || cerrandoPorActualizacion))
+      return send(409, { error: 'Hay una operación local en curso.', codigo: 'seguridad' });
+    if (muta) cerrandoPorActualizacion = true;
+    try {
+      return send(200, await actualizador[accion](body));
+    } catch (e) {
+      if (muta) cerrandoPorActualizacion = false;
+      return send(['seguridad', 'pendiente'].includes(e?.code) ? 409 : 503, {
+        error: e?.code ? e.message : 'No se completó la actualización.',
+        codigo: e?.code || 'local',
+      });
+    }
+  }
+
+  // Los BIN no pasan por el lector JSON, el agente o los registros de diagnóstico.
+  async function conservarOriginal(req, send) {
+    if (
+      agent ||
+      req.headers['content-type'] !== 'application/octet-stream' ||
+      req.headers['content-length'] !== '524288'
+    )
+      return send(403, { error: 'Se requiere un BIN completo en el taller local.' });
+    if (busy) return send(409, { error: 'Operación en curso.' });
+    busy = true;
+    try {
+      const partes = [];
+      for await (const parte of req) partes.push(parte);
+      return send(200, store.conservarOriginalDme(Buffer.concat(partes)));
+    } catch {
+      return send(422, {
+        error: 'Revisa la lectura MS43 y el archivo local. No se validó la copia.',
+      });
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function historialBanco(req, send, len) {
+    if (agent) return send(403, { error: 'Historial exclusivo del taller local.' });
+    if (busy) return send(409, { error: 'Operación en curso.' });
+    try {
+      const datos = await parseBody(req, len);
+      return send(200, store.historialBanco(datos, req.url.endsWith('/guardar')));
+    } catch {
+      return send(422, {
+        error: 'Revisa los campos, evita datos de bastidor y comprueba la carpeta Conocimiento.',
+      });
+    }
+  }
+
+  async function gestionarCopias(req, send, len) {
+    if (agent) return send(403, { error: 'Las copias se gestionan desde el taller local.' });
+    try {
+      const body = await parseBody(req, len);
+      if (!body || typeof body !== 'object' || Array.isArray(body))
+        throw new CopiaError('Solicitud no válida.');
+      return send(200, rutasCopias[req.url]({ estado: estadoCopias, ncs }, body));
+    } catch (e) {
+      return e instanceof CopiaError
+        ? send(422, { error: e.message })
+        : send(500, { error: 'No se pudo guardar o comprobar la copia.' });
+    }
+  }
+
+  async function verificarHerramientas(send) {
+    if (agent || busy)
+      return send(403, { error: 'Verificación disponible en el taller local en reposo.' });
+    try {
+      const inpa = await require('../escritorio/inpa.cjs')(false);
+      const util = await require('../escritorio/utilidades.cjs')('estado');
+      return send(200, {
+        INPA: inpa.ready === true,
+        Tool32: util.tool32 === true,
+        'NCS Expert': util.ncs === true,
+        WinKFP: util.winkfp === true,
+      });
+    } catch {
+      return send(503, { error: 'No se pudo verificar el entorno local.' });
+    }
+  }
+
+  function primerosPasos(send) {
+    const conectado = agent?.conexionActiva?.() === true;
+    return send(200, {
+      iaConectada: conectado,
+      agenteDisponible: !!agent,
+      guia: '/Primeros%20pasos.html',
+      receta: conectado ? 'Puesta en marcha' : null,
+    });
+  }
+
+  async function atenderTension(req, send, body) {
+    if (agent) return send(403, { error: 'El agente solo admite simulación.' });
+    const manual = req.url === '/tension/manual';
+    if (
+      !body ||
+      typeof body !== 'object' ||
+      Array.isArray(body) ||
+      Object.keys(body).some((k) => !(manual ? ['valor', 'destino'] : ['destino']).includes(k)) ||
+      (manual && typeof body.valor !== 'number') ||
+      (body.destino !== undefined && !['coche', 'banco'].includes(body.destino))
+    )
+      return send(400, { error: 'Solicitud de tensión no válida.' });
+    const destino = body.destino ?? 'coche';
+    const e = await estadoConexion({ destino, sondear: true });
+    if (!manual) return send(200, e);
+    const registro = sesionTension[destino].declarar(body.valor);
+    return registro.error ? send(registro.status, { error: registro.error }) : send(200, registro);
+  }
+
+  function enviarInforme(req, send, body) {
+    if (!body || Object.keys(body).length !== 1 || !informesDeSesion.has(body.archivo))
+      return send(404, { error: 'Informe no generado en esta sesión.' });
+    return send(
+      200,
+      reportStore.leer(body.archivo),
+      body.archivo.endsWith('.pdf') ? 'application/pdf' : 'text/html; charset=utf-8',
+      {
+        'Content-Disposition': "attachment; filename*=UTF-8''" + encodeURIComponent(body.archivo),
+      },
+    );
+  }
+
+  async function generarInformeVehiculo(req, send, body) {
+    if (
+      !body ||
+      typeof body !== 'object' ||
+      Array.isArray(body) ||
+      Object.keys(body).some(
+        (k) =>
+          !['modo', 'destino', 'tension', 'cargador', 'confirmado', 'inmovilizador'].includes(k),
+      ) ||
+      !['demo', 'fisico'].includes(body.modo) ||
+      (Object.hasOwn(body, 'inmovilizador') && !esPerfil(body.inmovilizador)) ||
+      (body.destino !== undefined && !['coche', 'banco'].includes(body.destino)) ||
+      (body.cargador !== undefined && typeof body.cargador !== 'boolean') ||
+      (body.tension != null &&
+        (typeof body.tension !== 'number' ||
+          !Number.isFinite(body.tension) ||
+          body.tension < 0 ||
+          body.tension > 30))
+    )
+      return send(400, { error: 'Solicitud de informe no válida.' });
+    if (body.modo === 'fisico' && (agent || body.confirmado !== true))
+      return send(403, {
+        error: 'Confirma la lectura física fuera del agente antes de generar el informe.',
+      });
+    return send(200, await informeVehiculo(body, true));
+  }
+
+  function atenderEnsayo(req, send, body) {
+    try {
+      return send(200, ensayo(body));
+    } catch (e) {
+      if (Number.isInteger(e.status)) return send(e.status, { error: e.message });
+      throw e;
+    }
+  }
+
+  async function atenderTaller(req, send, body) {
+    if (agent && body?.modo === 'fisico')
+      return send(403, { error: 'El lanzador de agente solo admite simulación.' });
+    if (
+      req.url === '/dme/ident' &&
+      (body?.modo !== 'fisico' || body?.modulo !== 'motor' || body?.accion !== 'identificar')
+    )
+      return send(403, { error: 'Solo se admite identificación del motor.' });
+    if (body?.modo === 'fisico') {
+      if (
+        body.modulo === 'confort' ||
+        (body.modulo === 'luces' && (body.accion !== 'leer-averias' || body.destino !== 'coche'))
+      )
+        return send(403, {
+          error: 'Luces y confort solo admiten simulación, salvo leer averías de LSZ en el coche.',
+        });
+      if (
+        body.modulo === 'luces' &&
+        (Object.keys(body).some(
+          (k) =>
+            !['modo', 'modulo', 'accion', 'tension', 'cargador', 'confirmado', 'destino'].includes(
+              k,
+            ),
+        ) ||
+          body.confirmado !== true)
+      )
+        return send(403, { error: 'Confirma la lectura LSZ sin argumentos libres.' });
+      if (!['coche', 'banco'].includes(body.destino))
+        return send(400, { error: 'Destino no válido.' });
+      const signal = await estadoConexion({ destino: body.destino, sondear: true });
+      body.tension = signal.tension.valor;
+      if (!lectura(body.tension))
+        return send(422, {
+          error:
+            body.tension == null
+              ? 'Indica la tensión medida antes de leer.'
+              : 'Tensión insuficiente para lectura.',
+        });
+    }
+    try {
+      const r = await workshop.action(body);
+      if (identificaDme(body) && r?.modo === 'fisico' && r.identidad) ultimaDme = 'respuesta';
+      return send(200, r);
+    } catch (e) {
+      if (identificaDme(body) && e?.status >= 500) ultimaDme = 'sin-respuesta';
+      throw e;
+    }
+  }
+
+  async function atenderHerramienta(req, send) {
+    if (req.url === '/estado') return send(200, await estadoConexion());
+    if (req.url === '/informes/conexion') return send(200, await informeConexion());
+    if (agent && ['/inpa', '/ncs', '/winkfp', '/tool32'].includes(req.url))
+      return send(403, { error: 'Herramientas BMW deshabilitadas con el agente simulado.' });
+    if (req.url === '/inpa') return send(200, await require('../escritorio/inpa.cjs')(true));
+    if (['/ncs', '/winkfp', '/tool32'].includes(req.url))
+      return send(200, await require('../escritorio/utilidades.cjs')(req.url.slice(1)));
+    return send(403, { error: 'Ruta no permitida.' });
+  }
+
+  function responderError(req, send, e) {
+    if (req.url === '/taller/accion' || req.url === '/dme/ident')
+      guardarErrores(e instanceof WorkshopError ? e.message : 'Error local de diagnosis.');
+    if (!(e instanceof WorkshopError) && [409, 422].includes(e?.status))
+      return send(e.status, { error: e.message });
+    return e instanceof WorkshopError
+      ? send(e.status, {
+          error: e.message,
+          ...(Array.isArray(e.intentosAllBlocks)
+            ? { intentosAllBlocks: e.intentosAllBlocks, estadoLectura: e.estadoLectura }
+            : {}),
+          ...(e.original === undefined
+            ? {}
+            : { original: e.original, orientativa: orientativa(e.original) }),
+        })
+      : send(503, { error: 'No se completó el trabajo o no se pudo guardar su registro local.' });
+  }
+
+  const rutasConDatos = Object.freeze({
+    '/tension/manual': atenderTension,
+    '/tension/medir': atenderTension,
+    '/informes/archivo': enviarInforme,
+    '/informes/vehiculo': generarInformeVehiculo,
+    '/taller/ensayo': atenderEnsayo,
+    '/taller/accion': atenderTaller,
+    '/dme/ident': atenderTaller,
+  });
+  // Comprueban por su cuenta si hay otro trabajo en curso.
+  const rutasPropias = Object.freeze({
+    '/banco/casos': historialBanco,
+    '/banco/casos/guardar': historialBanco,
+    ...Object.fromEntries(Object.keys(rutasCopias).map((ruta) => [ruta, gestionarCopias])),
+  });
   const server = http.createServer(async (req, res) => {
     const host = '127.0.0.1:' + server.address().port;
     const send = (code, msg, type = 'application/json', headers = {}) => {
@@ -390,103 +788,10 @@ function start(options = {}) {
     if (agent?.accepts(req.url)) return agent.handle(req, send, host);
     if (req.url?.startsWith('/agente/') && req.url !== '/agente/ui.js')
       return send(403, { error: 'Abre TITÁN Agente en simulación.' });
-    if (req.method === 'GET' && req.url === '/actualizaciones/estado') {
-      try {
-        const s = await actualizador.estado();
-        const version = (v) =>
-          typeof v === 'string' &&
-          /^(?:0|[1-9]\d{0,7})\.(?:0|[1-9]\d{0,7})\.(?:0|[1-9]\d{0,7})$/.test(v)
-            ? v
-            : null;
-        const codigo = ['revertido', 'actualizado'].includes(s.aviso?.codigo)
-          ? s.aviso.codigo
-          : null;
-        return send(200, {
-          instalada: version(s.instalada),
-          anterior: version(s.anterior),
-          pendiente: ['instalacion', 'restauracion'].includes(s.pendiente) ? s.pendiente : null,
-          disponible: s.disponible === true,
-          puedeInstalar: s.puedeInstalar === true,
-          aviso: codigo && version(s.aviso.version) ? { codigo, version: s.aviso.version } : null,
-        });
-      } catch {
-        return send(503, { error: 'No se pudo consultar el estado de actualizaciones.' });
-      }
-    }
-    if (req.method === 'GET') {
-      if (req.url === '/')
-        return send(
-          200,
-          Buffer.from(
-            fs
-              .readFileSync(path.join(__dirname, 'panel.html'), 'utf8')
-              .replace('__SESSION__', key)
-              .replace(
-                '__AGENT_LINK__',
-                agent
-                  ? '<small>Planes del agente: abre la ventana que inició el lanzador. Para reabrirla, reinicia TITÁN Agente.</small>'
-                  : '',
-              )
-              .replace('__REV6_CATALOG__', () => inlineJson(publicCatalog())),
-          ),
-          'text/html; charset=utf-8',
-        );
-      let name;
-      try {
-        name = decodeURIComponent(req.url.slice(1));
-      } catch {
-        return send(400, {});
-      }
-      if (Object.hasOwn(uiAssets, name)) {
-        const asset = path.join(projectRoot, name);
-        const stat = fs.lstatSync(asset, { throwIfNoEntry: false });
-        if (!stat?.isFile() || stat.isSymbolicLink()) return send(404, {});
-        return send(
-          200,
-          fs.readFileSync(asset),
-          uiAssets[name],
-          name === 'Primeros pasos.html'
-            ? {
-                'Content-Security-Policy':
-                  "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'",
-              }
-            : {},
-        );
-      }
-      if (Object.hasOwn(legacyStatic, name)) {
-        const target = legacyStatic[name];
-        if (target.endsWith('.html'))
-          return send(302, {}, 'application/json', { Location: '/' + target });
-        name = target;
-      }
-      if (name.startsWith('app/') && name !== 'app/rev6-ui.js') return send(404, {});
-      if (name.startsWith('agente/') && name !== 'agente/ui.js') return send(404, {});
-      const m =
-        /^(?:(?:media|paginas|app|agente)\/)?[\p{L}\d _.-]+\.(html|js|svg|jpg|webp|mp4)$/u.exec(
-          name,
-        );
-      if (!m || !name.includes('/') || name.startsWith('.') || name.includes('..'))
-        return send(404, {});
-      const file = path.join(projectRoot, name);
-      if (
-        !fs.existsSync(file) ||
-        fs.lstatSync(file).isSymbolicLink() ||
-        !fs.statSync(file).isFile()
-      )
-        return send(404, {});
-      return send(
-        200,
-        fs.readFileSync(file),
-        {
-          html: 'text/html; charset=utf-8',
-          js: 'text/javascript',
-          svg: 'image/svg+xml',
-          jpg: 'image/jpeg',
-          webp: 'image/webp',
-          mp4: 'video/mp4',
-        }[m[1]],
-      );
-    }
+    if (req.method === 'GET')
+      return req.url === '/actualizaciones/estado'
+        ? estadoActualizaciones(send)
+        : servirPagina(req, send);
     if (
       req.method !== 'POST' ||
       req.headers.origin !== 'http://' + host ||
@@ -494,60 +799,14 @@ function start(options = {}) {
       req.headers['transfer-encoding']
     )
       return send(403, { error: 'Solicitud local no autorizada.' });
-    if (Object.hasOwn(rutasActualizador, req.url)) {
-      if (agent)
-        return send(403, { error: 'Gestiona actualizaciones desde TITÁN, no desde el agente.' });
-      const [accion, conBody] = rutasActualizador[req.url],
-        len = Number(req.headers['content-length'] || 0);
-      if (
-        conBody
-          ? !Number.isSafeInteger(len) ||
-            len < 2 ||
-            len > 512 ||
-            req.headers['content-type'] !== 'application/json'
-          : len !== 0
-      )
-        return send(403, { error: 'Formato de solicitud no permitido.' });
-      const muta = accion === 'solicitarInstalacion' || accion === 'solicitarVuelta';
-      if (muta && (busy || cerrandoPorActualizacion))
-        return send(409, { error: 'Hay una operación local en curso.', codigo: 'seguridad' });
-      let body;
-      if (conBody) {
-        try {
-          body = await parseBody(req, len);
-          const campo = accion === 'preparar' ? 'version' : 'stageId';
-          if (!body || Object.keys(body).length !== 1 || typeof body[campo] !== 'string')
-            throw Error();
-        } catch {
-          return send(400, { error: 'Parámetros de actualización inválidos.' });
-        }
-      }
-      if (muta && (busy || cerrandoPorActualizacion))
-        return send(409, { error: 'Hay una operación local en curso.', codigo: 'seguridad' });
-      if (muta) cerrandoPorActualizacion = true;
-      try {
-        return send(200, await actualizador[accion](body));
-      } catch (e) {
-        if (muta) cerrandoPorActualizacion = false;
-        return send(['seguridad', 'pendiente'].includes(e?.code) ? 409 : 503, {
-          error: e?.code ? e.message : 'No se completó la actualización.',
-          codigo: e?.code || 'local',
-        });
-      }
-    }
+    if (Object.hasOwn(rutasActualizador, req.url)) return gestionarActualizacion(req, send);
     if (cerrandoPorActualizacion)
       return send(409, { error: 'Hay una actualización pendiente. Cierra TITÁN.' });
-    const routine = [
-      '/tension/manual',
-      '/tension/medir',
-      '/taller/accion',
-      '/dme/ident',
-      '/taller/ensayo',
-      '/informes/vehiculo',
-      '/informes/archivo',
-    ].includes(req.url);
+    if (req.url === '/banco/original-ms43') return conservarOriginal(req, send);
+    const conDatos = Object.hasOwn(rutasConDatos, req.url),
+      propia = Object.hasOwn(rutasPropias, req.url);
     const len = Number(req.headers['content-length']);
-    if (routine) {
+    if (conDatos || propia) {
       if (
         !Number.isSafeInteger(len) ||
         len < 2 ||
@@ -556,192 +815,22 @@ function start(options = {}) {
       )
         return send(403, { error: 'Formato de solicitud no permitido.' });
     } else if (len !== 0) return send(403, { error: 'Esta ruta no acepta parámetros.' });
-    if (req.url === '/primeros-pasos/estado') {
-      const conectado = agent?.conexionActiva?.() === true;
-      return send(200, {
-        iaConectada: conectado,
-        agenteDisponible: !!agent,
-        guia: '/Primeros%20pasos.html',
-        receta: conectado ? 'Puesta en marcha' : null,
-      });
-    }
+    if (propia) return rutasPropias[req.url](req, send, len);
+    if (req.url === '/pc/herramientas') return verificarHerramientas(send);
+    if (req.url === '/primeros-pasos/estado') return primerosPasos(send);
     if (busy) return send(409, { error: 'Operación en curso.' });
     busy = true;
     try {
-      if (routine) {
-        let body;
-        try {
-          body = await parseBody(req, len);
-        } catch {
-          return send(400, { error: 'Datos JSON no válidos.' });
-        }
-        if (req.url === '/tension/manual' || req.url === '/tension/medir') {
-          if (agent) return send(403, { error: 'El agente solo admite simulación.' });
-          const manual = req.url === '/tension/manual';
-          if (
-            !body ||
-            typeof body !== 'object' ||
-            Array.isArray(body) ||
-            Object.keys(body).some(
-              (k) => !(manual ? ['valor', 'destino'] : ['destino']).includes(k),
-            ) ||
-            (manual && typeof body.valor !== 'number') ||
-            (body.destino !== undefined && !['coche', 'banco'].includes(body.destino))
-          )
-            return send(400, { error: 'Solicitud de tensión no válida.' });
-          const destino = body.destino ?? 'coche';
-          const e = await estadoConexion({ destino, sondear: true });
-          if (!manual) return send(200, e);
-          const registro = sesionTension[destino].declarar(body.valor);
-          return registro.error
-            ? send(registro.status, { error: registro.error })
-            : send(200, registro);
-        }
-        if (req.url === '/informes/archivo') {
-          if (!body || Object.keys(body).length !== 1 || !informesDeSesion.has(body.archivo))
-            return send(404, { error: 'Informe no generado en esta sesión.' });
-          return send(
-            200,
-            reportStore.leer(body.archivo),
-            body.archivo.endsWith('.pdf') ? 'application/pdf' : 'text/html; charset=utf-8',
-            {
-              'Content-Disposition':
-                "attachment; filename*=UTF-8''" + encodeURIComponent(body.archivo),
-            },
-          );
-        }
-        if (req.url === '/informes/vehiculo') {
-          if (
-            !body ||
-            typeof body !== 'object' ||
-            Array.isArray(body) ||
-            Object.keys(body).some(
-              (k) =>
-                !['modo', 'destino', 'tension', 'cargador', 'confirmado', 'inmovilizador'].includes(
-                  k,
-                ),
-            ) ||
-            !['demo', 'fisico'].includes(body.modo) ||
-            (Object.hasOwn(body, 'inmovilizador') && !esPerfil(body.inmovilizador)) ||
-            (body.destino !== undefined && !['coche', 'banco'].includes(body.destino)) ||
-            (body.cargador !== undefined && typeof body.cargador !== 'boolean') ||
-            (body.tension != null &&
-              (typeof body.tension !== 'number' ||
-                !Number.isFinite(body.tension) ||
-                body.tension < 0 ||
-                body.tension > 30))
-          )
-            return send(400, { error: 'Solicitud de informe no válida.' });
-          if (body.modo === 'fisico' && (agent || body.confirmado !== true))
-            return send(403, {
-              error: 'Confirma la lectura física fuera del agente antes de generar el informe.',
-            });
-          return send(200, await informeVehiculo(body, true));
-        }
-        if (req.url === '/taller/ensayo') {
-          try {
-            return send(200, ensayo(body));
-          } catch (e) {
-            if (Number.isInteger(e.status)) return send(e.status, { error: e.message });
-            throw e;
-          }
-        }
-        if (agent && body?.modo === 'fisico')
-          return send(403, { error: 'El lanzador de agente solo admite simulación.' });
-        if (
-          req.url === '/dme/ident' &&
-          (body?.modo !== 'fisico' || body?.modulo !== 'motor' || body?.accion !== 'identificar')
-        )
-          return send(403, { error: 'Solo se admite identificación del motor.' });
-        if (body?.modo === 'fisico') {
-          if (
-            body.modulo === 'confort' ||
-            (body.modulo === 'luces' &&
-              (body.accion !== 'leer-averias' || body.destino !== 'coche'))
-          )
-            return send(403, {
-              error:
-                'Luces y confort solo admiten simulación, salvo leer averías de LSZ en el coche.',
-            });
-          if (
-            body.modulo === 'luces' &&
-            (Object.keys(body).some(
-              (k) =>
-                ![
-                  'modo',
-                  'modulo',
-                  'accion',
-                  'tension',
-                  'cargador',
-                  'confirmado',
-                  'destino',
-                ].includes(k),
-            ) ||
-              body.confirmado !== true)
-          )
-            return send(403, { error: 'Confirma la lectura LSZ sin argumentos libres.' });
-          if (!['coche', 'banco'].includes(body.destino))
-            return send(400, { error: 'Destino no válido.' });
-          const signal = await estadoConexion({ destino: body.destino, sondear: true });
-          body.tension = signal.tension.valor;
-          if (!lectura(body.tension))
-            return send(422, {
-              error:
-                body.tension == null
-                  ? 'Indica la tensión medida antes de leer.'
-                  : 'Tensión insuficiente para lectura.',
-            });
-        }
-        try {
-          const r = await workshop.action(body);
-          if (
-            cableTension &&
-            body?.modo === 'fisico' &&
-            body.destino === 'coche' &&
-            body.modulo === 'motor' &&
-            body.accion === 'identificar' &&
-            r?.modo === 'fisico' &&
-            r.identidad
-          )
-            ultimaDme = 'respuesta';
-          return send(200, r);
-        } catch (e) {
-          if (
-            cableTension &&
-            body?.modo === 'fisico' &&
-            body.destino === 'coche' &&
-            body.modulo === 'motor' &&
-            body.accion === 'identificar' &&
-            e?.status >= 500
-          )
-            ultimaDme = 'sin-respuesta';
-          throw e;
-        }
+      if (!conDatos) return await atenderHerramienta(req, send);
+      let body;
+      try {
+        body = await parseBody(req, len);
+      } catch {
+        return send(400, { error: 'Datos JSON no válidos.' });
       }
-      if (req.url === '/estado') return send(200, await estadoConexion());
-      if (req.url === '/informes/conexion') return send(200, await informeConexion());
-      if (agent && ['/inpa', '/ncs', '/winkfp', '/tool32'].includes(req.url))
-        return send(403, { error: 'Herramientas BMW deshabilitadas con el agente simulado.' });
-      if (req.url === '/inpa') return send(200, await require('../escritorio/inpa.cjs')(true));
-      if (['/ncs', '/winkfp', '/tool32'].includes(req.url))
-        return send(200, await require('../escritorio/utilidades.cjs')(req.url.slice(1)));
-      return send(403, { error: 'Ruta no permitida.' });
+      return await rutasConDatos[req.url](req, send, body);
     } catch (e) {
-      if (req.url === '/taller/accion' || req.url === '/dme/ident')
-        guardarErrores(e instanceof WorkshopError ? e.message : 'Error local de diagnosis.');
-      if (!(e instanceof WorkshopError) && [409, 422].includes(e?.status))
-        return send(e.status, { error: e.message });
-      return e instanceof WorkshopError
-        ? send(e.status, {
-            error: e.message,
-            ...(Array.isArray(e.intentosAllBlocks)
-              ? { intentosAllBlocks: e.intentosAllBlocks, estadoLectura: e.estadoLectura }
-              : {}),
-            ...(e.original === undefined
-              ? {}
-              : { original: e.original, orientativa: orientativa(e.original) }),
-          })
-        : send(503, { error: 'No se completó el trabajo o no se pudo guardar su registro local.' });
+      return responderError(req, send, e);
     } finally {
       busy = false;
     }

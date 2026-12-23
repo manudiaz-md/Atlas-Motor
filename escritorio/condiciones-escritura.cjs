@@ -23,6 +23,9 @@ function condicionesEscritura(modulo, x = {}) {
     fallos.push('copia íntegra de la sesión sin comprobar');
   if (completa && x.restauracionSimulada !== true)
     fallos.push('restauración no probada en simulación');
+  // Codificar o programar cambia el contenido del módulo: sin copia restaurable no hay vuelta atrás.
+  if (x.cambiaContenido === true && x.copiaRestaurable !== true)
+    fallos.push('copia restaurable del módulo sin guardar');
   const minimo = modulo === 'motor' ? tensiones.programacion : tensiones.lectura;
   if (x.cargador !== true) fallos.push('cargador sin confirmar');
   if (x.tensionMedidaEnEstePaso !== true || !Number.isFinite(x.tension) || x.tension < minimo)
