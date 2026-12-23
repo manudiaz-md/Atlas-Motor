@@ -21,6 +21,7 @@ async function prueba(dir) {
     for (const ruta of [
       '/app/banco-dme.js',
       '/app/lecturas-pc.js',
+      '/app/copias-ui.js',
       '/paginas/proyecto-e46.html',
       '/paginas/proyecto-e46.js',
       '/paginas/proyecto-e46-ui.js',

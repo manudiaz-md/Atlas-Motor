@@ -117,6 +117,7 @@ Source: "{#Staging}\agente\tandas.cjs"; DestDir: "{app}\agente"; Flags: ignoreve
 Source: "{#Staging}\agente\token.cjs"; DestDir: "{app}\agente"; Flags: ignoreversion
 Source: "{#Staging}\agente\virtual.cjs"; DestDir: "{app}\agente"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\almacen-rev6.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
+Source: "{#Staging}\escritorio\copias-ncs.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\bridge.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\app\browser.cjs"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\cables.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
@@ -160,6 +161,7 @@ Source: "{#Staging}\app\averias-taller.js"; DestDir: "{app}\app"; Flags: ignorev
 Source: "{#Staging}\app\rev6-ui.js"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "{#Staging}\app\banco-dme.js"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "{#Staging}\app\lecturas-pc.js"; DestDir: "{app}\app"; Flags: ignoreversion
+Source: "{#Staging}\app\copias-ui.js"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "{#Staging}\paginas\taller-ui.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\taller.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\testo-demo.js"; DestDir: "{app}\paginas"; Flags: ignoreversion

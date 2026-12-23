@@ -17,7 +17,7 @@ function fixture(opt={}){
   bancoVerificado(){return false;}
  };
  const runner=opt.run||(()=>a.fail('No iniciar trabajos reales'));
- return {store,w:makeWorkshop({catalog:opt.catalog||modules,runCatalog:runner,store,clock:()=>time}),advance:()=>time+=1000,samples:()=>rec};
+ return {store,w:makeWorkshop({catalog:opt.catalog||modules,runCatalog:runner,store,copiaRestaurable:opt.copiaRestaurable,clock:()=>time}),advance:()=>time+=1000,samples:()=>rec};
 }
 test('catálogo público no expone argumentos y no acepta nombres EDIABAS como acción',async()=>{
  const v=publicCatalog();
@@ -88,7 +88,9 @@ test('lectura física rechaza menos de 12,2 V sin ejecutar el puente; programaci
  await a.rejects(advanced.w.action(request('programar',{modo:'fisico',tension:13,cargador:true})),/lectura en el coche sin validar/);
  await a.rejects(advanced.w.action(request('programar',{modo:'fisico',destino:'banco',tension:12.9,cargador:true})),/13,0 V/);
  await a.rejects(advanced.w.action(request('programar',{modo:'fisico',destino:'banco',tension:13.1,cargador:false})),/cargador/);
- await a.rejects(advanced.w.action(request('programar',{modo:'fisico',destino:'banco',tension:13,cargador:true})),/posteriores/);
+ await a.rejects(advanced.w.action(request('programar',{modo:'fisico',destino:'banco',tension:13,cargador:true})),/copia restaurable del módulo sin guardar/);
+ const conCopia=fixture({catalog,copiaRestaurable:()=>true});
+ await a.rejects(conCopia.w.action(request('programar',{modo:'fisico',destino:'banco',tension:13,cargador:true})),/posteriores/);
 });
 test('la rama física con puente simulado recoge IDENT y averías y no acredita un descubrimiento de grupo',async()=>{
  const ids=[];const {w}=fixture({run:(m,j)=>{ids.push(j);return j==='identificar'?
@@ -132,7 +134,7 @@ test('puente genérico conserva conjunto 0 y textos alemanes; el catálogo bloqu
 test('FS_LESEN físico usa directamente la ficha sin pedir IDENT, ventana o copia previa',async()=>{
  const calls=[];const {w,store}=fixture({run:(m,j)=>{calls.push([m,j]);return realResponse('FS_LESEN','OKAY',{F_ANZ_NR:'0'});}});
  const result=await w.action(request('leer-averias',{modo:'fisico'}));
- a.deepEqual(calls,[['motor','leer-averias']]);a.deepEqual(result.averias,[]);a.equal(store.copias,0);
+ a.deepEqual(calls,[['motor','leer-averias']]);a.deepEqual(result.averias,[]);a.equal(store.copias,1);a.equal(result.copia.sha256,'copia');
  for(const j of ['adaptar-mariposa','leer-memoria'])await a.rejects(w.action(request(j,{modo:'fisico'})),/pendiente de ficha/);
  a.equal(calls.length,1);
 });

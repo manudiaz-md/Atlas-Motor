@@ -30,7 +30,7 @@
       ),
     );
   function dibujar() {
-    const { eje, grupos, simulaciones } = modelo;
+    const { eje, grupos } = modelo;
     const n = Number(el('cursor').value);
     const j = grupos.findIndex((g) => g.nivel >= n);
     const medido = grupos[j].nivel === n;

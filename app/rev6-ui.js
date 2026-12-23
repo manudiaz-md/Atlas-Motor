@@ -370,26 +370,6 @@ function perfilGm5(valor) {
   }[v];
   return nombre ? nombre + ' (' + v + ')' : 'No determinado';
 }
-function referenciaVisible(r) {
-  const variante = asText(r?.variante).trim();
-  return /^(?:[A-Z0-9_]{2,32})$/i.test(variante) &&
-    ![
-      'motor',
-      'dsc',
-      'clima',
-      'cuadro',
-      'confort',
-      'luces',
-      'airbag',
-      'ews',
-      'desconocido',
-      'desconocida',
-      'sin_dato',
-    ].includes(variante.toLowerCase()) &&
-    etiquetaPublica(variante)
-    ? variante
-    : '';
-}
 function nombreCanal(canal) {
   const etiqueta = etiquetaPublica(canal?.etiqueta);
   return canal?.clave === 'SIM_RUEDA_DI' || etiqueta === 'Rueda delantera izquierda'
@@ -1801,4 +1781,5 @@ crearControlLectura({
   leer: (id) => action(states.get('motor'), id),
   confirmar: requestConfirm,
 });
+crearControlCopias({ byId, post, node, modo: currentMode, destino: () => target.value });
 void consultarArranque();

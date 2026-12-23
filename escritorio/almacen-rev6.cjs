@@ -10,7 +10,13 @@ const format = Object.freeze({
   averias: 'titan-averias/1',
   banco: 'titan-banco/1',
 });
-const modules = { motor: 'Motor', cuadro: 'Cuadro', dsc: 'Frenos DSC', clima: 'Climatización' };
+const modules = {
+  motor: 'Motor',
+  cuadro: 'Cuadro',
+  dsc: 'Frenos DSC',
+  clima: 'Climatización',
+  ews: 'EWS',
+};
 const ident = /^[\p{L}\d][\p{L}\d _-]{0,79}$/u;
 const privateKey =
   /VIN|FAHRGESTELL|CHASIS|CHASSIS|(?:^|_)FG(?:NR|_NR|_NUMMER|NUMMER)?(?:_|$)|(?:^|_)FIN(?:_|$)|BASTIDOR|TOKEN|PASSWORD|PASSPHRASE|SECRETO|IMMOBILIZER|ISN|(?:^|_)EWS_KEY/i;
@@ -292,6 +298,31 @@ function makeStore({ root = pathRoot, clock = Date.now } = {}) {
     } catch {
       return false;
     }
+  }
+  /* Bytes exactos de la traza: es lo que NCS necesita para volver a la codificación anterior. */
+  function guardarTrazaNcs({ modulo, bytes }) {
+    if (!token(modulo) || !Buffer.isBuffer(bytes) || !bytes.length)
+      throw Error('Traza de codificación no válida.');
+    const parts = ['copias', 'Codificación NCS', moduleName(modulo)];
+    return releida(write(parts, stamp(date(clock())) + ' ' + moduleName(modulo), '.trc', bytes));
+  }
+  function guardarOrdenZcs({ origen, zcs }) {
+    if (!token(origen)) throw Error('Origen del ZCS no válido.');
+    const d = date(clock()),
+      registro = { formato: 'titan-zcs/1', origen, fecha: d.toISOString(), zcs };
+    return releida(
+      write(
+        ['copias', 'Orden ZCS'],
+        stamp(d) + ' ' + moduleName(origen),
+        '.json',
+        JSON.stringify(registro, null, 2) + '\n',
+      ),
+    );
+  }
+  function releida(ref) {
+    if (sha(fs.readFileSync(artifact(ref.archivo))) !== ref.sha256)
+      throw Error('La copia guardada no coincide con la lectura.');
+    return ref;
   }
   function guardarAverias(x) {
     const m = scope(x),
@@ -608,6 +639,8 @@ function makeStore({ root = pathRoot, clock = Date.now } = {}) {
     conservarOriginalDme,
     guardarCopia,
     verificarCopia,
+    guardarTrazaNcs,
+    guardarOrdenZcs,
     guardarAverias,
     verificarAverias,
     guardarCSV,

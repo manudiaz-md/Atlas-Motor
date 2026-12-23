@@ -367,14 +367,13 @@ test('un resultado no confirmado no aporta averías ni cero a la pantalla de la 
   const script = read('app/rev6-ui.js');
   const start = script.indexOf('function semanaBorrado(');
   const end = script.indexOf('function report(s, r)', start);
-  const { datosAveriasVisibles, referenciaVisible, nombreCanal } =
-    require('node:vm').runInNewContext(
-      script.slice(start, end) + ';({datosAveriasVisibles,referenciaVisible,nombreCanal})',
-      {
-        asText: (x) => (typeof x === 'string' ? x : ''),
-        lszVerificada: 'verificada en el coche',
-      },
-    );
+  const { datosAveriasVisibles, nombreCanal } = require('node:vm').runInNewContext(
+    script.slice(start, end) + ';({datosAveriasVisibles,nombreCanal})',
+    {
+      asText: (x) => (typeof x === 'string' ? x : ''),
+      lszVerificada: 'verificada en el coche',
+    },
+  );
   for (const averias of [[], [{ codigo: '16' }]]) {
     assert.equal(datosAveriasVisibles('luces', { modo: 'demo', averias }), null);
     assert.equal(datosAveriasVisibles('dsc', { estadoInforme: 'sin respuesta', averias }), null);
@@ -394,9 +393,6 @@ test('un resultado no confirmado no aporta averías ni cero a la pantalla de la 
     assert.equal(datosAveriasVisibles('motor', { modo: 'demo', averias }), averias);
   }
   assert.equal(datosAveriasVisibles('cuadro', {}), null);
-  for (const variante of ['dsc', 'clima', 'cuadro', 'ID_BMW_NR'])
-    assert.equal(referenciaVisible({ variante }), '');
-  assert.equal(referenciaVisible({ variante: 'DSC_60' }), 'DSC_60');
   assert.equal(
     nombreCanal({ etiqueta: 'Rueda delantera izquierda' }),
     'Velocidad de la rueda delantera izquierda',
