@@ -11,12 +11,26 @@ const volt = require('../../escritorio/voltaje.cjs');
 const MODOS = Object.freeze({ simulacion: 'demo', real: 'fisico' });
 const ORIGEN = Object.freeze({ demo: 'SIMULADO', fisico: 'REAL' });
 const TENSION_MANUAL_MS = 10 * 60 * 1000;
+const SIN_LECTURA = Object.freeze({
+  dme: 'La centralita del motor no responde. Revisa el contacto, el conector OBD y el interruptor del cable.',
+  cable: 'No se detecta el cable K+DCAN en el puerto configurado.',
+  ocupado: 'Otro programa está usando el cable. Cierra INPA, Tool32, NCS Expert y WinKFP.',
+});
 
 function crearMotor({ env = process.env, clock = Date.now, runCatalog, runLsz } = {}) {
   const { datos } = rutas(env);
   const store = makeStore({ root: datos, clock });
   let captura = null;
-  const ejecutarCatalogo = runCatalog || bridge.runCatalog;
+  const ejecutarDirecto = runCatalog || bridge.runCatalog;
+  // La aplicación también sondea el cable: se espera a que lo suelte en vez de fallar.
+  const ejecutarCatalogo = async (...args) => {
+    const limite = Date.now() + 10000;
+    for (;;) {
+      const r = await ejecutarDirecto(...args);
+      if (r?.exit !== 3 || Date.now() > limite) return r;
+      await new Promise((ok) => setTimeout(ok, 500));
+    }
+  };
   // La respuesta original de EDIABAS se conserva junto a la traducción.
   const anotarOriginal =
     (fn) =>
@@ -50,18 +64,21 @@ function crearMotor({ env = process.env, clock = Date.now, runCatalog, runLsz } 
   }
   async function tensionActual() {
     const ficha = volt.fichaTensionDme(modules);
+    let motivo = null;
     if (ficha) {
       try {
-        const r = volt.leerRespuestaDme(
-          await ejecutarCatalogo('motor', volt.accionTensionDme),
-          ficha,
-        );
+        const bruta = await ejecutarCatalogo('motor', volt.accionTensionDme);
+        // 19 es IFH-0009: la centralita no contesta.
+        if (bruta?.exit === 2) motivo = 'cable';
+        else if (bruta?.exit === 3) motivo = 'ocupado';
+        else if (bruta?.exit === 5 || (bruta?.exit === 6 && bruta.error === 19)) motivo = 'dme';
+        const r = volt.leerRespuestaDme(bruta, ficha);
         if (r?.tension) return r.tension;
       } catch {}
     }
     if (manual && clock() - manual.fecha < TENSION_MANUAL_MS)
       return { valor: manual.valor, origen: 'manual' };
-    return { valor: null, origen: 'desconocida' };
+    return { valor: null, origen: 'desconocida', motivo };
   }
 
   function modoInterno(modo = 'simulacion') {
@@ -79,6 +96,7 @@ function crearMotor({ env = process.env, clock = Date.now, runCatalog, runLsz } 
       const solicitud = { modo: interno, modulo, accion, destino };
       if (interno === 'fisico') {
         const t = await tensionActual();
+        if (t.valor === null && t.motivo) fallar(SIN_LECTURA[t.motivo], t.motivo);
         if (t.valor === null)
           fallar(
             'Sin tensión medida. Mídela y decláralo en el Centro de control IA antes de leer.',

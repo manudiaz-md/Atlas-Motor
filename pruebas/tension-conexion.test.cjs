@@ -42,6 +42,8 @@ test('solo una ficha de tensión válida y una respuesta en voltios dan un dato 
   delete alias.rows[0].campos.STAT_UBATT_EINH;
   alias.rows[0].campos.STATUS_UBATT_WERT='13.2';
   assert.deepEqual(leerRespuestaDme(alias,f),{contacto:true,tension:null});
+  assert.deepEqual(leerRespuestaDme(respuesta('1.407600E+001'),f),{contacto:true,tension:{valor:14.076,origen:'dme'}});
+  assert.deepEqual(leerRespuestaDme(respuesta('0.000000E+000'),f),{contacto:true,tension:null});
   assert.deepEqual(leerRespuestaDme(respuesta('13.2abc'),f),{contacto:true,tension:null});
   assert.equal(leerRespuestaDme(respuesta('13.2','V','ERROR'),f),null);
   assert.equal(leerRespuestaDme({...respuesta('13.2'),origin:'sintetico'},f),null);

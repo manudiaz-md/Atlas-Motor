@@ -98,6 +98,16 @@ test('la rama física con puente simulado recoge IDENT y averías y no acredita 
  const r=await w.action(request('identificar',{modo:'fisico'}));
  a.deepEqual(ids,['identificar','leer-averias']);a.match(r.origenVariante,/grupo pendiente/);a.equal(r.variante,'MS430DS0');
 });
+test('acepta la notación científica de EDIABAS y omite los tipos de avería vacíos',async()=>{
+ const averia={F_ANZ_NR:'1',F_ORT_NR:'8',F_ORT_TEXT:'Luftmassenmesser',F_HFK:'255',F_ART1_TEXT:'---',F_ART2_TEXT:'KS--> Masse o. Unterbrechung',F_ART3_TEXT:'---'};
+ const {w}=fixture({run:(m,j)=>j==='identificar'?realResponse('IDENT','OKAY',{ID_BMW_NR:'7500255'}):j==='leer-averias'?realResponse('FS_LESEN','OKAY',averia):
+  realResponse(modules.motor.acciones[j].trabajo,'OKAY',Object.fromEntries(modules.motor.acciones[j].campos.flatMap(c=>[[c.clave,'7.260000E+002'],[c.unidadCampo,'1/min']])))});
+ const r=await w.action(request('identificar',{modo:'fisico'}));
+ a.equal(r.averias[0].tipo,'KS--> Masse o. Unterbrechung');
+ const v=await w.action(request('datos-vivo',{modo:'fisico'}));
+ a.equal(v.lectura[0].valor,726);a.equal(v.lectura[0].unidad,'rpm');
+ a.match(require('../escritorio/ediabas-rev6.cjs').script,/if\(\$key -ceq 'F_HEX_CODE'\)\{continue\}/);
+});
 test('la copia y las respuestas no conservan bastidor etiquetado ni valores con forma de VIN',()=>{
  const d=scrub({VIN:'privado',F_ORT_TEXT:bastidorFicticio + ': Nockenwelle',row:{FAHRGESTELLNR:'reservado'},F_ORT_NR:'17'});
  a.doesNotMatch(JSON.stringify(d),new RegExp('privado|reservado|' + bastidorFicticio));

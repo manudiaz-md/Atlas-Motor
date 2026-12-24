@@ -65,6 +65,8 @@ try{
    if(![Ediabas.API]::apiResultName([ref]$key,$k,$i)){throw 'Nombre no disponible'}
    if($key -match $protected){$omitted++;continue}
    if($key -notmatch '\A[A-Z0-9_]{1,64}\z' -or $row.ContainsKey($key)){throw 'Nombre invalido o repetido'}
+   # La ficha declara F_HEX_CODE binario: no tiene texto y no es un dato perdido.
+   if($key -ceq 'F_HEX_CODE'){continue}
    if(![Ediabas.API]::apiResultText([ref]$value,$key,$i,'')){$complete=$false;continue}
    $value=$value -replace '\b[A-HJ-NPR-Z0-9]{17}\b','[bastidor omitido]'
    $value=[regex]::Replace($value,'(?i)\b(?:[A-HJ-NPR-Z0-9][ .-]?){16}[A-HJ-NPR-Z0-9]\b',{

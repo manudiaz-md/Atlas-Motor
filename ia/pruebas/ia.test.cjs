@@ -436,3 +436,14 @@ test('stdio: un cliente MCP externo usa el motor sin interfaz gráfica', async (
 test('ningún trabajo llegó al cable salvo la sonda de tensión', () => {
   assert.ok(llamadasReales <= 2, 'llamadas reales: ' + llamadasReales);
 });
+
+test('motor: dice por qué no hay lectura y espera a que se libere el cable', async () => {
+  const { crearMotor } = require('../src/motor.cjs');
+  const leer = (respuestas) => {
+    const motor = crearMotor({ env, runCatalog: async () => (respuestas.length > 1 ? respuestas.shift() : respuestas[0]) });
+    return motor.accion({ modulo: 'motor', accion: 'identificar', modo: 'real' });
+  };
+  await assert.rejects(leer([{ exit: 6, error: 19 }]), { codigo: 'dme', message: /no responde/ });
+  await assert.rejects(leer([{ exit: 2 }]), { codigo: 'cable' });
+  await assert.rejects(leer([{ exit: 3 }, { exit: 6, error: 19 }]), { codigo: 'dme' });
+});

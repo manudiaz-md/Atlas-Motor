@@ -151,7 +151,7 @@ function faults(data, sinContador = false) {
       orientativa: orientativa(f.F_ORT_TEXT),
       frecuencia: decimal(f.F_HFK, 4) ? Number(f.F_HFK) : null,
       tipo: Array.from({ length: 8 }, (_, i) => f['F_ART' + (i + 1) + '_TEXT'])
-        .filter((x) => typeof x === 'string' && x)
+        .filter((x) => typeof x === 'string' && x && !/^-+$/.test(x.trim()))
         .join(' · '),
     };
   });
@@ -239,7 +239,7 @@ function readings(data, fields) {
     const raw = collected[f.clave];
     if (
       typeof raw !== 'string' ||
-      !/^[-+]?\d+(?:[.,]\d+)?$/.test(raw) ||
+      !/^[-+]?\d+(?:[.,]\d+)?(?:E[-+]?\d{1,3})?$/i.test(raw) ||
       !Number.isFinite(Number(raw.replace(',', '.')))
     )
       refuse('No hay valor numérico válido para ' + f.etiqueta + '.', 502);

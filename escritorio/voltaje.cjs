@@ -81,7 +81,7 @@ function leerRespuestaDme(r, f) {
   if (!divisor || unidades.some((u) => u !== divisor)) return { contacto: true, tension: null };
   const textos = recoger([f.valor, f.alias]);
   const valores = textos.map((n) =>
-    typeof n === 'string' && /^\d+(?:[.,]\d+)?$/.test(n.trim())
+    typeof n === 'string' && /^\d+(?:[.,]\d+)?(?:E[-+]?\d{1,3})?$/i.test(n.trim())
       ? Number(n.trim().replace(',', '.')) / divisor
       : NaN,
   );
