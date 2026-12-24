@@ -1,11 +1,13 @@
 # TITÁN 8.1 Integral · Manual de instalación
 
 ## Qué instala
-TITÁN, motor de diagnóstico, API local, servidor MCP, Node 22 (propio), controlador FTDI WHQL 2.12.36.20,
-asistente de herramientas BMW, autodiagnóstico, Centro de control IA y documentación.
+- TITÁN, motor de diagnóstico, API local, servidor MCP, Node 22 (propio), Centro de control IA, autodiagnóstico y
+  documentación.
+- Controlador FTDI WHQL 2.12.36.20 para el cable K+DCAN, si falta.
+- **En el paquete completo:** EDIABAS, INPA 5.0.6, Tool32, NCS Expert, WinKFP y los datos que los acompañan,
+  tomados de la copia del propietario. Este paquete es solo para su equipo: no lo publiques ni lo compartas.
 
-**No incluye** BMW Standard Tools, EDIABAS, INPA, Tool32, NCS Expert, WinKFP, NCS Dummy ni SP-Daten: no se ha
-encontrado una fuente autorizada para descargarlos ni hay permiso para redistribuirlos.
+NCS Dummy no está incluido.
 
 ## Requisitos
 Windows 10 (1809 o posterior) u 11 de 64 bits. No necesita Internet.
@@ -13,19 +15,20 @@ Windows 10 (1809 o posterior) u 11 de 64 bits. No necesita Internet.
 ## Pasos
 1. Ejecuta `TITAN 8.1 Integral MCP Setup.exe`. Windows puede avisar de que el editor es desconocido: el
    instalador no está firmado. Comprueba antes su SHA-256 contra `SHA256.txt`.
-2. Deja marcada la instalación del controlador FTDI si aparece. Pide permiso de administrador.
-3. Se instala en `%LOCALAPPDATA%\Programs\TITAN Integral`. Tu instalación anterior no se toca.
-4. Si tienes un soporte legítimo de las herramientas BMW, abre Inicio › TITAN Integral ›
-   **Asistente de herramientas BMW**. En esa ventana:
+2. Deja marcada la opción de los programas BMW. Van a `C:\EDIABAS`, `C:\EC-APPS\INPA`, `C:\EC-APPS\NFS` y
+   `C:\NCSEXPER`. No se sobrescribe ningún archivo que ya exista.
+3. Deja marcado el controlador FTDI si aparece. Pide permiso de administrador.
+4. TITÁN se instala en `%LOCALAPPDATA%\Programs\TITAN Integral`. Tu instalación anterior no se toca.
+5. Pon el cable K+DCAN en COM1 (Administrador de dispositivos › puerto › Configuración avanzada) y la latencia en
+   1 ms. Si usas otro puerto:
 
    ```powershell
-   & "$env:LOCALAPPDATA\Programs\TITAN Integral\asistente-bmw\asistente-bmw.ps1" -Carpeta "D:\mis instaladores BMW"
+   & "$env:LOCALAPPDATA\Programs\TITAN Integral\asistente-bmw\asistente-bmw.ps1" -ConfigurarEdiabas -Puerto COM3
    ```
-   ```powershell
-   & "$env:LOCALAPPDATA\Programs\TITAN Integral\asistente-bmw\asistente-bmw.ps1" -ConfigurarEdiabas -Puerto COM1
-   ```
-5. Pon el cable K+DCAN en COM1 (Administrador de dispositivos › puerto › Configuración avanzada) y la latencia en 1 ms.
-6. Ejecuta **Autodiagnóstico**.
+6. Ejecuta **Autodiagnóstico** desde Inicio › TITAN Integral.
+
+## Al desinstalar
+Se quita TITÁN. Los programas BMW y sus datos se conservan, porque pueden contener codificaciones y trabajos tuyos.
 
 ## Huellas fijadas
 TITÁN solo ejecuta los PRG, `apiNET32.dll` y programas BMW cuyo SHA-256 coincide con `escritorio\config.json`.

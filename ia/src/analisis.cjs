@@ -20,13 +20,24 @@ async function identificarFirmware(bytes) {
   }
 }
 
-async function analizarBin(bytes) {
+/* Un tamaño correcto no acredita una lectura: casi todo FF es memoria sin programar. */
+function avisoVacio(bytes) {
   let relleno = 0;
   for (const v of bytes) if (v === 0xff) relleno++;
+  const proporcionFF = relleno / bytes.length;
+  return {
+    proporcionFF: Number(proporcionFF.toFixed(4)),
+    ...(proporcionFF > 0.95
+      ? { avisoContenido: 'El archivo está casi vacío (más del 95 % es FF). No parece una lectura útil: no lo des por bueno aunque el tamaño y la familia coincidan.' }
+      : {}),
+  };
+}
+
+async function analizarBin(bytes) {
   return {
     bytes: bytes.length,
     sha256: sha256(bytes),
-    proporcionFF: Number((relleno / bytes.length).toFixed(4)),
+    ...avisoVacio(bytes),
     identificacion: await identificarFirmware(bytes),
   };
 }
@@ -151,6 +162,35 @@ function prepararMan(bytes, modulo, cambios) {
   };
 }
 
+/* Vuelve a los valores originales las funciones que cambiaron en la traza actual. */
+function prepararRestauracion(original, actual, modulo) {
+  const antes = new Map(leerTraza(original, modulo).opciones.map((o) => [o.nombre, o.valor]));
+  const ahora = leerTraza(actual, modulo).opciones;
+  const presentes = new Set(ahora.map((o) => o.nombre));
+  const cambios = ahora
+    .filter((o) => antes.has(o.nombre) && antes.get(o.nombre) !== o.valor)
+    .map((o) => ({ nombre: o.nombre, valor: antes.get(o.nombre) }));
+  const sinPareja = {
+    soloEnOriginal: [...antes.keys()].filter((n) => !presentes.has(n)),
+    soloEnActual: [...presentes].filter((n) => !antes.has(n)),
+  };
+  if (!cambios.length)
+    return { cambios, sinPareja, nota: 'Las funciones comunes ya tienen el valor original.' };
+  return { ...prepararMan(actual, modulo, cambios), sinPareja };
+}
+
+function simularCodificacion(bytes, modulo, cambios) {
+  const { cambios: aplicados, validacion } = prepararMan(bytes, modulo, cambios);
+  const nuevos = new Map(aplicados.map((c) => [c.nombre, c.despues]));
+  const antes = leerTraza(bytes, modulo).opciones.map(({ nombre, valor }) => ({ nombre, valor }));
+  return {
+    cambios: aplicados,
+    antes,
+    despues: antes.map((o) => ({ ...o, valor: nuevos.get(o.nombre) ?? o.valor })),
+    validacion,
+  };
+}
+
 function puntos(curva, nombre) {
   if (!Array.isArray(curva) || curva.length < 2 || curva.length > 64)
     fallar(nombre + ': indica de 2 a 64 puntos.');
@@ -215,6 +255,7 @@ function simularCurva({ original, propuesta, equivalencias }) {
 }
 
 module.exports = {
+  avisoVacio,
   identificarFirmware,
   analizarBin,
   compararBin,
@@ -224,5 +265,7 @@ module.exports = {
   leerTraza,
   compararCodificacion,
   prepararMan,
+  prepararRestauracion,
+  simularCodificacion,
   simularCurva,
 };

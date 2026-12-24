@@ -5,6 +5,7 @@ const bridge = require('../../escritorio/bridge.cjs');
 const { modules, publicCatalog } = require('../../escritorio/catalogo-rev6.cjs');
 const { makeStore } = require('../../escritorio/almacen-rev6.cjs');
 const { makeWorkshop } = require('../../escritorio/taller-rev6.cjs');
+const { demoActions } = require('../../escritorio/simulacion-rev6.cjs');
 const volt = require('../../escritorio/voltaje.cjs');
 
 const MODOS = Object.freeze({ simulacion: 'demo', real: 'fisico' });
@@ -94,6 +95,7 @@ function crearMotor({ env = process.env, clock = Date.now, runCatalog, runLsz } 
           fecha: new Date(clock()).toISOString(),
           destino,
           ...r,
+          modo,
           respuestaOriginalEdiabas: captura,
         };
       } finally {
@@ -109,6 +111,7 @@ function crearMotor({ env = process.env, clock = Date.now, runCatalog, runLsz } 
       banco: m.banco,
       variantes: modules[m.id].variantes.map((v) => v.sgbd),
       accionesReales: Object.keys(modules[m.id].acciones),
+      accionesSimuladas: Object.keys(demoActions(m.id) ?? {}),
       pendientes: m.pendientes,
     }));
   }
@@ -128,7 +131,7 @@ function crearMotor({ env = process.env, clock = Date.now, runCatalog, runLsz } 
         tipo: a.tipo,
         ficha: a.ficha.referencia,
       })),
-      accionesSimuladas: publico.acciones.filter((a) => a.demo).map((a) => a.id),
+      accionesSimuladas: Object.keys(demoActions(id) ?? {}),
       pendientes: publico.pendientes,
       nota: 'Solo los trabajos verificados se envían a EDIABAS. No se ejecutan trabajos libres.',
     };

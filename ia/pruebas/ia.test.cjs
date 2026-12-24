@@ -189,6 +189,43 @@ test('checksums: detecta, corrige en copia y no aplica a otros archivos', async 
   assert.match(r.texto, /no_disponible/);
 });
 
+/* Fallos encontrados al dar TITÁN a una IA que no conocía el proyecto. */
+test('una IA no puede confundir archivos o simulación con lecturas del coche', async () => {
+  const entrada = path.join(env.TITAN_DATOS, 'biblioteca', 'entrada');
+  fs.writeFileSync(path.join(entrada, 'vacio.bin'), binSintetico());
+  const bin = await bien('import_file', { ruta: 'vacio.bin' });
+  assert.equal(bin.origen, 'ARCHIVO');
+  for (const n of ['analyze_bin', 'identify_firmware', 'verify_checksum', 'validate_calibration'])
+    assert.equal((await bien(n, { archivo: bin.id })).origen, 'ARCHIVO', n);
+  assert.match((await bien('analyze_bin', { archivo: bin.id })).avisoContenido, /casi vacío/);
+  assert.match((await bien('verify_checksum', { archivo: bin.id })).avisoContenido, /casi vacío/);
+  assert.match((await bien('identify_firmware', { archivo: bin.id })).avisoContenido, /casi vacío/);
+  assert.equal((await bien('verify_backup', { copia: bin.id })).integra, true);
+  const lectura = await bien('read_faults', { modulo: 'motor' });
+  assert.equal(lectura.modo, 'simulacion');
+  const { modulos } = await bien('list_modules');
+  assert.ok(modulos.find((m) => m.id === 'cuadro').accionesSimuladas.includes('leer-averias'));
+  const p = await bien('prepare_clear_faults', { modulo: 'motor' });
+  assert.equal(p.origen, 'SIMULADO');
+  assert.ok(Date.parse(p.autorizacion.caduca) > Date.parse(p.autorizacion.creada));
+});
+
+test('restauración de codificación: vuelve al original y no inventa funciones', async () => {
+  const entrada = path.join(env.TITAN_DATOS, 'biblioteca', 'entrada');
+  fs.writeFileSync(path.join(entrada, 'o.trc'), traza([['TAGFAHRLICHT', 'nicht_aktiv'], ['SPRACHE', 'deutsch'], ['UHRZEIT', '24h']]));
+  fs.writeFileSync(path.join(entrada, 'm.trc'), traza([['TAGFAHRLICHT', 'aktiv'], ['SPRACHE', 'deutsch']]));
+  const o = await bien('import_file', { ruta: 'o.trc' });
+  const m = await bien('import_file', { ruta: 'm.trc' });
+  const r = await bien('prepare_restore', { original: o.id, actual: m.id, modulo: 'cuadro' });
+  assert.equal(fs.readFileSync(r.ruta, 'latin1'), 'TAGFAHRLICHT\r\n\tnicht_aktiv\r\n');
+  assert.deepEqual(r.sinPareja.soloEnOriginal, ['UHRZEIT']);
+  assert.equal(r.ejecutablePorTitan, false);
+  assert.match((await usar('prepare_restore', { copia: o.id })).texto, /original, actual y modulo/);
+  const s = await bien('simulate_coding', { archivo: m.id, modulo: 'cuadro', cambios: [{ nombre: 'TAGFAHRLICHT', valor: 'nicht_aktiv' }] });
+  assert.equal(s.antes.length, 2);
+  assert.equal(s.despues[0].valor, 'nicht_aktiv');
+});
+
 test('hexadecimal y curva de temperatura deterministas', async () => {
   const h = await bien('interpret_hex_values', { hex: '0x01 F4' });
   assert.equal(h.sinSignoBE, 500);

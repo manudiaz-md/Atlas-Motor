@@ -22,12 +22,12 @@ Generado desde el registro de TITÁN. Esquemas completos en `/openapi.json`.
 | Herramienta | Parámetros | Descripción |
 |---|---|---|
 | `identify_vehicle` | modo, destino | Identifica el vehículo a través de la DME (módulo motor). No devuelve el bastidor. |
-| `scan_modules` | modo, destino | Recorre los módulos e identifica los que tienen lectura disponible. Los demás se informan como pendientes. |
+| `scan_modules` | modo, destino | Recorre todos los módulos: identificación y averías de los que tienen lectura disponible. Úsala para leer todas las averías de una vez. Los demás se informan como pendientes. |
 | `identify_module` | **modulo**, modo, destino | Identifica un módulo y guarda su copia automática. |
 | `read_faults` | **modulo**, modo, destino | Lee las averías de un módulo, con texto original y traducción orientativa. |
 | `read_live_data` | **modulo**, modo, destino | Lee una muestra de parámetros en directo. |
 | `list_available_jobs` | **modulo** | Trabajos EDIABAS que TITÁN puede ejecutar (solo los contrastados con su ficha). |
-| `start_recording` | modulo, modo, destino, intervaloSegundos, duracionMaximaSegundos, notas | Empieza a grabar identificación, averías y datos en directo. |
+| `start_recording` | modulo, modo, destino, intervaloSegundos, duracionMaximaSegundos, notas | Empieza a grabar identificación, averías y datos en directo, en segundo plano. Sin «modulo» graba el motor. Acaba sola al llegar a la duración máxima (600 s por defecto) o con stop_recording. |
 | `stop_recording` | sesion | Detiene la grabación en curso. |
 | `get_recording` | **sesion**, desde, cuantas, originales | Devuelve una sesión grabada por tramos. |
 | `analyze_session` | **sesion** | Estadísticas por canal y averías de una sesión. |
@@ -41,14 +41,14 @@ Generado desde el registro de TITÁN. Esquemas completos en `/openapi.json`.
 
 | Herramienta | Parámetros | Descripción |
 |---|---|---|
-| `backup_module` | **modulo**, modo, destino | Lee identificación y averías y guarda una copia de diagnóstico (no es copia de codificación ni de firmware). |
+| `backup_module` | **modulo**, modo, destino | Lee identificación y averías y guarda una copia de diagnóstico (no es copia de codificación ni de firmware). Para conservar la codificación: exporta la traza FSW_PSW con NCS Expert e impórtala con import_file. |
 | `read_coding` | **archivo**, **modulo** | Lee una traza de codificación FSW_PSW ya exportada por NCS Expert e importada en la biblioteca. |
 | `read_firmware` | — | NO DISPONIBLE: TITÁN no lee memoria de centralitas: no hay un procedimiento verificado. |
 | `read_eeprom` | — | NO DISPONIBLE: TITÁN no lee EEPROM: no hay un procedimiento verificado. |
 | `list_backups` | — | Copias guardadas por TITÁN y archivos de la biblioteca. |
-| `verify_backup` | **copia** | Comprueba la huella de una copia. |
+| `verify_backup` | **copia** | Comprueba la huella de una copia o de un archivo de la biblioteca. |
 | `compare_backups` | **a**, **b** | Compara dos copias (JSON campo a campo; binarios por regiones). |
-| `prepare_restore` | **copia** | Verifica una copia y describe cómo restaurarla. TITÁN no escribe codificación ni firmware. |
+| `prepare_restore` | copia, original, actual, modulo | Prepara una restauración sin escribirla. Codificación: indica original, actual y modulo (trazas de la biblioteca) y genera el FSW_PSW.MAN que devuelve los valores originales. Copia de TITÁN: indica copia (ruta de list_backups). |
 
 ## archivos
 
@@ -68,8 +68,8 @@ Generado desde el registro de TITÁN. Esquemas completos en `/openapi.json`.
 | `prepare_coding` | **archivo**, **modulo**, **cambios** | Prepara cambios sobre una traza original y los muestra. No escribe en el vehículo. |
 | `generate_man_file` | **archivo**, **modulo**, **cambios** | Genera un FSW_PSW.MAN para revisarlo en NCS Expert. |
 | `validate_coding` | **archivo**, **modulo**, **cambios** | Comprueba que los cambios existen en la traza original. No valida contra SP-Daten. |
-| `simulate_coding` | **archivo**, **modulo**, **cambios** | Muestra la traza antes y después sin tocar el vehículo. |
-| `simulate_temperature_curve` | **original**, **propuesta**, equivalencias | Compara dos curvas de la aguja de temperatura. Solo da hexadecimal si aportas equivalencias verificadas. |
+| `simulate_coding` | **archivo**, **modulo**, **cambios** | Muestra todas las opciones de la traza antes y después de los cambios, sin tocar el vehículo. |
+| `simulate_temperature_curve` | **original**, **propuesta**, equivalencias | Prepara y simula una curva de la aguja de temperatura frente a la original. No se guarda ni se aplica al cuadro. Solo da hexadecimal si aportas equivalencias contrastadas con los SP-Daten; TITÁN no las tiene. |
 
 ## firmware
 
@@ -92,7 +92,7 @@ Generado desde el registro de TITÁN. Esquemas completos en `/openapi.json`.
 |---|---|---|
 | `load_recorded_session` | **sesion** | Carga una sesión para reproducirla. |
 | `replay_session` | **sesion**, cuantas | Devuelve las siguientes muestras de una sesión cargada. |
-| `create_simulated_module` | — | NO DISPONIBLE: Los módulos simulados son los del catálogo (motor, cuadro, dsc, clima, luces, confort, airbag); no se crean otros todavía. |
+| `create_simulated_module` | — | NO DISPONIBLE: Los módulos simulados son los del catálogo con «accionesSimuladas» en list_modules; no se crean otros todavía. |
 | `simulate_diagnostic_job` | **modulo**, **trabajo**, destino | Ejecuta un trabajo contra los módulos simulados de TITÁN. |
 | `compare_simulation_results` | **sesionA**, **sesionB** | Compara dos sesiones simuladas. |
 
@@ -104,5 +104,3 @@ Generado desde el registro de TITÁN. Esquemas completos en `/openapi.json`.
 | `get_module_documentation` | **modulo** | Ficha del módulo y menciones en la documentación. |
 | `get_fault_information` | **codigo**, modulo | Apariciones de un código de avería en las sesiones guardadas, con su texto original. |
 | `get_repair_procedure` | — | NO DISPONIBLE: TITÁN no dispone de procedimientos de reparación con licencia (TIS). |
-
-63 herramientas: 53 operativas y 10 declaradas no disponibles.

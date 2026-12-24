@@ -127,7 +127,12 @@ function crearSeguridad(dirIa, { clock = Date.now, registro } = {}) {
     if (s.estado === 'pendiente' && clock() - s.creada > CADUCIDAD_MS) s.estado = 'caducada';
     return s;
   }
-  const publica = ({ ejecutar, ...s }) => ({ ...s, creada: new Date(s.creada).toISOString() });
+  const publica = ({ ejecutar, ...s }) => ({
+    origen: s.modo === 'real' ? 'REAL' : 'SIMULADO',
+    ...s,
+    creada: new Date(s.creada).toISOString(),
+    caduca: new Date(s.creada + CADUCIDAD_MS).toISOString(),
+  });
   const listarSolicitudes = () => [...solicitudes.values()].map(caducar).map(publica);
   function solicitud(id) {
     const s = solicitudes.get(id);

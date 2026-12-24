@@ -1,4 +1,5 @@
-; Instalador integral local de TITAN. No incluye software, datos ni firmware de BMW.
+; Instalador integral local de TITAN. Con /DBmw=carpeta incluye la copia de programas BMW del propietario:
+; ese paquete es solo para su equipo y no debe publicarse.
 ; Se instala junto a la version anterior, sin desinstalarla ni tocar sus datos.
 #ifndef Staging
  #error Define Staging.
@@ -22,6 +23,9 @@ MinVersion=10.0.17763
 WizardStyle=modern
 Compression=lzma2
 SolidCompression=yes
+LZMAUseSeparateProcess=yes
+LZMANumBlockThreads=4
+ChangesEnvironment=yes
 OutputDir={#Output}
 OutputBaseFilename=TITAN 8.1 Integral MCP Setup
 UninstallDisplayIcon={app}\TITAN.exe
@@ -34,9 +38,22 @@ Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 [Tasks]
 Name: "escritorio"; Description: "Crear accesos directos en el escritorio"
 Name: "ftdi"; Description: "Instalar el controlador FTDI K+DCAN (pide permiso de administrador)"; Check: FaltaFtdi
+#ifdef Bmw
+Name: "bmw"; Description: "Instalar EDIABAS, INPA, Tool32, NCS Expert, WinKFP y datos en C:\ (no sobrescribe lo que ya tengas)"
+#endif
 
 [Files]
 Source: "{#Staging}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+#ifdef Bmw
+; Nunca se sobrescriben ni se borran al desinstalar: pueden contener codificaciones y trabajos del propietario.
+Source: "{#Bmw}\EDIABAS\*"; DestDir: "C:\EDIABAS"; Flags: recursesubdirs createallsubdirs onlyifdoesntexist uninsneveruninstall; Tasks: bmw
+Source: "{#Bmw}\INPA\*"; DestDir: "C:\EC-APPS\INPA"; Flags: recursesubdirs createallsubdirs onlyifdoesntexist uninsneveruninstall; Tasks: bmw
+Source: "{#Bmw}\NFS\*"; DestDir: "C:\EC-APPS\NFS"; Flags: recursesubdirs createallsubdirs onlyifdoesntexist uninsneveruninstall; Tasks: bmw
+Source: "{#Bmw}\NCSEXPER\*"; DestDir: "C:\NCSEXPER"; Flags: recursesubdirs createallsubdirs onlyifdoesntexist uninsneveruninstall; Tasks: bmw
+
+[Registry]
+Root: HKCU; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{olddata};C:\EDIABAS\BIN"; Check: FaltaRutaEdiabas; Tasks: bmw
+#endif
 
 [Icons]
 Name: "{group}\TITAN"; Filename: "{app}\TITAN.exe"; WorkingDir: "{app}"
@@ -47,11 +64,26 @@ Name: "{group}\Documentacion"; Filename: "{app}\docs\integral"
 Name: "{userdesktop}\TITAN Integral"; Filename: "{app}\TITAN.exe"; WorkingDir: "{app}"; Tasks: escritorio
 Name: "{userdesktop}\TITAN Centro de control IA"; Filename: "{app}\runtime\node.exe"; Parameters: """{app}\ia\centro.cjs"""; WorkingDir: "{app}"; IconFilename: "{app}\TITAN.exe"; Flags: runminimized; Tasks: escritorio
 
+#ifdef Bmw
+Name: "{group}\INPA"; Filename: "C:\EC-APPS\INPA\BIN\INPALOAD.exe"; WorkingDir: "C:\EC-APPS\INPA\BIN"; Tasks: bmw
+Name: "{group}\Tool32"; Filename: "C:\EDIABAS\Bin\Tool32.exe"; WorkingDir: "C:\EDIABAS\Bin"; Tasks: bmw
+Name: "{group}\NCS Expert"; Filename: "C:\NCSEXPER\BIN\NCSEXPER.exe"; WorkingDir: "C:\NCSEXPER\BIN"; Tasks: bmw
+Name: "{group}\WinKFP"; Filename: "C:\EC-APPS\NFS\BIN\winkfpt.exe"; WorkingDir: "C:\EC-APPS\NFS\BIN"; Tasks: bmw
+#endif
+
 [Run]
 Filename: "{sys}\pnputil.exe"; Parameters: "/add-driver ""{app}\controladores\FTDI\*.inf"" /subdirs /install"; Verb: runas; Flags: shellexec waituntilterminated; Tasks: ftdi; StatusMsg: "Instalando el controlador FTDI..."
 Filename: "{app}\TITAN.exe"; Description: "Abrir TITAN"; WorkingDir: "{app}"; Flags: postinstall nowait skipifsilent unchecked
 
 [Code]
+function FaltaRutaEdiabas: Boolean;
+var
+  P: String;
+begin
+  if not RegQueryStringValue(HKCU, 'Environment', 'Path', P) then P := '';
+  Result := Pos(';c:\ediabas\bin;', ';' + Lowercase(P) + ';') = 0;
+end;
+
 function FaltaFtdi: Boolean;
 var
   R: TFindRec;

@@ -5,7 +5,9 @@ param(
   [Parameter(Mandatory)][string]$Lanzador,
   [Parameter(Mandatory)][string]$Ftdi,
   [Parameter(Mandatory)][string]$Trabajo,
-  [Parameter(Mandatory)][string]$Salida
+  [Parameter(Mandatory)][string]$Salida,
+  # Copia propia con EDIABAS, INPA, NCSEXPER y NFS. El paquete resultante es solo para uso local.
+  [string]$Bmw
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
@@ -38,6 +40,14 @@ Copy-Item -Recurse -LiteralPath $Ftdi -Destination (Join-Path $stage 'controlado
 New-Item -ItemType Directory -Force (Join-Path $stage 'asistente-bmw') | Out-Null
 Copy-Rel 'instalador\asistente-bmw.ps1' 'asistente-bmw\asistente-bmw.ps1'
 
-& $Iscc "/DStaging=$stage" "/DOutput=$Salida" /Q (Join-Path $PSScriptRoot 'TITAN-Integral.iss')
+$extra = @()
+if ($Bmw) {
+  $origen = @{ inpa = 'INPA\BIN\INPALOAD.exe'; ncs = 'NCSEXPER\BIN\NCSEXPER.exe'; winkfp = 'NFS\BIN\winkfpt.exe'; tool32 = 'EDIABAS\Bin\Tool32.exe'; apiNet32 = 'EDIABAS\Bin\apiNET32.dll' }
+  foreach ($n in $origen.Keys) {
+    if ((Get-FileHash -LiteralPath (Join-Path $Bmw $origen[$n])).Hash -cne $config.bmw.programas.$n.sha256) { throw "$n no coincide con config.json" }
+  }
+  $extra += "/DBmw=$Bmw"
+}
+& $Iscc "/DStaging=$stage" "/DOutput=$Salida" @extra /Q (Join-Path $PSScriptRoot 'TITAN-Integral.iss')
 if ($LASTEXITCODE) { throw "ISCC fallo: $LASTEXITCODE" }
 $stage

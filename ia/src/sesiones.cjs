@@ -59,7 +59,7 @@ function crearSesiones({ env = process.env, clock = Date.now, motor, operaciones
       errores: [],
     };
     guardar(sesion);
-    const op = operaciones.crear('grabacion', { sesion: sesion.id, modulo, modo });
+    const op = operaciones.crear('grabacion', { sesion: sesion.id, modulo, modo, origen: sesion.origen });
     const ctl = { sesion, op, detener: false };
     activas.set(sesion.id, ctl);
     ctl.fin = (async () => {
@@ -95,7 +95,14 @@ function crearSesiones({ env = process.env, clock = Date.now, motor, operaciones
       activas.delete(sesion.id);
       op.fallar(e.message);
     });
-    return { sesion: sesion.id, operacion: op.id, origen: sesion.origen };
+    return {
+      sesion: sesion.id,
+      operacion: op.id,
+      origen: sesion.origen,
+      modulo,
+      terminaComoMaximo: new Date(clock() + duracionMaximaSegundos * 1000).toISOString(),
+      siguientePaso: 'Graba en segundo plano. Usa stop_recording para terminar antes o get_operation_status con «operacion» para saber si ha acabado; después, analyze_session.',
+    };
   }
 
   async function detener(id) {
