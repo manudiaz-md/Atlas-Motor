@@ -260,7 +260,7 @@ $('formTension').onsubmit = intentar(async () => {
   const valor = Number($('voltios').value);
   await api('tension', { valor });
   const hasta = new Date(Date.now() + 10 * 60 * 1000).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
-  $('avisoTension').textContent = 'Guardado: ' + String(valor).replace('.', ',') + ' V, válido hasta las ' + hasta + '. La IA ya puede leer.';
+  $('avisoTension').textContent = 'Guardado: ' + String(valor).replace('.', ',') + ' V, válido hasta las ' + hasta + '.';
 });
 $('formCarpeta').onsubmit = intentar(async () => {
   await api('carpetas', { ruta: $('carpeta').value });

@@ -55,6 +55,7 @@ function crearControlLectura({ byId, post, modo, destino, autorizado, ocupado, l
         for (const p of estado.asistente.pasos) {
           if (p.id === 'dme') continue;
           paso(p.id, p.estado, [p.detalle, p.solucion].filter(Boolean).join(' '));
+          if (p.id === 'tension') continue;
           if (p.estado === 'error' || (p.estado !== 'ok' && p.id !== 'contacto')) bloqueo = true;
         }
         if (bloqueo) {

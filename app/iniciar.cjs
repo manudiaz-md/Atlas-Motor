@@ -28,6 +28,13 @@ const { cargarCredencial } = require('../escritorio/credencial-actualizador.cjs'
 const ajuste = require('../escritorio/actualizaciones-config.json');
 
 const projectRoot = path.join(__dirname, '..');
+const ACCIONES_LECTURA = new Set([
+  'identificar',
+  'leer-averias',
+  'datos-vivo',
+  'iniciar-csv',
+  'guardar-csv',
+]);
 const uiAssets = Object.freeze({
   'app/actualizaciones-ui.js': 'text/javascript; charset=utf-8',
   'app/lecturas-pc.js': 'text/javascript; charset=utf-8',
@@ -288,19 +295,10 @@ function start(options = {}) {
     let { modo, destino = 'coche', tension = null, cargador = false, confirmado = false } = req;
     let tensionInforme = { valor: 13.8, origen: 'dme' };
     if (modo === 'fisico') {
-      const m = await estadoConexion({ destino, sondear: true });
+      const m = await estadoConexion({ destino });
       tensionInforme = m.tension;
       tension = m.tension.valor;
       if (m.contacto === false) throw Object.assign(Error('Contacto quitado.'), { status: 409 });
-      if (!lectura(tension))
-        throw Object.assign(
-          Error(
-            tension == null
-              ? 'Indica la tensión medida antes de leer el coche.'
-              : 'Tensión insuficiente para lectura.',
-          ),
-          { status: 422 },
-        );
     }
     const equipos = publicCatalog().map((m) =>
       modo === 'demo' ? { ...m, acciones: Object.values(demoActions(m.id)) } : m,
@@ -727,14 +725,16 @@ function start(options = {}) {
         return send(403, { error: 'Confirma la lectura LSZ sin argumentos libres.' });
       if (!['coche', 'banco'].includes(body.destino))
         return send(400, { error: 'Destino no válido.' });
-      const signal = await estadoConexion({ destino: body.destino, sondear: true });
+      // Leer no exige tensión ni la sondea. Cualquier otra acción la sigue necesitando.
+      const soloLee = ACCIONES_LECTURA.has(body.accion);
+      const signal = await estadoConexion({ destino: body.destino, sondear: !soloLee });
       body.tension = signal.tension.valor;
-      if (!lectura(body.tension))
+      if (!soloLee && !lectura(body.tension))
         return send(422, {
           error:
             body.tension == null
-              ? 'Indica la tensión medida antes de leer.'
-              : 'Tensión insuficiente para lectura.',
+              ? 'Indica la tensión medida antes de continuar.'
+              : 'Tensión insuficiente.',
         });
     }
     try {

@@ -79,6 +79,15 @@ const decimal = (v, len) =>
   v.length <= len &&
   /^\d+$/.test(v) &&
   v === v.match(/^\d+/)?.[0];
+function motivoSinDatos(d) {
+  if (d?.exit === 2) return 'No se detecta el cable K+DCAN en el puerto configurado.';
+  if (d?.exit === 3)
+    return 'Otro programa está usando el cable. Cierra INPA, Tool32, NCS Expert y WinKFP y repite.';
+  // 19 es IFH-0009: la centralita no contesta.
+  if (d?.exit === 5 || (d?.exit === 6 && d.error === 19))
+    return 'La centralita no responde. Revisa el contacto, el conector OBD y el interruptor del cable.';
+  return null;
+}
 function payload(job, input) {
   const data = scrub(input);
   if (
@@ -340,6 +349,8 @@ function makeWorkshop({
           : await runCatalog(m.id, a.id);
       if (r.modo === 'demo' && esGrupoSimulado(m.id) && !result)
         refuse('No se pudo resolver una variante autorizada del grupo simulado.', 502);
+      const motivo = r.modo === 'fisico' ? motivoSinDatos(result) : null;
+      if (motivo) refuse(motivo, 502, String(result.error ?? result.exit));
       if (r.modo === 'fisico' && (result?.origin === 'sintetico' || result?.unit !== m.sgbd))
         refuse('El módulo de la respuesta no coincide con el catálogo.', 502);
       result = payload(job, result);
@@ -427,8 +438,6 @@ function makeWorkshop({
       const faltan = compruebaEscritura();
       if (faltan.length) refuse('Bloqueada: ' + faltan.join('; ') + '.', 422);
     }
-    if (modo === 'fisico' && !writing && !volt.lectura(tension))
-      refuse('Se requiere una ' + volt.requisito + '.', 422);
     if (modo === 'fisico' && unimplementedPhysical(a))
       refuse('Procedimiento físico pendiente de la ficha y sus condiciones completas.', 409);
     if (modo === 'fisico' && confirmado !== true)

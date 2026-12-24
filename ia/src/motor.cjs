@@ -11,11 +11,6 @@ const volt = require('../../escritorio/voltaje.cjs');
 const MODOS = Object.freeze({ simulacion: 'demo', real: 'fisico' });
 const ORIGEN = Object.freeze({ demo: 'SIMULADO', fisico: 'REAL' });
 const TENSION_MANUAL_MS = 10 * 60 * 1000;
-const SIN_LECTURA = Object.freeze({
-  dme: 'La centralita del motor no responde. Revisa el contacto, el conector OBD y el interruptor del cable.',
-  cable: 'No se detecta el cable K+DCAN en el puerto configurado.',
-  ocupado: 'Otro programa está usando el cable. Cierra INPA, Tool32, NCS Expert y WinKFP.',
-});
 
 function crearMotor({ env = process.env, clock = Date.now, runCatalog, runLsz } = {}) {
   const { datos } = rutas(env);
@@ -64,21 +59,18 @@ function crearMotor({ env = process.env, clock = Date.now, runCatalog, runLsz } 
   }
   async function tensionActual() {
     const ficha = volt.fichaTensionDme(modules);
-    let motivo = null;
     if (ficha) {
       try {
-        const bruta = await ejecutarCatalogo('motor', volt.accionTensionDme);
-        // 19 es IFH-0009: la centralita no contesta.
-        if (bruta?.exit === 2) motivo = 'cable';
-        else if (bruta?.exit === 3) motivo = 'ocupado';
-        else if (bruta?.exit === 5 || (bruta?.exit === 6 && bruta.error === 19)) motivo = 'dme';
-        const r = volt.leerRespuestaDme(bruta, ficha);
+        const r = volt.leerRespuestaDme(
+          await ejecutarCatalogo('motor', volt.accionTensionDme),
+          ficha,
+        );
         if (r?.tension) return r.tension;
       } catch {}
     }
     if (manual && clock() - manual.fecha < TENSION_MANUAL_MS)
       return { valor: manual.valor, origen: 'manual' };
-    return { valor: null, origen: 'desconocida', motivo };
+    return { valor: null, origen: 'desconocida' };
   }
 
   function modoInterno(modo = 'simulacion') {
@@ -94,16 +86,8 @@ function crearMotor({ env = process.env, clock = Date.now, runCatalog, runLsz } 
       fallar('Este cliente no tiene permiso para leer el vehículo.', 'permiso', 403);
     return enCola(async () => {
       const solicitud = { modo: interno, modulo, accion, destino };
-      if (interno === 'fisico') {
-        const t = await tensionActual();
-        if (t.valor === null && t.motivo) fallar(SIN_LECTURA[t.motivo], t.motivo);
-        if (t.valor === null)
-          fallar(
-            'Sin tensión medida. Mídela y decláralo en el Centro de control IA antes de leer.',
-            'tension',
-          );
-        Object.assign(solicitud, { tension: t.valor, confirmado: true });
-      }
+      // Las lecturas no exigen tensión. Sin ella, el taller rechaza cualquier escritura.
+      if (interno === 'fisico') Object.assign(solicitud, { tension: null, confirmado: true });
       captura = [];
       try {
         const r = await taller.action(solicitud);

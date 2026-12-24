@@ -52,8 +52,8 @@ Probado con el cliente OAuth del SDK oficial de MCP en este equipo. Con ChatGPT 
 través de un túnel. El plan de cada servicio puede limitar los servidores MCP personalizados.
 
 ## Qué puede hacer la IA
-Leer, grabar, analizar, comparar, simular y preparar sin pedir confirmaciones. Las lecturas reales necesitan
-tensión medida (la DME, o declarada por ti en el Centro de control). Las escrituras esperan tu PIN. Hoy la única
+Leer, grabar, analizar, comparar, simular y preparar sin pedir confirmaciones. Las lecturas reales no
+exigen tensión. Las escrituras esperan tu PIN y necesitan una tensión medida. Hoy la única
 escritura que el motor contempla es el borrado de averías, y en el coche sigue bloqueada por las reglas del taller
 mientras la lectura en vehículo no esté validada.
 

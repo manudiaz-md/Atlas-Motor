@@ -77,7 +77,7 @@ function evaluarConexion(evidence = {}) {
           evidence.motivoTensionDme === 'sin-tension-dme-verificada'
             ? 'DME sin dato de tensión.'
             : 'Tensión sin dato.',
-          'Si TITÁN no puede medirla, indica la tensión comprobada.',
+          'No hace falta para leer. Solo se exige para cambios en el coche.',
         );
   const c =
     evidence.contacto === true
@@ -109,7 +109,6 @@ function evaluarConexion(evidence = {}) {
   return {
     puertoEsperado: expected,
     puertoDetectado: cable ? expected : others.length === 1 ? others[0] : null,
-    puedeLeer: source !== null && value !== null && value >= tensiones.lectura,
     pasos: [p, e, v, c, d],
   };
 }

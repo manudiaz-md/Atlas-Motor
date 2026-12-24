@@ -28,14 +28,12 @@ test('el asistente distingue DME y manual sin cambiar el límite de lectura', ()
   ]) {
     const baja = { tension: { valor: 12.1, origen } };
     const exacta = { tension: { valor: 12.2, origen } };
-    assert.equal(evaluarConexion(baja).puedeLeer, false);
-    assert.equal(evaluarConexion(exacta).puedeLeer, true);
     assert.match(find(exacta, 'tension').detalle, new RegExp('12,2 V · ' + nombre));
     assert.equal(find(baja, 'tension').solucion, '');
   }
   assert.equal(
-    evaluarConexion({ tension: { valor: 13.8, origen: 'desconocida' } }).puedeLeer,
-    false,
+    find({ tension: { valor: 13.8, origen: 'desconocida' } }, 'tension').estado,
+    'pendiente',
   );
 });
 

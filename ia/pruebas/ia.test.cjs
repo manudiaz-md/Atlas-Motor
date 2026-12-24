@@ -87,10 +87,10 @@ test('diagnóstico simulado, siempre marcado como SIMULADO', async () => {
   assert.ok(s.modulos.filter((m) => m.estado === 'leído').length >= 4);
 });
 
-test('el modo real sin tensión medida no envía trabajos de lectura', async () => {
+test('el modo real lee sin pedir tensión y no inventa datos si falla', async () => {
   const r = await usar('read_faults', { modulo: 'motor', modo: 'real' });
   assert.equal(r.error, true);
-  assert.match(r.texto, /tensión/i);
+  assert.match(r.texto, /Sin vehículo en las pruebas/);
 });
 
 test('argumentos fuera del esquema se rechazan', async () => {
@@ -443,7 +443,7 @@ test('motor: dice por qué no hay lectura y espera a que se libere el cable', as
     const motor = crearMotor({ env, runCatalog: async () => (respuestas.length > 1 ? respuestas.shift() : respuestas[0]) });
     return motor.accion({ modulo: 'motor', accion: 'identificar', modo: 'real' });
   };
-  await assert.rejects(leer([{ exit: 6, error: 19 }]), { codigo: 'dme', message: /no responde/ });
-  await assert.rejects(leer([{ exit: 2 }]), { codigo: 'cable' });
-  await assert.rejects(leer([{ exit: 3 }, { exit: 6, error: 19 }]), { codigo: 'dme' });
+  await assert.rejects(leer([{ exit: 6, error: 19 }]), /no responde/);
+  await assert.rejects(leer([{ exit: 2 }]), /No se detecta el cable/);
+  await assert.rejects(leer([{ exit: 3 }, { exit: 6, error: 19 }]), /no responde/);
 });

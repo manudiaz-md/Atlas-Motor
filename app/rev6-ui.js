@@ -1103,7 +1103,7 @@ byId('update').addEventListener('click', async () => {
       ' ' +
       (data.ok ? 'Configuración de EDIABAS comprobada.' : 'EDIABAS no está comprobado.') +
       (data.tension?.origen === 'desconocida' && data.k
-        ? ' Indica la tensión medida si vas a leer el coche.'
+        ? ' La tensión no hace falta para leer.'
         : '');
   } catch (e) {
     cablePresent = null;
@@ -1842,7 +1842,7 @@ function pintarTension() {
     : conexionMedida?.motivoTensionDme === 'pendiente-ficha'
       ? 'Falta confirmar la ficha de tensión de la DME. Usa una medición manual.'
       : conexionMedida?.motivoTensionDme === 'sin-tension-dme-verificada'
-        ? 'DME sin dato. Introduce la medición una sola vez para esta conexión.'
+        ? 'Opcional: no hace falta para leer. La DME no da el dato.'
         : 'Introduce la medición una sola vez para esta conexión.';
   if (!mostrar) volts.value = '';
 }

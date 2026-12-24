@@ -81,8 +81,14 @@ test('JOB_STATUS distinto de OKAY conserva el texto alemán y frena la copia',as
  a.equal(store.copias,0);a.deepEqual(log,['identificar']);
  a.throws(()=>payload('IDENT',realResponse('IDENT','okay')),/No se confirmó/);
 });
-test('lectura física rechaza menos de 12,2 V sin ejecutar el puente; programación mantiene 13,0 V con cargador',async()=>{
- const {w}=fixture();await a.rejects(w.action(request('identificar',{modo:'fisico',tension:12.1})),/12,2 V/);
+test('leer no exige tensión; borrar y programar la siguen exigiendo, con 13,0 V y cargador',async()=>{
+ for(const tension of [null,11]){
+  const {w}=fixture({run:(m,j)=>j==='identificar'?realResponse('IDENT','OKAY',{ID_BMW_NR:'7500255'}):realResponse('FS_LESEN','OKAY',{F_ANZ_NR:'0'})});
+  a.equal((await w.action(request('identificar',{modo:'fisico',tension}))).identidad.length>0,true);
+  await a.rejects(w.action(request('borrar-averias',{modo:'fisico',destino:'banco',tension,cargador:true})),/13,0 V|tensión/);
+ }
+ const muda=fixture({run:()=>({exit:6,error:19,complete:false})});
+ await a.rejects(muda.w.action(request('identificar',{modo:'fisico',tension:null})),/no responde/);
  const catalog={motor:{...modules.motor,acciones:{...modules.motor.acciones,programar:{id:'programar',tipo:'programación'}}}};
  const advanced=fixture({catalog});
  await a.rejects(advanced.w.action(request('programar',{modo:'fisico',tension:13,cargador:true})),/lectura en el coche sin validar/);
@@ -124,8 +130,7 @@ test('servidor Rev 6: panel, módulos, banco, idioma, sesión y límites de ruta
  a.equal((await post('/taller/accion',request('identificar'),'bad')).status,403);
  a.equal((await post('/dme/ident',request('identificar'))).status,403);
  a.equal((await post('/taller/accion',request('identificar'))).status,200);
- a.equal((await post('/dme/ident',request('identificar',{modo:'fisico'}))).status,422);
- a.equal((await post('/tension/manual',{destino:'coche',valor:12.2})).status,200);
+ a.equal((await post('/taller/accion',request('borrar-averias',{modo:'fisico'}))).status,422);
  a.equal((await post('/dme/ident',request('identificar',{modo:'fisico'}))).status,200);
  a.equal((await fetch(url+'/capturas/fixtures.csv')).status,404);
  a.equal(seen.length,2);

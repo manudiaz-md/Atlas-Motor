@@ -60,7 +60,7 @@ tensión medida a mano. TITÁN la reutiliza hasta cerrar el programa o
 desconectar el USB del K+DCAN. En pantalla y en el informe se ve el
 origen: DME o manual. Si cambias de coche sin desconectar el USB,
 cierra y vuelve a abrir TITÁN para registrar otra medición.
-La lectura física pide 12,2 V o más. La programación física sigue
+Leer no exige tensión (decisión del propietario, 24/12/2026). La programación física sigue
 fuera de este cambio.
 
 Los informes de vehículo y de conexión se guardan como HTML y PDF en

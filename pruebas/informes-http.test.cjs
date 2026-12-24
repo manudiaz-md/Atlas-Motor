@@ -100,10 +100,6 @@ test('informe de vehículo en HTML y PDF protege sesión y no expone bastidor ni
   );
   assert.equal((await post('/informes/vehiculo', { modo: 'fisico' })).status, 403);
   assert.equal(
-    (await post('/informes/vehiculo', { modo: 'fisico', confirmado: true, tension: 12.1 })).status,
-    422,
-  );
-  assert.equal(
     (await post('/informes/vehiculo', { modo: 'demo', accion: 'borrar-averias' })).status,
     400,
   );

@@ -88,13 +88,19 @@ test('HTTP de TITÁN aplica la tensión de conexión y nunca arrastra la del cue
     return [r.status,await r.json()];
   };
   const idMotor={modo:'fisico',modulo:'motor',accion:'identificar',tension:29,confirmado:true,destino:'coche'};
+  const borrar={...idMotor,accion:'borrar-averias'};
+  // Leer no exige tensión ni gasta una consulta en medirla; borrar sí.
+  assert.equal((await post('/dme/ident',idMotor))[0],200);
+  assert.deepEqual(seen.splice(0),[null]);assert.equal(sondas,0);
+  assert.equal((await post('/taller/accion',borrar))[0],422);
+  sondas=0;reloj+=10001;
   assert.deepEqual((await post('/estado'))[1].tension,{valor:null,origen:'desconocida'});
   assert.deepEqual((await post('/tension/manual',{valor:13.1}))[1].tension,{valor:13.1,origen:'manual'});
   assert.equal((await post('/tension/manual',{valor:14}))[0],409);
-  assert.equal((await post('/dme/ident',idMotor))[0],200);
+  assert.equal((await post('/taller/accion',borrar))[0],200);
   assert.equal(sondas,1);
   reloj+=10001; muestra=respuesta('11.9');
-  assert.equal((await post('/dme/ident',idMotor))[0],422);
+  assert.equal((await post('/taller/accion',borrar))[0],422);
   assert.deepEqual((await post('/estado'))[1].tension,{valor:11.9,origen:'dme'});
   assert.equal((await post('/estado'))[1].contacto,true);
   assert.equal(sondas,2);
@@ -104,12 +110,12 @@ test('HTTP de TITÁN aplica la tensión de conexión y nunca arrastra la del cue
   assert.equal(sondas,2);
   assert.deepEqual((await post('/tension/medir',{destino:'coche'}))[1].tension,{valor:13.1,origen:'manual'});
   assert.equal(sondas,3);
-  assert.equal((await post('/dme/ident',idMotor))[0],200);
-  assert.equal((await post('/dme/ident',idMotor))[0],200);
+  assert.equal((await post('/taller/accion',borrar))[0],200);
+  assert.equal((await post('/taller/accion',borrar))[0],200);
   assert.equal(sondas,3);
-  assert.equal((await post('/estado'))[1].contacto,true);
+  assert.equal((await post('/estado'))[1].contacto,undefined);
   muestra=null;id='B';
-  assert.equal((await post('/dme/ident',idMotor))[0],422);
+  assert.equal((await post('/taller/accion',borrar))[0],422);
   assert.deepEqual(seen,[13.1,13.1,13.1]);
   assert.deepEqual((await post('/estado'))[1].tension,{valor:null,origen:'desconocida'});
   assert.equal(sondas,4);
