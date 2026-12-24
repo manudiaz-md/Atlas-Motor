@@ -649,8 +649,15 @@ function start(options = {}) {
     }
   }
 
+  /* La comprobación del cable dura unos segundos: se espera a que acabe en vez de rechazar el botón. */
+  async function esperarTurno() {
+    const limite = Date.now() + 12000;
+    while (busy && Date.now() < limite) await new Promise((ok) => setTimeout(ok, 100));
+  }
+
   async function gestionarCodificacion(req, send, len) {
     if (agent) return send(403, { error: 'La simulación no codifica módulos.' });
+    await esperarTurno();
     if (busy) return send(409, { error: 'Operación en curso.' });
     busy = true;
     try {
@@ -670,6 +677,7 @@ function start(options = {}) {
   /* Para saber qué se puede mover, primero se pregunta al coche qué módulo lleva. */
   async function gestionarComponentes(req, send, len) {
     if (agent) return send(403, { error: 'La simulación no mueve componentes.' });
+    await esperarTurno();
     if (busy) return send(409, { error: 'Operación en curso.' });
     busy = true;
     try {
@@ -697,7 +705,8 @@ function start(options = {}) {
   }
 
   /* Leer el coche tarda minutos: contesta al momento y la pantalla pregunta por el avance. */
-  function leerMapa(body, send) {
+  async function leerMapa(body, send) {
+    await esperarTurno();
     if (busy) return send(409, { error: 'Operación en curso.' });
     busy = true;
     const lectura = rutasMapas['/mapas/leer'](mapas, body).finally(() => {
@@ -712,7 +721,7 @@ function start(options = {}) {
       const body = await parseBody(req, len, 65536);
       if (!body || typeof body !== 'object' || Array.isArray(body))
         return send(400, { error: 'Solicitud no válida.' });
-      if (req.url === '/mapas/leer') return leerMapa(body, send);
+      if (req.url === '/mapas/leer') return await leerMapa(body, send);
       if (req.url === '/mapas/archivo')
         return send(200, mapas.archivo(body), 'application/octet-stream');
       return send(200, await rutasMapas[req.url](mapas, body));

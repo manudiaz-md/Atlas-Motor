@@ -93,3 +93,43 @@ test('lo que no está en la lista no se ordena', { skip: sinBmw }, async () => {
     await assert.rejects(c.probar({ ...x, confirmado: true }));
   assert.deepEqual(pedidos, []);
 });
+test('si TITÁN está comprobando el cable, la prueba espera su turno', { skip: sinBmw }, async (t) => {
+  const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'titan-turno-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  let soltar;
+  const ordenes = [];
+  const servidor = require('../app/iniciar.cjs')({
+    root,
+    readState: () => new Promise((ok) => (soltar = () => ok([{ k: null }, true]))),
+    runTrabajo: async (p) => (ordenes.push(p.trabajo), bien),
+  });
+  t.after(() => servidor.close());
+  if (!servidor.listening) await new Promise((ok) => servidor.once('listening', ok));
+  const base = 'http://127.0.0.1:' + servidor.address().port;
+  const clave = /[0-9a-f]{64}/.exec(await (await fetch(base)).text())[0];
+  const pedir = (ruta, body) =>
+    fetch(base + ruta, {
+      method: 'POST',
+      headers: {
+        Origin: base,
+        'X-Session': clave,
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+  const sondeo = pedir('/estado');
+  while (!soltar) await new Promise((ok) => setTimeout(ok, 5));
+  const prueba = pedir('/componentes/probar', {
+    modulo: 'cuadro',
+    sgbd: 'KOMBI46',
+    prueba: 'servicio',
+    opcion: 'aceite',
+    confirmado: true,
+  });
+  await new Promise((ok) => setTimeout(ok, 150));
+  assert.deepEqual(ordenes, []);
+  soltar();
+  assert.equal((await sondeo).status, 200);
+  assert.equal((await prueba).status, 200);
+  assert.deepEqual(ordenes, ['SIA_RESET']);
+});
