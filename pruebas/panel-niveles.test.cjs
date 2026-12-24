@@ -35,23 +35,22 @@ test('las dos páginas muestran Panel Rev 5 solo en HTTP 127.0.0.1',()=>{
  }
 });
 
-test('menú principal en orden y reprogramación exclusivamente informativa',()=>{
+test('módulos en orden; codificar y mapas se hacen en TITÁN, sin mandar a otro programa',()=>{
  const nav=panel.match(/<nav class="module-nav"[^>]*>[\s\S]*?<\/nav>/)[0];
  a.deepEqual([...nav.matchAll(/<a href="([^"]+)">(.*?)<\/a>/g)].map(m=>[m[1],m[2].replace(/<[^>]+>/g, "")]),[
-  ['#motor','Motor M54B30 · centralita MS43'],
+  ['#motor','Motor · DME Siemens'],
   ['#cuadro','Cuadro · IKE'],
-  ['#dsc','Frenos · DSC MK60'],
-  ['#clima','Climatización · IHKA'],
+  ['#dsc','Frenos · ABS/ASC/DSC'],
+  ['#clima','Climatización · IHKA/IHKR'],
   ['#luces','Luces · LSZ'],
   ['#confort','Confort · GM5'],
   ['#airbag','Airbag · MRS'],
   ['#ews','Inmovilizador · EWS']
  ]);
  const coding=panel.match(/<section id="codificacion"[\s\S]*?<\/section>/)[0];
- a.match(coding,/href="\/paginas\/codificacion\.html"/);a.doesNotMatch(coding,/<(?:button|form|script)\b/);
- const flash=panel.match(/<section id="reprogramacion"[\s\S]*?<\/section>/)[0];
- a.match(flash,/Mapas y reprogramación/);
- a.match(coding,/Codificación \(solo lectura\)/);
+ a.deepEqual([...coding.matchAll(/<a class="icono-boton" href="#([^"]+)"/g)].map(m=>m[1]),['personalizar','componentes','llaves','actualizar-modulo','copias']);a.doesNotMatch(coding,/data-app|<(?:form|script)\b/);
+ const flash=panel.match(/<section id="mapas"[\s\S]*?<\/section>/)[0];
+ a.match(flash,/Mapas y rendimiento/);
  a.doesNotMatch(panel,/Mapas \(solo lectura\)/);
- a.doesNotMatch(flash,/<(?:a|button|form|script)\b|data-app|MS43X/i);
+ a.doesNotMatch(flash,/<(?:form|script)\b|data-app|MS43X/i);
 });

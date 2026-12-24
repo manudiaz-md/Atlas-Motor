@@ -66,13 +66,13 @@
     for (let k = 0; k <= 5; k++) {
       const i = Math.round(((eje.length - 1) * k) / 5),
         v = (max * k) / 5;
-      fig('line', { x1: 65, x2: 785, y1: y(v), y2: y(v), stroke: '#3d5067' });
-      fig('text', { x: 52, y: y(v) + 5, fill: '#b9cae0', 'text-anchor': 'end' }, fmt(v));
-      fig('text', { x: x(i), y: 304, fill: '#b9cae0', 'text-anchor': 'middle' }, eje[i]);
+      fig('line', { x1: 65, x2: 785, y1: y(v), y2: y(v), stroke: '#b6bcc3' });
+      fig('text', { x: 52, y: y(v) + 5, fill: '#414b58', 'text-anchor': 'end' }, fmt(v));
+      fig('text', { x: x(i), y: 304, fill: '#414b58', 'text-anchor': 'middle' }, eje[i]);
     }
     for (const [serie, color] of [
-      [a, '#bcc9db'],
-      [b, '#61e0ca'],
+      [a, '#5a5b5e'],
+      [b, '#0b7566'],
     ])
       fig('polyline', {
         points: serie.map((v, i) => x(i) + ',' + y(v)).join(' '),

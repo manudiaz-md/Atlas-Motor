@@ -405,11 +405,10 @@ function crearFichaBanco({ node, button, appendDL, camposIdent, currentMode, tar
       if (
         !confirmar.checked ||
         file?.size !== 524288 ||
-        target.value !== 'banco' ||
         currentMode() !== 'fisico' ||
         !panel.isConnected
       ) {
-        aviso.textContent = 'Selecciona y confirma el BIN original completo de 512 KiB en Banco.';
+        aviso.textContent = 'Selecciona y confirma el BIN original completo de 512 KiB.';
         return;
       }
       guardar.disabled = true;
@@ -453,16 +452,13 @@ function crearFichaBanco({ node, button, appendDL, camposIdent, currentMode, tar
   }
   function actualizarFichaBanco(s, r) {
     if (!s.fichaBanco) return;
-    s.fichaBanco.hidden = target.value !== 'banco';
-    s.fichaBanco.replaceChildren();
-    if (!s.fichaBanco.hidden) {
-      s.fichaBanco.append(
-        fichaBancoDme(r),
-        bibliotecaBancoDme(r?.variante),
-        casosBancoDme(r?.variante),
-      );
-      if (!r?.variante || r.variante === 'MS430DS0') s.fichaBanco.append(competicionMs43(r));
-    }
+    s.fichaBanco.replaceChildren(
+      node('summary', 'Centralita en la mesa: conexiones y ayuda'),
+      fichaBancoDme(r),
+      bibliotecaBancoDme(r?.variante),
+      casosBancoDme(r?.variante),
+    );
+    if (!r?.variante || r.variante === 'MS430DS0') s.fichaBanco.append(competicionMs43(r));
   }
 
   return actualizarFichaBanco;

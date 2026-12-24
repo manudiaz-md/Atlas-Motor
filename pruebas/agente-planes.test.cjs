@@ -127,8 +127,8 @@ test('cada paso relee condiciones y un fallo de registro evita o detiene ejecuci
 });
 test('sin PIN de inicio no se aprueba; sin ejecutor no se confirma una lectura',async()=>{
  a.throws(()=>crearMotor({pin:P+'\n'}),{code:'PIN_CONFIG'});
- for(const invalido of ['12345','１２３４５６','1234567890123',123456])a.throws(()=>crearMotor({pin:invalido}),{code:'PIN_CONFIG'});
- a.doesNotThrow(()=>crearMotor({pin:'000001234567'}));
+ for(const invalido of ['123','１２３４','1234567890123',1234])a.throws(()=>crearMotor({pin:invalido}),{code:'PIN_CONFIG'});
+ a.doesNotThrow(()=>crearMotor({pin:'0123'}));
  const x=crearMotor({readSafety:seguro}),p=x.preparar([primer]);
  await a.rejects(x.aprobar({id:p.id,pin:P,alcance:'todo'}),{code:'PIN_NO_CONFIGURADO'});
  const y=crearMotor({pin:P,readSafety:seguro}),q=y.preparar([primer]);

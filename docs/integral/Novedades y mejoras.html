@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>TITÁN 8.1 · Novedades y qué hace falta para mejorar</title>
+<style>
+@font-face{font-family:Inter;src:url(../../escritorio/fuentes/inter.woff2);font-weight:100 900}
+@font-face{font-family:Space;src:url(../../escritorio/fuentes/space-grotesk.woff2);font-weight:300 700}
+@page{size:A4;margin:17mm 16mm 16mm}
+*{box-sizing:border-box}
+body{margin:0;font:10.5pt/1.5 Inter,sans-serif;color:#17191c;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+h1,h2,h3{font-family:Space,sans-serif;line-height:1.15;margin:0;break-after:avoid}
+h1{font-size:30pt}h2{font-size:18pt;margin:0 0 3mm}h3{font-size:12pt;margin:0 0 1mm}
+p{margin:0 0 2.5mm}ul,ol{margin:0 0 3mm;padding-left:5mm}li{margin-bottom:1mm}
+section{margin-top:9mm}.nueva{break-before:page;margin-top:0}
+.entrada{font-size:12.5pt;max-width:150mm;margin:3mm 0 6mm}
+.captura{width:100%;border:1px solid #c9ccd1;border-radius:3mm;display:block}
+.pie{font-size:8.5pt;color:#565b63;margin:1.5mm 0 0}
+.areas{display:grid;grid-template-columns:1fr 1fr;gap:4mm}
+.area{border-radius:3mm;padding:4mm;break-inside:avoid}
+.area p{margin:0}.am{background:#ffe680}.ro{background:#ffb8ad}.ve{background:#a4ecc2}.na{background:#ffc48f}.vi{background:#dcc4ff}.az{background:#aee0ff}
+table{border-collapse:collapse;width:100%;font-size:9.6pt}th{text-align:left;font-family:Space;border-bottom:1.5pt solid #17191c;padding:1.5mm 2mm}
+td{vertical-align:top;border-bottom:.5pt solid #c9ccd1;padding:2mm}tr{break-inside:avoid}td:first-child{font-weight:650;width:43mm}
+.aviso{border-left:0;background:#f0f0ee;border-radius:3mm;padding:4mm;break-inside:avoid}
+</style></head><body>
+<h1>TITÁN 8.1</h1>
+<p class="entrada">Qué trae esta versión, cómo se usa y qué hace falta para que la siguiente sea mejor. 24 de diciembre de 2026.</p>
+<img class="captura" src="novedades-inicio.png" alt="Pantalla de inicio de TITÁN con seis iconos de colores">
+<p class="pie">La pantalla de inicio: seis iconos, cada zona con su color. Captura con un cable de ejemplo.</p>
+
+<section><h2>La primera vez con el coche</h2>
+<ol><li>Con el cable en el PC, pulsa <b>Revisar conexión › Preparar el cable</b>. Después pon el contacto.</li>
+<li>Pulsa <b>Leer el coche</b> y después <b>Averías y soluciones</b>.</li>
+<li>En <b>Codificar › Probar componentes › Motor</b>, prueba el ventilador eléctrico al 30 %.</li>
+<li>En <b>Mapas y rendimiento</b>, lee el mapa entero. Es tu copia de seguridad.</li>
+<li>Cambia una opción sencilla, como una luz, compruébala y vuelve a la copia anterior.</li></ol>
+<p>Conecta un cargador de batería antes de grabar cualquier cosa. No toques el cable ni el contacto mientras graba.</p></section>
+
+<section class="nueva"><h2>Lo nuevo</h2><div class="areas">
+<div class="area am"><h3>Leer el coche</h3><p>Un botón identifica todos los módulos y lee sus averías. El cable se comprueba solo, y otro botón lo deja preparado en un PC nuevo. Ya no pide la tensión de la batería.</p></div>
+<div class="area ro"><h3>Averías y soluciones</h3><p>Las averías se convierten en un plan: qué mirar primero, cómo comprobarlo y cuándo borrar.</p></div>
+<div class="area ve"><h3>Codificar</h3><p>TITÁN lee y graba las opciones de luces, cierre, clima y aparcamiento. Guarda copia antes de grabar y permite volver a ella. El cuadro solo se consulta.</p></div>
+<div class="area ve"><h3>Probar componentes</h3><p>Enciende luces y mueve ventanillas, agujas, ventilador, bomba e inyectores. Pide permiso y se para solo. También pone a cero el servicio y calibra sensores de frenos y volante.</p></div>
+<div class="area na"><h3>Mapas y rendimiento</h3><p>Lee mapas MS42 y MS43, los enseña en gráficas y prepara propuestas de bajos, medios, altos o consumo. Incluye petardeo por niveles, salida lanzada y opciones de MS4X.</p></div>
+<div class="area na"><h3>Sesiones y copias</h3><p>Cada mapa leído queda en su propia sesión, con el original intacto. Si tienes Google Drive para ordenador, se copia allí.</p></div>
+<div class="area vi"><h3>Asistente IA</h3><p>Cualquier IA compatible con MCP dispone de 84 funciones: leer, explicar averías, preparar cambios y proponer mapas. Para borrar, mover o escribir hace falta tu PIN.</p></div>
+<div class="area az"><h3>Más</h3><p>Programas BMW, copias, guía, ajustes y modo de práctica sin coche.</p></div>
+</div></section>
+
+<section class="nueva"><h2>Qué hace falta para mejorar</h2>
+<p>De más a menos importante. Las cuatro primeras son las que más cambian el resultado.</p>
+<table><thead><tr><th>Qué</th><th>Para qué sirve</th><th>Cómo conseguirlo</th></tr></thead><tbody>
+<tr><td>Una lectura completa de cada coche</td><td>Saber qué versión de cada módulo llevan y corregir lo que no responda. Hasta ahora solo se ha leído de verdad la centralita del motor.</td><td>Leer el coche, y guardar el informe en Averías y soluciones.</td></tr>
+<tr><td>El mapa leído de cada coche</td><td>Calcular sobre tu mapa y no sobre uno de serie.</td><td>Mapas y rendimiento › Leer el mapa del coche, lectura entera.</td></tr>
+<tr><td>Las averías del motor reparadas</td><td>Un caudalímetro, un sensor de levas o un ventilador con fallo falsean cualquier ajuste.</td><td>Seguir el plan de reparación, borrar y volver a leer.</td></tr>
+<tr><td>Grabaciones del motor</td><td>Ver mezcla, encendido, picado y VANOS reales. Es donde puede haber ganancia: el avance de serie deja muy poco margen.</td><td>Mapas › Qué grabar: ralentí en caliente, crucero a 90 y 120, arranque en frío y tercera a fondo solo en circuito o banco.</td></tr>
+<tr><td>Cómo está cada coche</td><td>El petardeo puede fundir el catalizador, y la salida lanzada solo vale con cambio manual.</td><td>Apunta catalizador, cambio, gasolina que usas y piezas modificadas.</td></tr>
+<tr><td>Datos de programación de BMW (SP-Daten E46)</td><td>Sin ellos WinKFP abre, pero no puede actualizar ningún módulo.</td><td>Conecta el disco donde guardas el ZIP.</td></tr>
+<tr><td>Medir la mezcla y la potencia</td><td>Confirmar que una propuesta mejora de verdad. Las cifras de TITÁN son cálculos.</td><td>Sonda de banda ancha y dos pasadas en banco, antes y después.</td></tr>
+<tr><td>Un cargador de batería</td><td>Que una lectura larga o una codificación no se corte.</td><td>Conéctalo antes de leer mapas o codificar.</td></tr>
+<tr><td>Google Drive para ordenador</td><td>Tener copia de cada sesión fuera del PC.</td><td>Instálalo y entra con tu cuenta.</td></tr>
+<tr><td>Una dirección segura en Internet</td><td>Usar TITÁN desde ChatGPT o Claude en el móvil. En el propio PC no hace falta.</td><td>Decidir si quieres abrir ese acceso.</td></tr>
+<tr><td>Tu opinión al usarlo</td><td>Quitar lo que estorbe y aclarar lo que no se entienda.</td><td>Una captura y una frase bastan.</td></tr>
+</tbody></table></section>
+
+<section class="nueva"><h2>Qué está comprobado y qué no</h2>
+<ul><li><b>Con el coche real:</b> identificación, averías y datos en vivo del motor.</li>
+<li><b>Solo con un coche fingido:</b> codificación, lectura de mapas, prueba de componentes y borrados. Las órdenes se han contrastado con los ficheros de BMW.</li>
+<li><b>Sin probar:</b> un mapa preparado por TITÁN, grabado y con el motor en marcha.</li></ul>
+<div class="aviso"><h3>Lo que TITÁN no hace</h3>
+<p>No graba el mapa en la centralita: prepara el archivo y se graba con MS4X Flasher. No toca kilómetros, bastidor, datos de las llaves ni el airbag. Las llaves se activan o anulan con INPA, y los módulos se actualizan con WinKFP.</p></div></section>
+<section><h2>Fuentes de los mapas</h2><p>Las definiciones y las opciones de MS42 y MS43 vienen de la comunidad MS4X: ms4x.net, github.com/ms4x-net/ms42 y github.com/ms4x-net/ms43.</p></section>
+</body></html>

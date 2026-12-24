@@ -35,7 +35,7 @@ test('el modo nativo rechaza PIN corto y no entrega ninguna URL',async t=>{
  const p=spawn(process.execPath,[entry,'--agente-ventana'],{env:{...process.env,LOCALAPPDATA:temp(t)},windowsHide:true,stdio:['pipe','pipe','pipe']});
  let output='';
  p.stdout.on('data',x=>{output+=x;});
- p.stdin.end('4567\n');
+ p.stdin.end('123\n');
  const [code]=await once(p,'close',{signal:AbortSignal.timeout(10000)});
  a.equal(code,1);
  a.equal(output,'');

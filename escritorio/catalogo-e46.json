@@ -4,7 +4,7 @@
   "modulos": {
     "motor": {
       "id": "motor",
-      "nombre": "Motor M54B30 · centralita MS43",
+      "nombre": "Motor · DME Siemens",
       "banco": true,
       "variantes": [
         {
@@ -45,7 +45,7 @@
           "tipo": "borrar averías",
           "trabajo": "FS_LOESCHEN",
           "args": "",
-          "explicacion": "Borra toda la memoria de errores. Guarda el antes y comprueba el después; banco primero.",
+          "explicacion": "Borra toda la memoria de errores. Guarda el antes y comprueba el después.",
           "ficha": {
             "origen": "Job-Info",
             "referencia": "docs/fichas/MS430DS0.json · FS_LOESCHEN"
@@ -172,7 +172,7 @@
           "tipo": "adaptación",
           "trabajo": "ADAPT_LEERLAUF_LOESCHEN",
           "args": "",
-          "explicacion": "El actuador debe reaprender. Primera prueba en la DME de banco.",
+          "explicacion": "El actuador vuelve a aprender al conducir.",
           "ficha": {
             "origen": "Job-Info",
             "referencia": "docs/fichas/MS430DS0.json · ADAPT_LEERLAUF_LOESCHEN"
@@ -198,26 +198,56 @@
         }
       ],
       "acciones": {},
-      "observacion": "KOMBI46/KOMBI46R son PRG instalados. No se ha asignado una variante al cuadro del coche ni al M3."
+      "observacion": "La variante la resuelve d_0080.grp al leer el cuadro.",
+      "grupo": {
+        "archivo": "d_0080.grp"
+      }
     },
     "dsc": {
       "id": "dsc",
-      "nombre": "Frenos · DSC MK60",
+      "nombre": "Frenos · ABS/ASC/DSC",
       "banco": false,
       "variantes": [
         {
           "sgbd": "DSC_MK60"
+        },
+        {
+          "sgbd": "DSC_E46"
+        },
+        {
+          "sgbd": "DSC57"
+        },
+        {
+          "sgbd": "ASC57"
+        },
+        {
+          "sgbd": "ASCMK20"
+        },
+        {
+          "sgbd": "ASCMK4G"
+        },
+        {
+          "sgbd": "ASC4GUS"
+        },
+        {
+          "sgbd": "ABSMK20"
+        },
+        {
+          "sgbd": "ABSMK4G"
         }
       ],
       "acciones": {},
-      "observacion": "DSC_MK60 está instalado; no identifica el ABS/DSC físico.",
+      "observacion": "d_abskwp.grp resuelve el DSC MK60; los ABS, ASC y DSC anteriores responden por d_0056.grp.",
       "grupo": {
         "archivo": "d_abskwp.grp"
+      },
+      "grupoAlterno": {
+        "archivo": "d_0056.grp"
       }
     },
     "clima": {
       "id": "clima",
-      "nombre": "Climatización · IHKA",
+      "nombre": "Climatización · IHKA/IHKR",
       "banco": false,
       "variantes": [
         {
@@ -228,10 +258,13 @@
         },
         {
           "sgbd": "IHKA46_3"
+        },
+        {
+          "sgbd": "IHKR46"
         }
       ],
       "acciones": {},
-      "observacion": "IHKA46/IHKA46_2/IHKA46_3 son candidatos instalados; no se ha resuelto la variante.",
+      "observacion": "La variante la resuelve d_005b.grp al leer el módulo.",
       "grupo": {
         "archivo": "d_005b.grp"
       }

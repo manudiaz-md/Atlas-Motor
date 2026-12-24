@@ -115,12 +115,15 @@ const lectura = {
   confirmado: true,
 };
 
-test('leer averías sin identificar guarda una sola copia de diagnóstico, que no autoriza escribir', async (t) => {
+test('leer averías sin identificar guarda una sola copia de diagnóstico, que no sustituye al permiso', async (t) => {
   const { root, store } = taller(t);
   const w = makeWorkshop({
     catalog: modules,
     store,
-    runCatalog: () => respuesta('FS_LESEN', { F_ANZ_NR: '0' }),
+    runCatalog: (_m, a) =>
+      a === 'identificar'
+        ? respuesta('IDENT', { ID_BMW_NR: '7500255', ID_HW_NR: '19' })
+        : respuesta('FS_LESEN', { F_ANZ_NR: '0' }),
   });
   const primera = await w.action(lectura),
     segunda = await w.action(lectura);
@@ -133,8 +136,8 @@ test('leer averías sin identificar guarda una sola copia de diagnóstico, que n
   );
   assert.deepEqual(sinLeer, { leido: false, copia: null, codificacion: false });
   await assert.rejects(
-    w.action({ ...lectura, destino: 'banco', accion: 'borrar-averias', tension: 13.2 }),
-    /Identifica primero|Bloqueada/,
+    w.action({ ...lectura, accion: 'borrar-averias', confirmado: false }),
+    /onfirma/,
   );
   fs.appendFileSync(path.join(root, primera.copia.archivo), ' ');
   assert.equal(w.estadoCopias({ modo: 'fisico', destino: 'coche' }).motor.copia, null);

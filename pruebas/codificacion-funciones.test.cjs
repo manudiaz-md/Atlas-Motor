@@ -114,7 +114,7 @@ test('entrada del panel enlaza la página local sin conexión y sirve su código
   if (!s.listening) await once(s, 'listening');
   const url = 'http://127.0.0.1:' + s.address().port;
   const home = await (await fetch(url)).text();
-  assert.match(home, /codificacion-funciones\.html/);
+  assert.match(home, /paginas\/codificacion\.html/);
   assert.match(home, /registro-conduccion\.html/);
   const html = await (await fetch(url + '/paginas/codificacion-funciones.html')).text();
   assert.match(html, /connect-src 'none'/);

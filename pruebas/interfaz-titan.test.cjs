@@ -13,19 +13,30 @@ test('menú común ordenado, estilos locales y progreso inicialmente oculto', ()
   const nav = panel.match(/<nav class="app-nav"[^>]*>[\s\S]*?<\/nav>/)[0];
   assert.deepEqual(
     [...nav.matchAll(/href="#([^"]+)"/g)].map((m) => m[1]),
+    ['inicio'],
+  );
+  const tabs = panel.match(/<nav class="app-tabs"[^>]*>[\s\S]*?<\/nav>/)[0];
+  const pestanas = [...tabs.matchAll(/href="#([^"]+)" data-tab="([^"]+)"/g)];
+  assert.deepEqual(
+    pestanas.map((m) => [m[2], m[1]]),
     [
-      'inicio',
-      'modulos',
-      'datos-en-vivo',
-      'codificacion',
-      'reprogramacion',
-      'banco',
-      'informes',
-      'agente-ia',
-      'programas',
-      'ajustes',
+      ['inicio', 'portada'],
+      ['diagnostico', 'inicio'],
+      ['resultados', 'resultados'],
+      ['codificacion', 'codificacion'],
+      ['mapas', 'mapas'],
+      ['ia', 'agente-ia'],
+      ['mas', 'mas'],
     ],
   );
+  for (const [, destino] of panel.matchAll(/class="icono-boton" href="#([^"]+)"/g))
+    assert.ok(panel.includes('id="' + destino + '"'), 'icono sin pantalla: ' + destino);
+  for (const [, pagina] of panel.matchAll(/class="icono-boton" href="\/(paginas\/[^"#]+)/g))
+    assert.ok(fs.existsSync(path.join(root, pagina)), pagina);
+  for (const [, destino] of nav.matchAll(/href="#([^"]+)"/g))
+    assert.ok(destino === 'modulos' || panel.includes('data-view="' + destino + '"'), destino);
+  for (const [, pagina] of nav.matchAll(/href="\/(paginas\/[^"]+)"/g))
+    assert.ok(fs.existsSync(path.join(root, pagina)), pagina);
   assert.match(panel, /id="tarea-global" hidden/);
   assert.match(panel, /role="progressbar"/);
   assert.match(panel, /<link rel="stylesheet" href="\/escritorio\/estilo\.css">/);
@@ -90,7 +101,7 @@ test('los textos pequeños y los estados de la paleta cumplen contraste 4,5:1', 
     assert.ok(contrast(value(text), value(background)) >= 4.5, text + '/' + background);
 });
 
-test('las dos vistas presentan averías de taller sin copiar el texto BMW ni publicar traducciones parciales', () => {
+test('las dos vistas presentan averías de taller traducidas y, si no hay traducción, con el texto de BMW', () => {
   const vm = require('node:vm');
   const js = read('app/rev6-ui.js');
   const isolated = js.slice(js.indexOf('const { faultStatus,'), js.indexOf('function refresh(s)'));
@@ -141,26 +152,37 @@ test('las dos vistas presentan averías de taller sin copiar el texto BMW ni pub
   assert.ok(rendered.indexOf('Estática') < rendered.indexOf('Intermitente'));
   assert.match(rendered, /Sonda lambda: cable cortado o mal contacto/);
   assert.match(rendered, /Árbol de levas: señal fuera de rango o incoherente/);
-  assert.match(rendered, /Sin descripción confirmada en castellano/);
+  assert.match(rendered, /Texto de BMW: «Original BMW-Unbekannt Lemma»/);
   assert.match(rendered, /"Intermitente","className":"chip warning"/);
   assert.match(rendered, /"Estática","className":"chip danger"/);
-  assert.doesNotMatch(
-    rendered,
-    /Lambdasonde|Nockenwelle|Leitungsunterbrechung|Unbekannt|Schubbetrieb/i,
-  );
+  assert.doesNotMatch(rendered, /Lambdasonde|Nockenwelle|Leitungsunterbrechung|Schubbetrieb/i);
   assert.equal(ops.faultStatus(a).label, 'Intermitente');
   assert.equal(ops.faultStatus(b).label, 'Estática');
   assert.equal(a.texto, 'Lambdasonde: Leitungsunterbrechung, sporadisch');
   assert.match(js.slice(js.indexOf('function dashboard()')), /faultDescription\(fault\)/);
   assert.doesNotMatch(js, /fmt\((?:fault|f)\.texto\)|\be\.original\b|\bdata\?\.original\b/);
 });
-test('Inicio ofrece el informe local y no presenta una tensión declarada como verificada', () => {
+test('arranca en el coche real, sin confirmar para leer, y los programas BMW están a mano', () => {
   const panel = read('app/panel.html');
-  assert.equal((panel.match(/data-informe="vehiculo"/g) || []).length, 2);
+  const script = read('app/rev6-ui.js');
+  assert.match(panel, /<select id="modo"><option value="fisico" __MODO_FISICO__>/);
+  assert.doesNotMatch(script, /agreedPhysical|Activar diagnóstico/);
+  const inicio = panel.slice(panel.indexOf('id="programas"'), panel.indexOf('id="informes"'));
+  for (const app of ['inpa', 'tool32', 'ncs', 'winkfp'])
+    assert.ok(inicio.includes('data-app="' + app + '"'), app);
+  assert.doesNotMatch(panel, /330Ci|M54B30|chip-agente|No los uses/);
+  // Una orden espera a que acabe la comprobación del cable en vez de recibir «Operación en curso».
+  assert.match(script, /async function post\(route, body\) \{\s+await sondeo;/);
+});
+test('los informes están a mano y la pantalla de lectura no habla de tensión', () => {
+  const panel = read('app/panel.html');
+  assert.equal((panel.match(/data-informe="vehiculo"/g) || []).length, 1);
   assert.doesNotMatch(panel, /Próximamente/);
   assert.doesNotMatch(panel, /<a[^>]*>Informe del vehículo<\/a>/);
-  assert.match(panel, /id="dashboard-bateria">Sin medición verificada/);
-  assert.match(panel, /id="dashboard-cable" role="status">Sin comprobar/);
+  assert.doesNotMatch(
+    panel.match(/<section id="inicio"[\s\S]*?<\/section>/)[0],
+    /tensión|batería/i,
+  );
   const css = read('escritorio/estilo.css');
   assert.match(css, /@media \(min-width: 900px\)\s*\{[\s\S]+?block-size: 100dvh/);
   assert.match(css, /.dashboard-grid \{[\s\S]+?align-items: stretch/);
@@ -399,14 +421,14 @@ test('un resultado no confirmado no aporta averías ni cero a la pantalla de la 
   );
 });
 
-test('declaración del inmovilizador local y control sin acción ni ruta', () => {
+test('declaración del inmovilizador local, sin botones que no hacen nada', () => {
   const panel = read('app/panel.html');
   const script = read('app/rev6-ui.js').replaceAll('\r\n', '\n');
   const ajustes = panel.match(/<select id="inmovilizador"[^>]*>(.*?)<\/select>/s)[1];
   assert.match(ajustes, /value="sin-dato" selected/);
   assert.match(ajustes, /value="serie"/);
   assert.match(ajustes, /value="inmo-off"/);
-  assert.match(panel, /ni cambia el coche/);
+  assert.match(panel, /No cambia nada en el coche/);
   const accion = script.slice(
     script.indexOf('function payload('),
     script.indexOf('function errText('),
@@ -415,12 +437,7 @@ test('declaración del inmovilizador local y control sin acción ni ruta', () =>
   const informe = script.slice(script.indexOf('async function pedirInforme'));
   assert.match(informe, /inmovilizador: valorInmo\(declaracionInmo\.value\)/);
   assert.doesNotMatch(script, /declaracionInmo\.addEventListener|localStorage|sessionStorage/);
-  const start = script.indexOf("  if (item.id === 'motor') {\n    const bloque");
-  const end = script.indexOf("  if (item.id === 'confort')", start);
-  const control = script.slice(start, end);
-  assert.match(control, /node\('button', 'Aplicar Inmo off', 'alt'\)/);
-  assert.match(control, /inerte\.disabled = true/);
-  assert.doesNotMatch(control, /addEventListener|dataset|post\(|fetch\(/);
+  assert.doesNotMatch(script, /Aplicar Inmo off|Preguntar a la IA|aún sin datos de referencia/);
 });
 test('el informe muestra las tres declaraciones y distingue el EWS sin respuesta', () => {
   const script = read('app/rev6-ui.js');
@@ -474,4 +491,56 @@ test('una lectura confirmada sin fallos y una no confirmada se renderizan sin ex
   assert.match(vista.text, /Sin averías devueltas/);
   render(vista, null);
   assert.equal(vista.text, mensaje);
+});
+
+test('leer todo sigue con los demás módulos si uno no responde y para si falta el cable', async () => {
+  const script = read('app/rev6-ui.js').replaceAll('\r\n', '\n');
+  const start = script.indexOf('const falloDeCable');
+  const end = script.indexOf('let arranqueTimer', start);
+  async function leer(motivo) {
+    const aviso = {
+      lineas: [],
+      replaceChildren() {
+        this.lineas = [];
+      },
+      append(x) {
+        this.lineas.push(x);
+      },
+    };
+    const vistos = [];
+    const modulo = (nombre) => ({ item: { nombre }, notice: { textContent: '' } });
+    const readAll = require('node:vm').runInNewContext(
+      'let activeRead = null, busy = false, agreedPhysical = true;' +
+        script.slice(start, end) +
+        ';readAllModules',
+      {
+        currentMode: () => 'fisico',
+        availableReads: () => ['Motor', 'Luces', 'Confort'].map(modulo),
+        byId: () => aviso,
+        syncHeader() {},
+        showTask() {},
+        dashboard() {},
+        comprobarConexion: async () => {},
+        node: (_, texto) => texto,
+        location: { hash: '' },
+        allowedInView: () => true,
+        action: async (s, id) => {
+          vistos.push(s.item.nombre + ':' + id);
+          if (s.item.nombre !== 'Luces') return true;
+          s.notice.textContent = motivo;
+          return false;
+        },
+      },
+    );
+    await readAll();
+    return { aviso: aviso.lineas.join('|'), vistos };
+  }
+  const silencio = await leer('La centralita no responde.');
+  assert.ok(silencio.vistos.includes('Confort:leer-averias'));
+  assert.equal(silencio.aviso, 'Luces: La centralita no responde.');
+  const { motivoSinDatos } = require('../escritorio/lsz-lectura.cjs');
+  for (const exit of [2, 3]) {
+    const cable = await leer(motivoSinDatos({ exit }));
+    assert.ok(!cable.vistos.some((v) => v.startsWith('Confort')));
+  }
 });

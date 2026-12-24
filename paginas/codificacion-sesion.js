@@ -15,7 +15,7 @@
     const pinBloqueado = () => intentosFallidos >= LIMITE_INTENTOS_PIN;
     const mensajeBloqueo = 'PIN bloqueado. Reinicia la sesión de simulación para continuar.';
     const copia = (x) => JSON.parse(JSON.stringify(x));
-    const validaPin = (valor) => typeof valor === 'string' && /^[0-9]{6,12}$/.test(valor);
+    const validaPin = (valor) => typeof valor === 'string' && /^[0-9]{4,12}$/.test(valor);
     function especificacion(id) {
       if (!modulos.has(id)) throw Error('Módulo sin respuesta simulada.');
       return modulos.get(id).funciones.filter((f) => f.editable);
@@ -56,7 +56,7 @@
     }
     function configurarPin(valor) {
       if (pin !== null || !validaPin(valor))
-        throw Error('Usa de 6 a 12 dígitos. El PIN solo vive en esta sesión ficticia.');
+        throw Error('Usa 4 cifras. El PIN solo vive en esta sesión ficticia.');
       pin = valor;
     }
     function aplicar(plan, valor) {

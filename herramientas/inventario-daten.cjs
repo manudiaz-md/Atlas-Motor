@@ -18,7 +18,7 @@ const families=Object.freeze({
  cuadro:{nombre:'Cuadro E46',files:/^KMB_?E46(?:M3)?\.C[0-9A-F]{2}$/i,tokens:['KMB_E46','KMBE46M3','AKMB']},
  clima:{nombre:'Climatización IHKA',files:/^IHKR?_E46\.C[0-9A-F]{2}$/i,tokens:['IHK_E46','IHKR_E46','IHKA']},
  airbag:{nombre:'Airbag MRS (solo inventario)',files:/^MRS\d+(?:_\d+)?\.C[0-9A-F]{2}$/i,tokens:['MRS2','MRS3','MRS4_16']},
- motor:{nombre:'Motor MS42/MS43',files:/^MS4[23][A-Z0-9_]*\.C[0-9A-F]{2}$/i,tokens:['MS42','MS43','MS420DS0','MS430DS0']}
+ motor:{nombre:'DME MS42/MS43',files:/^MS4[23][A-Z0-9_]*\.C[0-9A-F]{2}$/i,tokens:['MS42','MS43','MS420DS0','MS430DS0']}
 });
 const safeTokens=Object.freeze(Object.values(families).flatMap(x=>x.tokens));
 function hashEntries(entries){

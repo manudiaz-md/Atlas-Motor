@@ -5,7 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { promisify } = require('node:util');
 const exec = promisify(require('node:child_process').execFile);
-const { physicalAction } = require('./catalogo-rev6.cjs');
+const { physicalAction, trabajoGrupo } = require('./catalogo-rev6.cjs');
 const obd = require('./obd.cjs');
 const { grupo, valoresAllBlocks, huellaGrupo, huellaVariante } = require('./lsz-lectura.cjs');
 const protectedLabels =
@@ -65,6 +65,8 @@ try{
    if(![Ediabas.API]::apiResultName([ref]$key,$k,$i)){throw 'Nombre no disponible'}
    if($key -match $protected){$omitted++;continue}
    if($key -notmatch '\A[A-Z0-9_]{1,64}\z' -or $row.ContainsKey($key)){throw 'Nombre invalido o repetido'}
+   # La ficha declara F_HEX_CODE binario: no tiene texto y no es un dato perdido.
+   if($key -ceq 'F_HEX_CODE'){continue}
    if(![Ediabas.API]::apiResultText([ref]$value,$key,$i,'')){$complete=$false;continue}
    $value=$value -replace '\b[A-HJ-NPR-Z0-9]{17}\b','[bastidor omitido]'
    $value=[regex]::Replace($value,'(?i)\b(?:[A-HJ-NPR-Z0-9][ .-]?){16}[A-HJ-NPR-Z0-9]\b',{
@@ -108,6 +110,220 @@ if((Get-FileHash -LiteralPath (Join-Path $env:TITAN_LSZ_ECU 'LSZ_2.PRG') -Algori
   );
 if (!scriptLsz.includes("$unit -cne 'd_00d0'") || !scriptLsz.includes("($unit+'.GRP')"))
   throw Error('Guarda de grupo LSZ ausente.');
+/* Trabajos por grupo de cualquier módulo: leer y, con permiso, borrar averías. EDIABAS resuelve
+   la variante dentro de una carpeta temporal que contiene únicamente ficheros con huella. */
+function sustituir(texto, pares) {
+  return pares.reduce((t, [a, b]) => {
+    if (!t.includes(a)) throw Error('Guarda de lectura por grupo ausente.');
+    return t.replace(a, () => b);
+  }, texto);
+}
+const scriptGrupo = sustituir(script, [
+  [
+    "$unit -cnotmatch '\\A[A-Z0-9_]{1,48}\\z' -or $job -cnotmatch '\\A[A-Z0-9_]{1,48}\\z'",
+    "$unit -cnotmatch '\\A[a-z0-9_]{1,48}\\z' -or $job -cnotin @('IDENT','FS_LESEN','FS_LOESCHEN') -or ($fixedArgs -and ($job -cne 'FS_LOESCHEN' -or $fixedArgs -cnotmatch '\\A[0-9]{1,2};20[0-9]{2}\\z'))",
+  ],
+  [
+    "$sgbdPath=Join-Path $env:TITAN_ECU_ROOT ($unit+'.PRG')",
+    "$sgbdPath=Join-Path $env:TITAN_GRUPO_ECU ($unit+'.GRP')",
+  ],
+  [
+    '$ini=Get-Content',
+    `foreach($p in $env:TITAN_GRUPO_HUELLAS.Split(';')){
+ $n,$h=$p.Split('=')
+ if($h -cnotmatch '\\A[A-F0-9]{64}\\z' -or (Get-FileHash -LiteralPath (Join-Path $env:TITAN_GRUPO_ECU $n) -Algorithm SHA256).Hash -cne $h){exit 7}
+}
+$ini=Get-Content`,
+  ],
+  [
+    " [Ediabas.API]::apiJob($unit,$job,$fixedArgs,'')",
+    ` [Ediabas.API]::apiSetConfig('EcuPath',$env:TITAN_GRUPO_ECU)|Out-Null
+ [string]$resolvedEcu=''
+ if(![Ediabas.API]::apiGetConfig('EcuPath',[ref]$resolvedEcu) -or $resolvedEcu -cne $env:TITAN_GRUPO_ECU){exit 7}
+ [Ediabas.API]::apiJob($unit,$job,$fixedArgs,'')`,
+  ],
+  ['TotalSeconds -gt 12', 'TotalSeconds -gt 20'],
+  // Telegramas y bytes sueltos: algunos ficheros los devuelven en binario y no se muestran.
+  [
+    "if($key -ceq 'F_HEX_CODE'){continue}",
+    "if($key -cmatch '\\A(F_HEX_CODE|TELEGRAMM|_.*|BFU|EFU|PRUEFCODE)\\z'){continue}",
+  ],
+]);
+/* Codificación: varios trabajos seguidos con su bloque binario, en una sola apertura del cable.
+   Se para en el primero que falle. Solo los ficheros y trabajos de esta lista. */
+const TRABAJOS_LEER = Object.freeze(['IDENT', 'C_C_LESEN', 'C_S_LESEN']);
+const TRABAJOS_GRABAR = Object.freeze(['C_C_AUFTRAG', 'C_S_AUFTRAG']);
+const inicioTrabajo = script.indexOf('try{\n [Ediabas.API]::apiJob(');
+if (inicioTrabajo < 0) throw Error('Guarda de codificación ausente.');
+const scriptCodificacion =
+  sustituir(script.slice(0, inicioTrabajo), [
+    [
+      "$job -cnotmatch '\\A[A-Z0-9_]{1,48}\\z'",
+      "$job -cne 'IDENT' -or $env:TITAN_COD_TRABAJOS -cnotmatch '\\A(IDENT:|C_[CS]_(LESEN|AUFTRAG):([0-9A-F]{2}){23,276})(;(IDENT:|C_[CS]_(LESEN|AUFTRAG):([0-9A-F]{2}){23,276})){0,95}\\z'",
+    ],
+  ]) +
+  String.raw`try{
+ $hechos=@()
+ foreach($t in $env:TITAN_COD_TRABAJOS.Split(';')){
+  $nombre,$hex=$t.Split(':')
+  if($hex){
+   $b=New-Object byte[] ($hex.Length/2)
+   for($q=0;$q -lt $b.Length;$q++){$b[$q]=[Convert]::ToByte($hex.Substring(2*$q,2),16)}
+   [Ediabas.API]::apiJobData($unit,$nombre,$b,$b.Length,'')
+  }else{[Ediabas.API]::apiJob($unit,$nombre,'','')}
+  $timer=[Diagnostics.Stopwatch]::StartNew()
+  $tarde=$false
+  while([Ediabas.API]::apiState() -eq 0){if($timer.Elapsed.TotalSeconds -gt 15){$tarde=$true;break};Start-Sleep -Milliseconds 20}
+  $uno=@{job=$nombre;estado='';campos=@{};datos='';error=0}
+  if($tarde){$uno.estado='SIN_RESPUESTA';$uno.error=19;$hechos+=$uno;break}
+  if([Ediabas.API]::apiState() -ne 1){$uno.estado='ERROR_EDIABAS';$uno.error=[Ediabas.API]::apiErrorCode();$hechos+=$uno;break}
+  [uint16]$n=0
+  if(![Ediabas.API]::apiResultSets([ref]$n) -or $n -gt 8){throw 'Conjuntos invalidos'}
+  for($i=1;$i -le $n;$i++){
+   [string]$v=''
+   if([Ediabas.API]::apiResultText([ref]$v,'JOB_STATUS',$i,'')){$uno.estado=$v.Trim()}
+   if($nombre -ceq 'IDENT'){
+    [uint16]$count=0
+    if(![Ediabas.API]::apiResultNumber([ref]$count,$i) -or $count -gt 128){throw 'Campos invalidos'}
+    for($k=1;$k -le $count;$k++){
+     [string]$key='';[string]$valor=''
+     if([Ediabas.API]::apiResultName([ref]$key,$k,$i) -and $key -cmatch '\A(ID_[A-Z0-9_]{1,40}|AIF_DATUM)\z' -and [Ediabas.API]::apiResultText([ref]$valor,$key,$i,'')){$uno.campos[$key]=$valor.Trim()}
+    }
+   }elseif($nombre -cmatch 'LESEN'){
+    [byte[]]$datos=$null
+    [uint16]$largo=0
+    if([Ediabas.API]::apiResultBinary([ref]$datos,[ref]$largo,'CODIER_DATEN',$i)){$uno.datos=[BitConverter]::ToString($datos,0,$largo).Replace('-','')}
+   }
+  }
+  $hechos+=$uno
+  if($uno.estado -cne 'OKAY'){break}
+ }
+ @{unit=$unit;trabajos=@($hechos)} | ConvertTo-Json -Compress -Depth 6
+}finally{[Ediabas.API]::apiEnd()}
+`;
+/* Lectura de memoria de la DME, a trozos y en una sola apertura del cable. Solo lee: el único
+   trabajo que admite es SPEICHER_LIN_LESEN. La MS42 también se lee con el fichero de la MS43:
+   la orden es la misma y el suyo corta los datos en el primer byte a cero. */
+const scriptMemoria =
+  sustituir(script.slice(0, inicioTrabajo), [
+    [
+      "$unit -cnotmatch '\\A[A-Z0-9_]{1,48}\\z' -or $job -cnotmatch '\\A[A-Z0-9_]{1,48}\\z'",
+      "$unit -cne 'MS430DS0' -or $job -cne 'SPEICHER_LIN_LESEN' -or $env:TITAN_MEM -cnotmatch '\\A[0-9]{1,6};[0-9]{1,3};[0-9]{1,3}\\z'",
+    ],
+  ]) +
+  String.raw`try{
+ [int]$dir,[int]$trozo,[int]$veces=$env:TITAN_MEM.Split(';')
+ $hex=New-Object Text.StringBuilder
+ $fallo=0
+ $estado='OKAY'
+ for($i=0;$i -lt $veces;$i++){
+  $a=$dir+$i*$trozo
+  $bien=$false
+  for($intento=0;$intento -lt 3 -and !$bien;$intento++){
+   [Ediabas.API]::apiJob($unit,$job,"$a;$trozo",'')
+   $timer=[Diagnostics.Stopwatch]::StartNew()
+   $tarde=$false
+   while([Ediabas.API]::apiState() -eq 0){if($timer.Elapsed.TotalSeconds -gt 8){$tarde=$true;break};Start-Sleep -Milliseconds 5}
+   if($tarde){$fallo=19;continue}
+   if([Ediabas.API]::apiState() -ne 1){$fallo=[Ediabas.API]::apiErrorCode();continue}
+   [string]$v=''
+   if([Ediabas.API]::apiResultText([ref]$v,'JOB_STATUS',1,'')){$estado=$v.Trim()}
+   if($estado -cne 'OKAY'){continue}
+   [byte[]]$datos=$null
+   [uint16]$largo=0
+   if(![Ediabas.API]::apiResultBinary([ref]$datos,[ref]$largo,'SPEICHER_LIN_LESEN_WERT',1)){$estado='SIN_DATOS';continue}
+   if($largo -ne $trozo){$estado='LARGO_'+$largo;continue}
+   [void]$hex.Append([BitConverter]::ToString($datos,0,$trozo).Replace('-',''))
+   $bien=$true
+  }
+  if(!$bien){break}
+  $fallo=0
+  $estado='OKAY'
+ }
+ @{unit=$unit;estado=$estado;error=$fallo;datos=$hex.ToString()} | ConvertTo-Json -Compress
+}finally{[Ediabas.API]::apiEnd()}
+`;
+async function runMemoria(sgbd, { desde, trozo = 128, veces = 32 }) {
+  if (
+    sgbd !== 'MS430DS0' ||
+    ![desde, trozo, veces].every(Number.isInteger) ||
+    trozo < 1 ||
+    trozo > 200 ||
+    veces < 1 ||
+    veces > 128 ||
+    desde < 0 ||
+    desde + trozo * veces > 0x80000
+  )
+    throw Error('Lectura de memoria fuera de límites.');
+  const r = await ejecutar({
+    sgbd,
+    hash: config.sgbd.variantes[sgbd],
+    job: 'SPEICHER_LIN_LESEN',
+    args: '',
+    memoria: [desde, trozo, veces].join(';'),
+  });
+  if (r.exit !== 0) return r;
+  if (
+    r.unit !== sgbd ||
+    !/^([0-9A-F]{2})*$/.test(r.datos ?? '-') ||
+    r.datos.length > 2 * trozo * veces
+  )
+    return { exit: 10, error: null };
+  return {
+    exit: 0,
+    estado: String(r.estado),
+    error: Number(r.error) || 0,
+    bytes: Buffer.from(r.datos, 'hex'),
+  };
+}
+async function runCodificacion(sgbd, trabajos, { grabar = false } = {}) {
+  const hash = config.sgbd.codificacion[sgbd];
+  if (!Object.hasOwn(config.sgbd.codificacion, sgbd) || !hash)
+    throw Error('Fichero de codificación fuera de lista.');
+  const permitidos = grabar ? [...TRABAJOS_LEER, ...TRABAJOS_GRABAR] : TRABAJOS_LEER;
+  if (
+    !Array.isArray(trabajos) ||
+    !trabajos.length ||
+    trabajos.length > 96 ||
+    trabajos.some(
+      ({ job, datos }) => !permitidos.includes(job) || (job === 'IDENT') !== (datos === undefined),
+    )
+  )
+    throw Error('Trabajo de codificación fuera de lista.');
+  const lista = trabajos
+    .map(({ job, datos }) => job + ':' + (datos ? datos.toString('hex').toUpperCase() : ''))
+    .join(';');
+  const r = await ejecutar({ sgbd, hash, job: 'IDENT', args: '', lista });
+  if (r.exit !== 0) return r;
+  const hechos = Array.isArray(r.trabajos) ? r.trabajos : [];
+  if (
+    r.unit !== sgbd ||
+    !hechos.length ||
+    hechos.length > trabajos.length ||
+    hechos.some(
+      (h, i) =>
+        h?.job !== trabajos[i].job ||
+        typeof h.estado !== 'string' ||
+        !/^([0-9A-F]{2})*$/.test(h.datos ?? ''),
+    )
+  )
+    return { exit: 10, error: null, complete: false };
+  return {
+    exit: 0,
+    unit: sgbd,
+    trabajos: hechos.map((h) => ({
+      job: h.job,
+      estado: h.estado,
+      error: Number(h.error) || 0,
+      datos: Buffer.from(h.datos ?? '', 'hex'),
+      campos: Object.fromEntries(
+        Object.entries(h.campos ?? {})
+          .filter(([k, v]) => !protectedLabels.test(k) && typeof v === 'string')
+          .map(([k, v]) => [k, withoutVin(v)]),
+      ),
+    })),
+  };
+}
 function sanitizePayload(data, expected) {
   if (
     data?.unit !== expected.sgbd ||
@@ -174,21 +390,87 @@ function sanitizePayload(data, expected) {
       : 0,
   };
 }
-async function runCatalog(moduleId, actionId, ...extra) {
+async function runCatalog(moduleId, actionId, sgbd, ...extra) {
   if (extra.length) throw Error('TITÁN no acepta argumentos de ejecución externos.');
-  return ejecutar(physicalAction(moduleId, actionId));
+  return ejecutar(physicalAction(moduleId, actionId, sgbd));
+}
+/* Un trabajo suelto de un fichero con huella. Qué es lectura y qué pide permiso lo decide
+   trabajos-prg.cjs; quien llama a esto con uno que mueve algo ya tiene el permiso. */
+async function runTrabajo(pedido) {
+  const t = require('./trabajos-prg.cjs').comprobar(pedido);
+  return ejecutar({
+    sgbd: t.sgbd,
+    hash: config.sgbd.variantes[t.sgbd],
+    job: t.trabajo,
+    args: t.argumentosPedidos,
+  });
 }
 function runLsz(valor) {
   if (!valoresAllBlocks.includes(valor)) throw Error('ALL_BLOCKS fuera de lista.');
   return ejecutar({ sgbd: grupo, hash: huellaGrupo, job: 'FS_LESEN', args: valor }, true);
 }
-async function ejecutar(conf, lsz = false) {
+const grupoBueno = new Map();
+async function runGrupo(moduleId, actionId, ...extra) {
+  if (extra.length) throw Error('TITÁN no acepta argumentos de ejecución externos.');
+  const { job, args, grupos, variantes } = trabajoGrupo(moduleId, actionId);
+  // El que respondió la última vez va primero: ahorra una espera en cada lectura.
+  const orden = [...grupos].sort(
+    (a, b) => (grupoBueno.get(moduleId) === b.archivo) - (grupoBueno.get(moduleId) === a.archivo),
+  );
+  let ultimo;
+  for (const g of orden) {
+    const nombre = g.archivo.replace(/\.grp$/, '');
+    ultimo = await ejecutar({ sgbd: nombre, hash: g.sha256, job, args }, false, variantes);
+    if (ultimo.exit === 0) {
+      const variante = ultimo.reportedVariant?.toUpperCase();
+      if (!variantes.some((v) => v.sgbd === variante)) return { ...ultimo, resolvedVariant: null };
+      grupoBueno.set(moduleId, g.archivo);
+      return {
+        ...ultimo,
+        resolvedVariant: variante,
+        variantSource: 'grupo-ediabas',
+        grupo: nombre,
+      };
+    }
+    // Sin cable, cable ocupado o configuración incorrecta: el otro grupo fallará igual.
+    if ([2, 3, 4, 7, 9].includes(ultimo.exit)) break;
+  }
+  return ultimo;
+}
+const CERROJO = path.join(os.tmpdir(), 'titan-cable.lock');
+function reservarCable(fichero = CERROJO) {
+  for (let intento = 0; intento < 2; intento++) {
+    try {
+      fs.writeFileSync(fichero, String(process.pid), { flag: 'wx' });
+      return () => fs.rmSync(fichero, { force: true });
+    } catch (e) {
+      if (e.code !== 'EEXIST') return null;
+      // Un trabajo dura como máximo 30 s: un cerrojo más antiguo quedó huérfano.
+      const st = fs.statSync(fichero, { throwIfNoEntry: false });
+      if (st && Date.now() - st.mtimeMs < 60000) return null;
+      fs.rmSync(fichero, { force: true });
+    }
+  }
+  return null;
+}
+async function ejecutar(conf, lsz = false, variantes = null) {
+  const liberar = reservarCable();
+  if (!liberar) return { exit: 3, error: null, complete: false };
+  // Un cerrojo antiguo se da por huérfano: mientras el trabajo siga vivo, se renueva.
+  const latido = setInterval(() => {
+    try {
+      fs.utimesSync(CERROJO, new Date(), new Date());
+    } catch {}
+  }, 15000);
+  latido.unref();
   let carpetaLsz = null;
-  const ficherosLsz = ['d_00d0.GRP', 'LSZ.PRG', 'LSZ_2.PRG'];
+  const ficherosLsz = variantes
+    ? [conf.sgbd + '.GRP', ...variantes.map((v) => v.sgbd + '.PRG')]
+    : ['d_00d0.GRP', 'LSZ.PRG', 'LSZ_2.PRG'];
   try {
     if (!obd(fs.readFileSync(config.bmw.ediabas.obdIni, 'latin1')))
       return { exit: 4, error: null, complete: false };
-    if (lsz) {
+    if (lsz || variantes) {
       carpetaLsz = fs.mkdtempSync(path.join(os.tmpdir(), 'titan-lsz-'));
       for (const fichero of ficherosLsz) {
         fs.copyFileSync(
@@ -200,12 +482,27 @@ async function ejecutar(conf, lsz = false) {
     }
     const { stdout } = await exec(
       'C:\\Windows\\SysWOW64\\WindowsPowerShell\\v1.0\\powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-Command', lsz ? scriptLsz : script],
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-Command',
+        conf.memoria
+          ? scriptMemoria
+          : conf.lista
+            ? scriptCodificacion
+            : variantes
+              ? scriptGrupo
+              : lsz
+                ? scriptLsz
+                : script,
+      ],
       {
         cwd: config.bmw.ediabas.bin,
         windowsHide: true,
         shell: false,
-        timeout: lsz ? 8000 : 30000,
+        // Arrancar el puente ya cuesta unos segundos: con 8 s la LSZ no llegaba a contestar.
+        // Una codificación son muchos bloques seguidos y no se corta a la mitad.
+        timeout: conf.lista || conf.memoria ? 240000 : 30000,
         maxBuffer: 1024 * 1024,
         env: {
           ...config.entornoEdiabas,
@@ -219,6 +516,8 @@ async function ejecutar(conf, lsz = false) {
           TITAN_JOB: conf.job,
           TITAN_FIXED: conf.args,
           TITAN_PRG_HASH: conf.hash,
+          ...(conf.lista ? { TITAN_COD_TRABAJOS: conf.lista } : {}),
+          ...(conf.memoria ? { TITAN_MEM: conf.memoria } : {}),
           ...(lsz
             ? {
                 TITAN_LSZ_ECU: carpetaLsz,
@@ -226,10 +525,17 @@ async function ejecutar(conf, lsz = false) {
                 TITAN_LSZ2_HASH: huellaVariante('LSZ_2'),
               }
             : {}),
+          ...(variantes
+            ? {
+                TITAN_GRUPO_ECU: carpetaLsz,
+                TITAN_GRUPO_HUELLAS: variantes.map((v) => v.sgbd + '.PRG=' + v.sha256).join(';'),
+              }
+            : {}),
         },
       },
     );
     try {
+      if (conf.lista || conf.memoria) return { exit: 0, ...JSON.parse(stdout) };
       return sanitizePayload(JSON.parse(stdout), conf);
     } catch {
       return { exit: 10, error: null, complete: false };
@@ -244,6 +550,8 @@ async function ejecutar(conf, lsz = false) {
       complete: false,
     };
   } finally {
+    clearInterval(latido);
+    liberar();
     if (carpetaLsz) {
       for (const fichero of ficherosLsz) {
         try {
@@ -256,4 +564,19 @@ async function ejecutar(conf, lsz = false) {
     }
   }
 }
-module.exports = { runCatalog, runLsz, scriptLsz, script, withoutVin, sanitizePayload };
+module.exports = {
+  runCatalog,
+  runTrabajo,
+  runLsz,
+  runGrupo,
+  runCodificacion,
+  runMemoria,
+  scriptMemoria,
+  scriptCodificacion,
+  scriptGrupo,
+  scriptLsz,
+  script,
+  withoutVin,
+  sanitizePayload,
+  reservarCable,
+};

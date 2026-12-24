@@ -106,7 +106,6 @@ test('LSZ: enlace, seguridad, variante ajena, contadores ambiguos y trabajos ext
   }
   const w = wk(() => assert.fail('No se puede llamar al puente.'));
   for (const extra of [
-    { tension: 12.1 },
     { confirmado: false },
     { destino: 'banco' },
     { modulo: 'confort' },
@@ -178,12 +177,16 @@ test('HTTP: muestra el rango de intentos en error y nunca acepta argumentos de n
     return { status: res.status, ...(await res.json()) };
   };
   assert.equal((await post('/taller/accion', { ...base, ALL_BLOCKS: '1' })).status, 403);
-  assert.equal((await post('/taller/accion', base)).status, 422);
   assert.equal(count, 0);
-  assert.equal((await post('/tension/manual', { valor: 12.2, destino: 'coche' })).status, 200);
   const falla = await post('/taller/accion', base);
   assert.equal(falla.status, 502);
   assert.equal(count, 1);
   assert.equal(falla.estadoLectura, 'sin confirmar en el coche');
   assert.deepEqual(falla.intentosAllBlocks, [{ valor: '', estado: 'error', error: 'EDIABAS 19' }]);
+});
+
+test('LSZ: sin cable, cable ocupado o centralita muda se explican con palabras', () => {
+  assert.match(lsz.estadoFallo({ exit: 2 }).error, /No se detecta el cable/);
+  assert.match(lsz.estadoFallo({ exit: 3 }).error, /Otro programa/);
+  assert.match(lsz.estadoFallo({ exit: 5 }).error, /no responde/);
 });

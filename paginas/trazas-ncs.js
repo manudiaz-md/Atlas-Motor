@@ -9,8 +9,8 @@
   const modulos = Object.freeze(['motor', 'cuadro', 'dsc', 'clima', 'luces', 'confort', 'airbag']);
   const maxTexto = 1024 * 1024,
     maxOpciones = 4096;
-  const key = /^[A-Z0-9][A-Z0-9_.-]{0,88}$/i;
-  const value = /^[A-Z0-9][A-Z0-9_.-]{0,39}$/i;
+  const key = /^[A-Z0-9][A-Z0-9_./%-]{0,88}$/i;
+  const value = /^[A-Z0-9][A-Z0-9_./%-]{0,39}$/i;
   const seguro =
     /^(?:GM|SA|VN|FG|CS|ZCS|FVIN|ISN|VIN|FIN|CAS|EWS|FEM|BDC)$|EWS|WEGFAHR|IMMOBILI|INMOVILI|SECURITY|SEGURIDAD|ACCESS[_-]?(?:CODE|KEY)|TOKEN|SECRET|PASSWORD|PASSPHRASE|PASSWORT|GEHEIMCODE|CODEWORT|SCHLUE?SSEL|TRANSPONDER|STARTFREIGABE|FAHRGESTELL|CHASSIS|BASTIDOR|FZ_IDENT|(?:^|[_.-])(?:VIN|FIN|ISN|FG_?NR|KEY|PIN|PWS|DWA|WFS)(?:[_.-]|$)/i;
   const vin = /(?<![A-Z0-9])[A-HJ-NPR-Z0-9]{17}(?![A-Z0-9])/i;
@@ -123,7 +123,7 @@
       if (!line || /^(?:;|\/\/|#)/.test(line)) continue;
       if (/^(?:FSW_PSW(?:\.TRC)?|NCS Expert)\s*$/i.test(line) && !pendiente && !opciones.length)
         continue;
-      const pair = /^([A-Z0-9][A-Z0-9_.-]{0,88})\s*[=:]\s*(.*?)$/i.exec(line);
+      const pair = /^([A-Z0-9][A-Z0-9_./%-]{0,88})\s*[=:]\s*(.*?)$/i.exec(line);
       if (pendiente !== null) {
         if (!/^[ \t]/.test(raw) || pair)
           throw Error('Falta el valor indentado de una opción en la traza.');

@@ -129,7 +129,7 @@ const resources = [
 const chatTools = ['estado-conexion', 'leer-averias', 'explicar-averia'];
 const chatResources = ['titan://catalogo', 'titan://glosario'];
 const instructions =
-  'TITÁN es el asistente de taller local para un BMW 330Ci E46 2001 M54B30 MS43 convertido a manual. Las respuestas de esta fase son simuladas. Explica en español el trabajo, sus riesgos, la vuelta atrás y la evidencia. No afirmes que una simulación se probó en coche. Claude puede proponer, pero solo el usuario puede aprobar localmente en TITÁN con PIN. Nunca pidas ni recibas el PIN, ni accedas al cable o a un BIN real. No ordenes escrituras ni inventes parámetros.';
+  'TITÁN es el asistente de taller local para un BMW 330Ci E46 2001 con motor M54B30 y DME Siemens MS43, convertido a manual. Las respuestas de esta fase son simuladas. Explica en español el trabajo, sus riesgos, la vuelta atrás y la evidencia. No afirmes que una simulación se probó en coche. Claude puede proponer, pero solo el usuario puede aprobar localmente en TITÁN con PIN. Nunca pidas ni recibas el PIN, ni accedas al cable o a un BIN real. No ordenes escrituras ni inventes parámetros.';
 
 const toolsABC = [
   t(

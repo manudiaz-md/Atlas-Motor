@@ -3,21 +3,21 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <title>TITÁN · Banco de pruebas</title>
 <style>
-:root{color-scheme:dark;--base:#0b1524;--card:#152439;--line:#345170;--ink:#e7f2ff;--dim:#b8cce1;--accent:#98d6ff;--warn:#ffe1b3;--ok:#abead8}
+:root{color-scheme:light;--base:#ffffff;--card:#f5f6f7;--line:#b3bcc6;--ink:#16191d;--dim:#404c59;--accent:#0a4e7b;--warn:#7b4e0a;--ok:#1b6a53}
 *{box-sizing:border-box}body{margin:0;background:var(--base);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
 header,main{max-width:1120px;margin:auto;padding-inline:24px}header{padding-top:24px}main{padding-bottom:32px}
 h1,h2,h3,p{margin:0 0 .58em}h1{font-size:clamp(2rem,4vw,3rem);line-height:1.04;letter-spacing:-.04em}h2{font-size:1.35rem}h3{font-size:1.03rem}p,small,dt,legend{color:var(--dim)}a{color:var(--accent)}
 .kicker{font-size:.77rem;letter-spacing:.11em;font-weight:750;color:var(--accent)}.actions{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:.75rem 0}
-select{min-width:0;max-width:100%}a.pill,button,select{display:inline-flex;align-items:center;min-height:36px;border:1px solid var(--line);border-radius:8px;padding:5px 10px;text-decoration:none;background:#102036;color:var(--ink);font:inherit}button{cursor:pointer}button.primary{background:var(--accent);color:#07182a}button:hover,a.pill:hover{border-color:var(--accent)}button:disabled{opacity:.55;cursor:not-allowed}
+select{min-width:0;max-width:100%}a.pill,button,select{display:inline-flex;align-items:center;min-height:36px;border:1px solid var(--line);border-radius:8px;padding:5px 10px;text-decoration:none;background:#f5f6f8;color:var(--ink);font:inherit}button{cursor:pointer}button.primary{background:var(--accent);color:#ffffff}button:hover,a.pill:hover{border-color:var(--accent)}button:disabled{opacity:.55;cursor:not-allowed}
 [hidden]{display:none!important}:focus-visible{outline:2px solid white;outline-offset:3px}
 section{margin:0 0 16px;padding:18px;border:1px solid var(--line);border-radius:15px;background:var(--card);overflow-wrap:anywhere}
-.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px}.field{min-width:0;padding:13px;border:1px solid var(--line);border-radius:10px;background:#102036}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px}.field{min-width:0;padding:13px;border:1px solid var(--line);border-radius:10px;background:#f5f6f8}
 label{display:block;color:var(--dim);margin:.4em 0}textarea,input{font:inherit;width:100%;border:1px solid var(--line);border-radius:7px;background:var(--base);color:var(--ink);padding:7px}
 textarea{min-height:6rem;resize:vertical;font:13px/1.45 ui-monospace,monospace}input[type=file]{font-size:.86rem}
-.note{color:var(--warn);border-left:3px solid #e8ad66;padding:6px 10px;background:#ffe1b30b}.note:empty{display:none}.success{color:var(--ok)}
+.note{color:var(--warn);border-left:3px solid #734711;padding:6px 10px;background:#7b4e0a0b}.note:empty{display:none}.success{color:var(--ok)}
 dl{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:4px 12px;margin:6px 0}dd{margin:0}ul{margin:4px 0}
-.overlay{margin-top:12px;padding:12px;background:#0d192b;border:1px solid var(--line);border-radius:10px}.overlay svg{width:100%;display:block;height:auto;min-height:145px}.axes{fill:var(--dim);font:14px system-ui}.gridlines{stroke:#345170;stroke-width:1}.line-a{stroke:#98d6ff;stroke-width:2.5;fill:none;vector-effect:non-scaling-stroke}.line-b{stroke:#ffd18e;stroke-width:2.5;stroke-dasharray:7 4;fill:none;vector-effect:non-scaling-stroke}.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.88rem;margin:6px 0}.legend span:first-child{color:#98d6ff}.legend span:last-child{color:#ffd18e}
-.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:.88rem}th,td{text-align:left;vertical-align:top;padding:7px 8px;border-bottom:1px solid var(--line)}th{background:#102036;color:var(--accent)}
+.overlay{margin-top:12px;padding:12px;background:#ffffff;border:1px solid var(--line);border-radius:10px}.overlay svg{width:100%;display:block;height:auto;min-height:145px}.axes{fill:var(--dim);font:14px system-ui}.gridlines{stroke:#b3bcc6;stroke-width:1}.line-a{stroke:#0a4e7b;stroke-width:2.5;fill:none;vector-effect:non-scaling-stroke}.line-b{stroke:#7b4d0a;stroke-width:2.5;stroke-dasharray:7 4;fill:none;vector-effect:non-scaling-stroke}.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.88rem;margin:6px 0}.legend span:first-child{color:#0a4e7b}.legend span:last-child{color:#7b4d0a}
+.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:.88rem}th,td{text-align:left;vertical-align:top;padding:7px 8px;border-bottom:1px solid var(--line)}th{background:#f5f6f8;color:var(--accent)}
 @media(max-width:680px){header,main{padding-inline:13px}section{padding:13px}th,td{padding:6px}.table-wrap{border:1px solid var(--line);border-radius:6px}}
 </style></head>
 <body><header><nav aria-label="Navegación de TITÁN" class="actions"><a href="/#banco" id="panel-banco" class="pill" hidden>Volver al panel</a><a href="titan.html" class="pill">Análisis local</a><a href="registro-conduccion.html" class="pill">Registro de conducción</a></nav>

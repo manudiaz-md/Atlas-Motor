@@ -76,7 +76,7 @@ static class Titan
             ventana.ClientSize = new Size(420, 130);
             ventana.MaximizeBox = ventana.MinimizeBox = false;
             ventana.ShowInTaskbar = true;
-            mensaje.Text = "Crea un PIN local de 6 a 12 dígitos para aprobar simulaciones.";
+            mensaje.Text = "Crea un PIN local de 4 cifras para aprobar simulaciones.";
             mensaje.SetBounds(14, 14, 390, 26);
             entrada.SetBounds(14, 48, 390, 25);
             entrada.UseSystemPasswordChar = true;
@@ -103,7 +103,7 @@ static class Titan
 
     static bool PinValido(string valor)
     {
-        return valor != null && Regex.IsMatch(valor, @"\A[0-9]{6,12}\z");
+        return valor != null && Regex.IsMatch(valor, @"\A[0-9]{4,12}\z");
     }
 
     static string MarcoAgente(string linea, out string inicio)
@@ -124,8 +124,8 @@ static class Titan
         string original = "http://127.0.0.1:49152/agente/panel?clave=" + clave;
         if (MarcoAgente("TITAN_AGENT_READY " + original, out inicio) != original ||
             inicio != "http://127.0.0.1:49152/" ||
-            !PinValido("123456") || !PinValido("123456789012") || PinValido("12345") ||
-            PinValido("1234567890123") || PinValido("１２３４５６") || PinValido("123456\n")) return false;
+            !PinValido("1234") || !PinValido("123456789012") || PinValido("123") ||
+            PinValido("1234567890123") || PinValido("１２３４５６") || PinValido("1234\n")) return false;
         string[] invalidos = {
             original, original.Replace("127.0.0.1", "localhost"), original.Replace("127.0.0.1", "127.0.0.2"),
             original.Replace(":49152", ":65536"), original.Replace(":49152", ":0"),

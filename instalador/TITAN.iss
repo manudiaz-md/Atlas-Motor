@@ -1,4 +1,4 @@
-﻿; Instala solo TITAN local desde un staging privado y preparado explícitamente.
+; Instala solo TITAN local desde un staging privado y preparado explícitamente.
 ; El compilador no descarga ni copia nada del sistema.
 #ifndef Staging
  #error Define Staging con una ruta absoluta a la copia preparada de TITAN.
@@ -121,11 +121,24 @@ Source: "{#Staging}\escritorio\copias-ncs.cjs"; DestDir: "{app}\escritorio"; Fla
 Source: "{#Staging}\escritorio\bridge.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\app\browser.cjs"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\cables.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
+Source: "{#Staging}\escritorio\preparar-cable.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
+Source: "{#Staging}\escritorio\preparar-cable.ps1"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\catalogo-e46.json"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\catalogo-rev6.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\config.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\config.json"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\codificacion-simulada.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
+Source: "{#Staging}\escritorio\codificacion-coche.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
+Source: "{#Staging}\escritorio\componentes-coche.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
+Source: "{#Staging}\escritorio\codificacion-textos.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
+Source: "{#Staging}\escritorio\daten-ncs.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
+Source: "{#Staging}\app\mapas-ui.js"; DestDir: "{app}\app"; Flags: ignoreversion
+Source: "{#Staging}\app\mapas-grafica.js"; DestDir: "{app}\app"; Flags: ignoreversion
+Source: "{#Staging}\escritorio\ms4x.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
+Source: "{#Staging}\escritorio\mapas-dme.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
+Source: "{#Staging}\escritorio\nube.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
+Source: "{#Staging}\escritorio\sesiones-mapas.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
+Source: "{#Staging}\escritorio\trabajos-prg.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\ediabas-rev6.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\ensayos-e46.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\grupos-simulados.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
@@ -134,6 +147,7 @@ Source: "{#Staging}\escritorio\glosario-de.json"; DestDir: "{app}\escritorio"; F
 Source: "{#Staging}\escritorio\inpa.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\limites-mapas.json"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\lsz-lectura.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
+Source: "{#Staging}\escritorio\dme-motor.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\ms43.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\obd.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\app\panel.html"; DestDir: "{app}\app"; Flags: ignoreversion
@@ -158,9 +172,11 @@ Source: "{#Staging}\paginas\preparacion-ui.js"; DestDir: "{app}\paginas"; Flags:
 Source: "{#Staging}\paginas\preparacion.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\prevuelo.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\app\averias-taller.js"; DestDir: "{app}\app"; Flags: ignoreversion
+Source: "{#Staging}\app\plan-reparacion.js"; DestDir: "{app}\app"; Flags: ignoreversion
+Source: "{#Staging}\app\componentes-ui.js"; DestDir: "{app}\app"; Flags: ignoreversion
+Source: "{#Staging}\app\codificacion-ui.js"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "{#Staging}\app\rev6-ui.js"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "{#Staging}\app\banco-dme.js"; DestDir: "{app}\app"; Flags: ignoreversion
-Source: "{#Staging}\app\lecturas-pc.js"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "{#Staging}\app\copias-ui.js"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "{#Staging}\paginas\taller-ui.js"; DestDir: "{app}\paginas"; Flags: ignoreversion
 Source: "{#Staging}\paginas\taller.js"; DestDir: "{app}\paginas"; Flags: ignoreversion

@@ -10,7 +10,7 @@ El taller distingue ocho módulos: Motor, Cuadro, Frenos DSC, Climatización, Lu
 
 | Módulo | Alcance que se debe confirmar |
 | --- | --- |
-| Motor (MS43 / MS42) | Tomar como referencia las fichas parciales de MS430DS0. Recolectar fichas específicas de MS42 antes de heredar trabajos o señales y distinguir los resultados por variante. |
+| DME del motor (MS43 / MS42) | Tomar como referencia las fichas parciales de MS430DS0. Recolectar fichas específicas de MS42 antes de heredar trabajos o señales y distinguir los resultados por variante. |
 | Cuadro | Confirmar identificación y trabajos de servicio en el cuadro exacto. Los cambios se prueban primero en el Bosch M3 de banco, no en el cuadro montado. |
 | Frenos DSC | Resolver primero si es MK60 u otra variante; no trasladar fichas de una a otra. El purgado asistido físico requiere procedimiento oficial para el DSC exacto y supervisión de un profesional cualificado. |
 | Climatización | Identificar la variante IHKA instalada y comprobar sus trabajos y unidades en su ficha propia. |
@@ -23,6 +23,6 @@ El taller distingue ocho módulos: Motor, Cuadro, Frenos DSC, Climatización, Lu
 
 - Los procedimientos simulados sirven para revisar la presentación y la secuencia genérica de confirmaciones. No son instrucciones de trabajo físico ni aportan evidencia de banco. No ejecutar procedimientos reales si faltan ficha, argumentos o variante exacta.
 - **Purgado de frenos:** sin orden de ruedas, nombres de trabajo ni pasos mecánicos supuestos. Debe guiarlo exclusivamente la información de servicio verificada de BMW para el vehículo y la variante identificada, con supervisión cualificada.
-- Mantener un umbral de **12,2 V o más** para identificar y leer. **Todas las escrituras exigen 13,0 V o más y cargador conectado.** Una simulación no acredita tensión real.
+- Identificar y leer no exige tensión (decisión del propietario, 24/12/2026). **Todas las escrituras exigen 13,0 V o más y cargador conectado.** Una simulación no acredita tensión real.
 - Antes de escribir, verificar la copia de esa sesión, módulo y variante con su huella; si se van a borrar averías, guardar y comprobar el archivo previo. Mantener el requisito de banco cuando exista pieza de banco, con confirmación en español y registro de resultados. La copia de diagnóstico no garantiza que puedan restaurarse los fallos borrados.
 - Guardar evidencias sin bastidor. Nunca convertir una captura simulada, una variante deducida o un nombre de fichero en permiso para accionar un módulo.

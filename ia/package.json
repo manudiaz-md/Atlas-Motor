@@ -1,0 +1,1 @@
+{"name":"titan-ia","version":"8.1.0","private":true,"type":"commonjs","main":"src/servicio.cjs","engines":{"node":">=22"},"dependencies":{"@modelcontextprotocol/sdk":"1.32.3","ajv":"8.20.0"}}

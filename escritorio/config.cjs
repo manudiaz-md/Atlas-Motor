@@ -10,6 +10,19 @@ const mode = /^[A-Z0-9]+(?::[A-Z0-9]+)?$/;
 const exact = (re, value) => typeof value === 'string' && re.exec(value)?.[0] === value;
 const volts = (value) => Number.isFinite(value) && value >= 0 && value <= 30;
 
+// Estos tres se codifican con el mismo fichero con el que se diagnostican.
+for (const name of ['ZKE5', 'ZKE5_S12', 'KOMBI46R'])
+  config.sgbd.codificacion[name] = config.sgbd.variantes[name];
+
+// Puerto elegido por el propietario. Solo cambia el puerto: huellas y rutas siguen fijas.
+try {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const dir = process.env.TITAN_IA_DIR || path.join(process.env.LOCALAPPDATA || '', 'TITAN', 'ia');
+  const elegido = JSON.parse(fs.readFileSync(path.join(dir, 'puerto.json'), 'utf8')).puerto;
+  if (/^COM[1-9]\d{0,2}(?![\s\S])/.test(elegido)) config.obd.puerto = elegido;
+} catch {}
+
 function reject() {
   throw Error('Configuración local de TITÁN incompleta o inválida.');
 }
@@ -43,7 +56,10 @@ if (
 )
   reject();
 
-for (const [name, digest] of Object.entries(config.sgbd?.variantes ?? {})) {
+for (const [name, digest] of [
+  ...Object.entries(config.sgbd?.variantes ?? {}),
+  ...Object.entries(config.sgbd?.codificacion ?? {}),
+]) {
   if (!exact(sgbd, name) || !exact(hue, digest)) reject();
 }
 for (const [name, digest] of Object.entries(config.sgbd?.grupos ?? {})) {

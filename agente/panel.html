@@ -15,7 +15,7 @@
         <path d="M5 8h26l-3 5h-7v15h-6V13H8z" fill="currentColor"/>
         <path d="M5 31h26" stroke="currentColor" stroke-width="2"/>
       </svg>
-      <span><strong>TITÁN</strong><small>330Ci · E46 · M54B30 · MS43</small></span>
+      <span><strong>TITÁN</strong><small>330Ci · Motor M54B30 · DME MS43</small></span>
     </a>
     <div class="app-status" aria-label="Estado de la sesión">
       <span class="chip">Cable y puerto: sin consulta</span>
@@ -42,7 +42,7 @@
     </nav>
     <nav class="app-nav app-nav-secondary" aria-label="Programas y ajustes">
       <a href="/#programas">Programas BMW</a>
-      <a href="/#ajustes">Ajustes</a>
+      <a href="/#conexion">Ajustes</a>
     </nav></details>
   </aside>
   <main class="app-main" id="contenido" tabindex="-1">
@@ -85,9 +85,9 @@
 <form id="agente-formulario" autocomplete="off">
 <h2 id="agente-confirmacion-titulo">Confirmar simulación</h2>
 <p id="agente-confirmacion-plan"></p><p class="note" id="agente-confirmacion-alcance"></p>
-<label for="agente-pin">PIN de aprobación local (6 a 12 dígitos)</label>
+<label for="agente-pin">PIN de aprobación local (4 cifras)</label>
 <p class="note" id="agente-pin-espera" role="status"></p>
-<input id="agente-pin" type="password" inputmode="numeric" autocomplete="off" spellcheck="false" minlength="6" maxlength="12" pattern="[0-9]{6,12}" required>
+<input id="agente-pin" type="password" inputmode="numeric" autocomplete="off" spellcheck="false" minlength="4" maxlength="12" pattern="[0-9]{4,12}" required>
 <p class="note" id="agente-confirmacion-error" role="alert"></p>
 <div class="actions"><button type="button" id="agente-cancelar">Cancelar</button><button type="submit" class="primary" id="agente-enviar">Confirmar aprobación</button></div>
 </form></dialog>

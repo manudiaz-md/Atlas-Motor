@@ -42,6 +42,8 @@ test('solo una ficha de tensión válida y una respuesta en voltios dan un dato 
   delete alias.rows[0].campos.STAT_UBATT_EINH;
   alias.rows[0].campos.STATUS_UBATT_WERT='13.2';
   assert.deepEqual(leerRespuestaDme(alias,f),{contacto:true,tension:null});
+  assert.deepEqual(leerRespuestaDme(respuesta('1.407600E+001'),f),{contacto:true,tension:{valor:14.076,origen:'dme'}});
+  assert.deepEqual(leerRespuestaDme(respuesta('0.000000E+000'),f),{contacto:true,tension:null});
   assert.deepEqual(leerRespuestaDme(respuesta('13.2abc'),f),{contacto:true,tension:null});
   assert.equal(leerRespuestaDme(respuesta('13.2','V','ERROR'),f),null);
   assert.equal(leerRespuestaDme({...respuesta('13.2'),origin:'sintetico'},f),null);
@@ -65,7 +67,7 @@ test('la tensión manual es una por cable/sesión; una medición acreditada prev
   assert.equal(s.declarar(Infinity).status,400);
 });
 
-test('HTTP de TITÁN aplica la tensión de conexión y nunca arrastra la del cuerpo al cambiar el cable',async t=>{
+test('HTTP de TITÁN: la tensión es solo un dato; ni leer ni borrar la miden ni la exigen',async t=>{
   const temp=fs.realpathSync(os.tmpdir()),root=fs.mkdtempSync(path.join(temp,'titan-tension-'));
   let id='A', muestra=null, reloj=30000, sondas=0;
   const seen=[];
@@ -86,13 +88,18 @@ test('HTTP de TITÁN aplica la tensión de conexión y nunca arrastra la del cue
     return [r.status,await r.json()];
   };
   const idMotor={modo:'fisico',modulo:'motor',accion:'identificar',tension:29,confirmado:true,destino:'coche'};
+  const borrar={...idMotor,accion:'borrar-averias'};
+  // Ni leer ni borrar gastan una consulta en medir la tensión, ni se paran por ella.
+  assert.equal((await post('/dme/ident',idMotor))[0],200);
+  assert.equal((await post('/taller/accion',borrar))[0],200);
+  assert.equal(seen.length,2);assert.equal(sondas,0);
   assert.deepEqual((await post('/estado'))[1].tension,{valor:null,origen:'desconocida'});
   assert.deepEqual((await post('/tension/manual',{valor:13.1}))[1].tension,{valor:13.1,origen:'manual'});
   assert.equal((await post('/tension/manual',{valor:14}))[0],409);
-  assert.equal((await post('/dme/ident',idMotor))[0],200);
-  assert.equal(sondas,1);
-  reloj+=10001; muestra=respuesta('11.9');
-  assert.equal((await post('/dme/ident',idMotor))[0],422);
+  reloj+=10001;muestra=respuesta('11.9');
+  await post('/tension/medir',{destino:'coche'});
+  assert.equal(sondas,2);
+  assert.equal((await post('/taller/accion',borrar))[0],200);
   assert.deepEqual((await post('/estado'))[1].tension,{valor:11.9,origen:'dme'});
   assert.equal((await post('/estado'))[1].contacto,true);
   assert.equal(sondas,2);
@@ -102,19 +109,14 @@ test('HTTP de TITÁN aplica la tensión de conexión y nunca arrastra la del cue
   assert.equal(sondas,2);
   assert.deepEqual((await post('/tension/medir',{destino:'coche'}))[1].tension,{valor:13.1,origen:'manual'});
   assert.equal(sondas,3);
-  assert.equal((await post('/dme/ident',idMotor))[0],200);
-  assert.equal((await post('/dme/ident',idMotor))[0],200);
-  assert.equal(sondas,3);
-  assert.equal((await post('/estado'))[1].contacto,true);
+  assert.equal((await post('/estado'))[1].contacto,undefined);
   muestra=null;id='B';
-  assert.equal((await post('/dme/ident',idMotor))[0],422);
-  assert.deepEqual(seen,[13.1,13.1,13.1]);
   assert.deepEqual((await post('/estado'))[1].tension,{valor:null,origen:'desconocida'});
-  assert.equal(sondas,4);
+  assert.equal(sondas,3);
   assert.equal((await post('/estado'))[1].contacto,undefined);
   id=null;
   assert.deepEqual((await post('/tension/medir',{destino:'banco'}))[1].tension,{valor:null,origen:'desconocida'});
   assert.deepEqual((await post('/tension/manual',{destino:'banco',valor:12.2}))[1].tension,{valor:12.2,origen:'manual'});
   assert.deepEqual((await post('/estado'))[1].tension,{valor:12.2,origen:'manual'});
-  assert.equal(sondas,4);
+  assert.equal(sondas,3);
 });

@@ -50,8 +50,8 @@ de que el ordenador tenga internet.
 Comprobar conexión distingue FTDI, puerto, programas BMW abiertos,
 EDIABAS, contacto y DME. En el coche, TITÁN busca la tensión entre los
 valores en vivo de la DME MS43 (STATUS_UBATT, sin argumentos, cotejado
-con los metadatos del PRG instalado en simulación). La lectura física
-todavía no se ha probado. TITÁN exige JOB_STATUS=OKAY y una medida
+con los metadatos del PRG instalado en simulación). La primera lectura
+real de la MS43 fue el 24/12/2026; ese día la DME dio 0 V, que se descarta. TITÁN exige JOB_STATUS=OKAY y una medida
 entre 6 y 18 V; si llega en mV, primero la convierte a voltios. Una
 respuesta válida de la DME confirma que el contacto está puesto.
 No se usa un valor del adaptador USB.
@@ -60,7 +60,7 @@ tensión medida a mano. TITÁN la reutiliza hasta cerrar el programa o
 desconectar el USB del K+DCAN. En pantalla y en el informe se ve el
 origen: DME o manual. Si cambias de coche sin desconectar el USB,
 cierra y vuelve a abrir TITÁN para registrar otra medición.
-La lectura física pide 12,2 V o más. La programación física sigue
+Leer no exige tensión (decisión del propietario, 24/12/2026). La programación física sigue
 fuera de este cambio.
 
 Los informes de vehículo y de conexión se guardan como HTML y PDF en
