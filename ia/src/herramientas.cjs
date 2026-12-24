@@ -133,6 +133,12 @@ function crearHerramientas({ motor, sesiones, biblioteca, operaciones, seguridad
     return { origen: real ? 'REAL' : 'SIMULADO', operacion: op.id, modulos };
   }
   herramienta('diagnostico', 'scan_modules', 'Lee el coche entero: identificación y averías de todos los módulos. Los que no contestan se devuelven con su motivo.', obj({ modo: MODO, destino: DESTINO }), escanear);
+  herramienta('diagnostico', 'start_full_session', 'Sesión completa del coche en una sola orden: identifica los módulos, lee averías, copia la codificación, lee el mapa de la DME y lo guarda todo con su informe. Solo lee. Tarda minutos: sigue sola; consulta get_full_session.', obj({ mapa: txt('completo (por defecto), mapas (solo la zona de mapas, más rápido) o no', { enum: ['completo', 'mapas', 'no'] }), coche: txt('Nombre para reconocer el coche. Sin bastidor ni matrícula') }), (a, c) => {
+    motor.leerSesion(a, c);
+    return { origen: 'REAL', enMarcha: true, siguientePaso: 'Consulta get_full_session hasta que «activa» sea false.' };
+  });
+  herramienta('diagnostico', 'get_full_session', 'Cómo va la sesión completa: pasos, avisos, error y, al acabar, módulos leídos, informe, mapa y carpeta.', obj(), () => ({ origen: 'REAL', ...motor.sesionCompleta.progreso() }));
+  herramienta('diagnostico', 'cancel_full_session', 'Cancela la sesión completa. Lo que ya se ha leído se guarda.', obj(), () => ({ origen: 'REAL', ...motor.sesionCompleta.cancelar() }));
   herramienta('diagnostico', 'propose_repair_plan', 'Lee las averías (de todo el coche, o de un módulo) y devuelve un plan de reparación ordenado: qué comprobar, qué pieza sospechar y qué pasos piden permiso. Es una interpretación de las averías, no una medida.', obj({ modulo: MODULO, modo: MODO, destino: DESTINO }), async (a, c) => {
     const { modulo, ...resto } = a;
     let leido;

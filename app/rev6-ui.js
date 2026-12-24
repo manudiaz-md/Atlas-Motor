@@ -1479,7 +1479,7 @@ const alias = {
   'primera-lectura': 'conexion',
 };
 function seccionDe(hash, pagina) {
-  if (states.has(hash) || hash === 'inicio') return 'diagnostico';
+  if (states.has(hash) || hash === 'inicio' || hash === 'sesion') return 'diagnostico';
   if (hash === 'resultados') return 'resultados';
   if (hash === 'agente-ia') return 'ia';
   if (hash === 'portada' || hash === 'conexion') return 'inicio';
@@ -1872,5 +1872,16 @@ crearControlMapas({
   confirmar: requestConfirm,
   tarea: showTask,
   clave: key,
+});
+crearControlSesion({
+  byId,
+  post,
+  enviar,
+  node,
+  errText,
+  tarea: showTask,
+  modo: currentMode,
+  alAcabar: aplicarLecturaInforme,
+  ocupar: lock,
 });
 void consultarArranque();
