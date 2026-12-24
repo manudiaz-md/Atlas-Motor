@@ -1081,15 +1081,29 @@ body:has(.agent-hero) .app-sidebar .app-nav {
   border-radius: 12px;
   margin-block: 12px;
 }
+#sesion-pasos,
 #asistente-pasos {
   list-style: none;
   padding: 0;
 }
+#sesion-pasos li p,
 #asistente-pasos li p {
   margin: 8px 0 0;
 }
+#sesion-pasos .chip,
 #asistente-pasos .chip {
   margin-inline-start: 8px;
+}
+
+#sesion-pasos {
+  grid-template-columns: minmax(0, 1fr);
+}
+#sesion-pasos ul {
+  margin: 8px 0 0;
+  padding-inline-start: 20px;
+}
+#sesion .actions {
+  margin-block: 14px;
 }
 
 /* Panel principal: pestañas arriba, opciones a la izquierda y una sola vista. */

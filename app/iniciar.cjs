@@ -28,6 +28,7 @@ const {
 const { crearComponentes } = require('../escritorio/componentes-coche.cjs');
 const { TrabajoError } = require('../escritorio/trabajos-prg.cjs');
 const { crearMapas, MapaError } = require('../escritorio/sesiones-mapas.cjs');
+const { crearSesionCompleta, SesionError } = require('../escritorio/sesion-completa.cjs');
 const { crearActualizador } = require('../escritorio/actualizador.cjs');
 const { crearPlataformaWindows } = require('../escritorio/actualizador-win.cjs');
 const { cargarCredencial } = require('../escritorio/credencial-actualizador.cjs');
@@ -40,6 +41,7 @@ const uiAssets = Object.freeze({
   'app/codificacion-ui.js': 'text/javascript; charset=utf-8',
   'app/componentes-ui.js': 'text/javascript; charset=utf-8',
   'app/mapas-ui.js': 'text/javascript; charset=utf-8',
+  'app/sesion-ui.js': 'text/javascript; charset=utf-8',
   'app/mapas-grafica.js': 'text/javascript; charset=utf-8',
   'app/banco-dme.js': 'text/javascript; charset=utf-8',
   'app/averias-taller.js': 'text/javascript; charset=utf-8',
@@ -194,6 +196,22 @@ function start(options = {}) {
     });
   const reportStore = crearInformes({
     root: path.join(options.root || projectRoot, 'informes'),
+    clock: options.clock || Date.now,
+  });
+  const sesionCompleta = crearSesionCompleta({
+    root: options.root || projectRoot,
+    catalogo: publicCatalog(),
+    ejecutar: async (solicitud) => {
+      const r = await workshop.action(solicitud);
+      if (identificaDme(solicitud) && r?.identidad) ultimaDme = 'respuesta';
+      return r;
+    },
+    informes: {
+      vehiculo: (datos) => registrarInformes(reportStore.vehiculo(datos)),
+      leer: reportStore.leer,
+    },
+    codificacion,
+    mapas,
     clock: options.clock || Date.now,
   });
   const informesDeSesion = new Set();
@@ -732,6 +750,44 @@ function start(options = {}) {
         : send(500, { error: 'No se completó el trabajo con el mapa.' });
     }
   }
+  /* Sesión completa: tarda minutos, así que contesta al momento y se pregunta por el avance. */
+  async function empezarSesion({ mapa, coche }, send) {
+    await esperarTurno();
+    if (busy) return send(409, { error: 'Operación en curso.' });
+    busy = true;
+    let enMarcha = false;
+    try {
+      const e = await estadoConexion({ destino: 'coche' });
+      if (!e.k) return send(503, { error: 'No se detecta el cable. Enchúfalo al PC.' });
+      if (!e.ok) return send(503, { error: 'EDIABAS no está listo. Pulsa «Revisar conexión».' });
+      if (e.contacto === false) return send(409, { error: 'Pon el contacto, sin arrancar.' });
+      const fin = sesionCompleta.iniciar({ mapa, coche });
+      enMarcha = true;
+      void fin.finally(() => {
+        busy = false;
+      });
+      return send(202, sesionCompleta.progreso());
+    } finally {
+      if (!enMarcha) busy = false;
+    }
+  }
+  async function gestionarSesion(req, send, len) {
+    if (agent) return send(403, { error: 'La sesión completa lee el coche real.' });
+    try {
+      const body = await parseBody(req, len);
+      if (!body || typeof body !== 'object' || Array.isArray(body))
+        return send(400, { error: 'Solicitud no válida.' });
+      if (req.url === '/sesion/empezar') return await empezarSesion(body, send);
+      return send(
+        200,
+        req.url === '/sesion/cancelar' ? sesionCompleta.cancelar() : sesionCompleta.progreso(),
+      );
+    } catch (e) {
+      return e instanceof SesionError
+        ? send(e.status, { error: e.message })
+        : send(500, { error: 'No se pudo empezar la sesión.' });
+    }
+  }
   /* El archivo llega tal cual; el nombre y el coche, en cabeceras, solo para identificar la sesión. */
   async function abrirMapa(req, send) {
     if (
@@ -942,6 +998,9 @@ function start(options = {}) {
       Object.keys(rutasCodificacion).map((ruta) => [ruta, gestionarCodificacion]),
     ),
     '/componentes/lista': gestionarComponentes,
+    '/sesion/empezar': gestionarSesion,
+    '/sesion/progreso': gestionarSesion,
+    '/sesion/cancelar': gestionarSesion,
     '/componentes/probar': gestionarComponentes,
     ...Object.fromEntries(
       [...Object.keys(rutasMapas), '/mapas/archivo'].map((ruta) => [ruta, gestionarMapas]),

@@ -121,6 +121,7 @@ Source: "{#Staging}\escritorio\copias-ncs.cjs"; DestDir: "{app}\escritorio"; Fla
 Source: "{#Staging}\escritorio\bridge.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\app\browser.cjs"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\cables.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
+Source: "{#Staging}\escritorio\sesion-completa.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\preparar-cable.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\preparar-cable.ps1"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\catalogo-e46.json"; DestDir: "{app}\escritorio"; Flags: ignoreversion
@@ -174,6 +175,7 @@ Source: "{#Staging}\paginas\prevuelo.js"; DestDir: "{app}\paginas"; Flags: ignor
 Source: "{#Staging}\app\averias-taller.js"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "{#Staging}\app\plan-reparacion.js"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "{#Staging}\app\componentes-ui.js"; DestDir: "{app}\app"; Flags: ignoreversion
+Source: "{#Staging}\app\sesion-ui.js"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "{#Staging}\app\codificacion-ui.js"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "{#Staging}\app\rev6-ui.js"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "{#Staging}\app\banco-dme.js"; DestDir: "{app}\app"; Flags: ignoreversion

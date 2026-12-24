@@ -23,6 +23,9 @@ Generado desde el registro de TITÁN. Esquemas completos en `/openapi.json`.
 |---|---|---|
 | `identify_vehicle` | modo, destino | Identifica el vehículo a través de la DME (módulo motor). No devuelve el bastidor. |
 | `scan_modules` | modo, destino | Lee el coche entero: identificación y averías de todos los módulos. Los que no contestan se devuelven con su motivo. |
+| `start_full_session` | mapa, coche | Sesión completa del coche en una sola orden: identifica los módulos, lee averías, copia la codificación, lee el mapa de la DME y lo guarda todo con su informe. Solo lee. Tarda minutos: sigue sola; consulta get_full_session. |
+| `get_full_session` | — | Cómo va la sesión completa: pasos, avisos, error y, al acabar, módulos leídos, informe, mapa y carpeta. |
+| `cancel_full_session` | — | Cancela la sesión completa. Lo que ya se ha leído se guarda. |
 | `propose_repair_plan` | modulo, modo, destino | Lee las averías (de todo el coche, o de un módulo) y devuelve un plan de reparación ordenado: qué comprobar, qué pieza sospechar y qué pasos piden permiso. Es una interpretación de las averías, no una medida. |
 | `identify_module` | **modulo**, modo, destino | Identifica un módulo y guarda su copia automática. |
 | `read_faults` | **modulo**, modo, destino | Lee las averías de un módulo, con texto original y traducción orientativa. |

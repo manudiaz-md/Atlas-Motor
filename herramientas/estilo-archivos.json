@@ -19,6 +19,8 @@
   "escritorio/almacen-rev6.cjs",
   "escritorio/bridge.cjs",
   "escritorio/cables.cjs",
+  "escritorio/sesion-completa.cjs",
+  "app/sesion-ui.js",
   "escritorio/preparar-cable.cjs",
   "escritorio/catalogo-rev6.cjs",
   "escritorio/codificacion-coche.cjs",

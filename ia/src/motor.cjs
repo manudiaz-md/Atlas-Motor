@@ -1,5 +1,6 @@
 'use strict';
 // Fachada del motor de TITÁN. No sustituye las reglas del taller: las usa.
+const path = require('node:path');
 const { rutas, fallar, noDisponible } = require('./base.cjs');
 const bridge = require('../../escritorio/bridge.cjs');
 const { modules, publicCatalog, trabajosBmw } = require('../../escritorio/catalogo-rev6.cjs');
@@ -9,6 +10,8 @@ const { demoActions } = require('../../escritorio/simulacion-rev6.cjs');
 const { isWrite } = require('../../escritorio/seguridad-e46.cjs');
 const { crearCodificacionCoche } = require('../../escritorio/codificacion-coche.cjs');
 const { crearMapas } = require('../../escritorio/sesiones-mapas.cjs');
+const { crearSesionCompleta } = require('../../escritorio/sesion-completa.cjs');
+const { crearInformes } = require('../../escritorio/informes.cjs');
 const trabajosPrg = require('../../escritorio/trabajos-prg.cjs');
 const { crearComponentes } = require('../../escritorio/componentes-coche.cjs');
 const { motivoSinDatos } = require('../../escritorio/lsz-lectura.cjs');
@@ -149,6 +152,22 @@ function crearMotor({
     enCola(() => mapas.leerCoche(pedido)).catch(() => {});
   }
 
+  const sesionCompleta = crearSesionCompleta({
+    root: datos,
+    clock,
+    catalogo: publicCatalog(),
+    ejecutar: (solicitud) => taller.action(solicitud),
+    informes: crearInformes({ root: path.join(datos, 'informes'), clock }),
+    codificacion,
+    mapas,
+  });
+  function leerSesion(pedido, cliente) {
+    puedeLeer(cliente);
+    if (sesionCompleta.progreso().activa || mapas.progreso().activa)
+      fallar('Ya hay una lectura en marcha.', 'ocupado', 409);
+    enCola(() => sesionCompleta.iniciar(pedido)).catch(() => {});
+  }
+
   const lanzarTrabajo = conEspera(runTrabajo || directo('runTrabajo'));
   const componentes = crearComponentes({ run: lanzarTrabajo });
   const probarComponente = (pedido) =>
@@ -238,6 +257,8 @@ function crearMotor({
     grabarCodificacion,
     mapas,
     leerMapa,
+    sesionCompleta,
+    leerSesion,
     puedeLeer,
     trabajosPrg,
     ejecutarTrabajo,
