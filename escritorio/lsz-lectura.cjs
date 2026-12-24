@@ -44,7 +44,18 @@ function validarContadores(data) {
     return null;
   return { porBloque, graves };
 }
+function motivoSinDatos(d) {
+  if (d?.exit === 2) return 'No se detecta el cable K+DCAN en el puerto configurado.';
+  if (d?.exit === 3)
+    return 'Otro programa está usando el cable. Cierra INPA, Tool32, NCS Expert y WinKFP y repite.';
+  // 19 es IFH-0009: la centralita no contesta.
+  if (d?.exit === 5 || (d?.exit === 6 && d.error === 19))
+    return 'La centralita no responde. Revisa el contacto, el conector OBD y el interruptor del cable.';
+  return null;
+}
 function estadoFallo(data) {
+  const motivo = motivoSinDatos(data);
+  if (motivo) return { error: motivo, retry: false };
   if (data?.exit === 11)
     return {
       error: 'EDIABAS ' + (Number.isInteger(data.error) ? data.error : 'sin código'),
@@ -88,6 +99,7 @@ module.exports = {
   varianteRespuesta,
   validarContadores,
   estadoFallo,
+  motivoSinDatos,
   huellaGrupo: sgbd.grupos[grupo + '.grp'],
   huellaVariante: (v) => (variantes.includes(v) ? sgbd.variantes[v] : null),
 };

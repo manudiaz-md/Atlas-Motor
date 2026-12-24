@@ -74,7 +74,7 @@ test('los cuatro SGBD se resuelven desde su nombre de grupo en simulación, nunc
     }
   }
 });
-test('rechaza variante ajena, huella alterada, ruta arbitraria, modo físico y escritura', async () => {
+test('rechaza variante ajena, huella alterada, ruta arbitraria y escritura', async () => {
   const wiring = { confort: ['d_zke_gm', 'LSZ'], luces: ['d_00d0', 'ZKE5'] };
   for (const [k, [grupo, variante]] of Object.entries(wiring)) {
     const wrong = crearResolutorSimulado({ [grupo]: variante });
@@ -89,17 +89,6 @@ test('rechaza variante ajena, huella alterada, ruta arbitraria, modo físico y e
       /grupo simulado/,
     );
     assert.equal(await good('C:\\EDIABAS\\ECU\\' + grupo + '.grp'), null);
-    const fakePhysical = {
-      ...modules,
-      [k]: {
-        ...modules[k],
-        acciones: { identificar: { id: 'identificar', tipo: 'lectura', trabajo: 'IDENT' } },
-      },
-    };
-    await assert.rejects(
-      taller({ catalog: fakePhysical }).action(req(k, 'identificar', 'fisico')),
-      /solo está habilitado/,
-    );
     await assert.rejects(taller().action(req(k, 'borrar-averias')), /pendiente de ficha/);
     assert.throws(() => physicalAction(k, 'identificar'), /pendiente de ficha/);
   }
@@ -136,7 +125,12 @@ test('GM5: las fechas por semana/año se mantienen ausentes si son incompletas o
   );
 });
 test('panel HTTP: IDENT luces y lectura GM5 por su ruta habitual son simulados, el navegador no envía SGBD', async (t) => {
-  const server = iniciar({ store: store(), runCatalog: noBridge, readState: noBridge });
+  const server = iniciar({
+    store: store(),
+    runCatalog: noBridge,
+    readState: noBridge,
+    runGrupo: async () => ({ exit: 2 }),
+  });
   if (!server.listening) await once(server, 'listening');
   t.after(() => server.close());
   const url = 'http://127.0.0.1:' + server.address().port;
@@ -151,15 +145,7 @@ test('panel HTTP: IDENT luces y lectura GM5 por su ruta habitual son simulados, 
       acciones.map((a) => a.id),
       permitidas,
     );
-    assert.ok(
-      acciones.every(
-        (a) =>
-          a.demo &&
-          (id === 'luces' && a.id === 'leer-averias'
-            ? a.fisico && !a.soloSimulacion
-            : a.soloSimulacion && a.fisico === false),
-      ),
-    );
+    assert.ok(acciones.every((a) => a.fisico && !a.soloSimulacion));
   }
   const key = html.match(/data-session="([a-f0-9]{64})"/)?.[1] ?? html.match(/[a-f0-9]{64}/)?.[0];
   const post = async (data) => {
@@ -178,8 +164,8 @@ test('panel HTTP: IDENT luces y lectura GM5 por su ruta habitual son simulados, 
   assert.deepEqual(gm5.metaAverias, { semana: 5, ano: 2024 });
   assert.equal((await post({ ...req('luces', 'identificar'), sgbd: 'LSZ_2' })).status, 400);
   for (const modulo of ['luces', 'confort']) {
-    const bloqueada = await post(req(modulo, 'identificar', 'fisico'));
-    assert.equal(bloqueada.status, 403);
-    assert.match(bloqueada.error, /solo admiten simulación/);
+    const sinCable = await post(req(modulo, 'identificar', 'fisico'));
+    assert.equal(sinCable.status, 502);
+    assert.match(sinCable.error, /No se detecta el cable/);
   }
 });

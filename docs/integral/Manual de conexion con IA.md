@@ -3,7 +3,7 @@
 Todo es local y sin cuotas de TITÁN. La suscripción o el modelo de IA los pone cada cliente.
 
 ## Primero: tu PIN
-Abre **Centro de control IA** y elige un PIN de 6 a 12 cifras. Es lo único que autoriza una escritura en el
+Abre **Centro de control IA** y elige un PIN de 4 cifras. Es lo único que autoriza una escritura en el
 vehículo. No lo escribas en un chat ni lo guardes en una carpeta a la que la IA tenga acceso.
 
 ## Claude Desktop y otros clientes stdio

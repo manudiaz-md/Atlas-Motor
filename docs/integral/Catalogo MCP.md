@@ -22,11 +22,12 @@ Generado desde el registro de TITÁN. Esquemas completos en `/openapi.json`.
 | Herramienta | Parámetros | Descripción |
 |---|---|---|
 | `identify_vehicle` | modo, destino | Identifica el vehículo a través de la DME (módulo motor). No devuelve el bastidor. |
-| `scan_modules` | modo, destino | Recorre todos los módulos: identificación y averías de los que tienen lectura disponible. Úsala para leer todas las averías de una vez. Los demás se informan como pendientes. |
+| `scan_modules` | modo, destino | Lee el coche entero: identificación y averías de todos los módulos. Los que no contestan se devuelven con su motivo. |
+| `propose_repair_plan` | modulo, modo, destino | Lee las averías (de todo el coche, o de un módulo) y devuelve un plan de reparación ordenado: qué comprobar, qué pieza sospechar y qué pasos piden permiso. Es una interpretación de las averías, no una medida. |
 | `identify_module` | **modulo**, modo, destino | Identifica un módulo y guarda su copia automática. |
 | `read_faults` | **modulo**, modo, destino | Lee las averías de un módulo, con texto original y traducción orientativa. |
 | `read_live_data` | **modulo**, modo, destino | Lee una muestra de parámetros en directo. |
-| `list_available_jobs` | **modulo** | Trabajos EDIABAS que TITÁN puede ejecutar (solo los contrastados con su ficha). |
+| `list_available_jobs` | **modulo** | Trabajos con herramienta propia (identificar, averías, datos, borrados). La lista completa del módulo está en list_ecu_jobs. |
 | `start_recording` | modulo, modo, destino, intervaloSegundos, duracionMaximaSegundos, notas | Empieza a grabar identificación, averías y datos en directo, en segundo plano. Sin «modulo» graba el motor. Acaba sola al llegar a la duración máxima (600 s por defecto) o con stop_recording. |
 | `stop_recording` | sesion | Detiene la grabación en curso. |
 | `get_recording` | **sesion**, desde, cuantas, originales | Devuelve una sesión grabada por tramos. |
@@ -34,16 +35,21 @@ Generado desde el registro de TITÁN. Esquemas completos en `/openapi.json`.
 | `export_recording` | **sesion**, formato | Exporta una sesión a CSV o JSON. |
 | `compare_diagnostics` | **sesionA**, **sesionB** | Compara dos sesiones (antes y después). |
 | `generate_diagnostic_report` | **sesion**, observaciones | Genera un informe en Markdown de una sesión grabada. |
-| `prepare_clear_faults` | **modulo**, modo, destino | Guarda las averías y PIDE autorización al propietario para borrarlas. No borra nada por sí misma. |
-| `prepare_actuator_test` | — | NO DISPONIBLE: No hay trabajos de actuador contrastados con la ficha de un PRG en el catálogo. |
+| `prepare_clear_faults` | **modulo**, modo, destino | Guarda las averías y PIDE permiso al propietario para borrarlas. No borra nada por sí misma. |
+| `prepare_clear_adaptations` | **adaptacion**, modo, destino | PIDE permiso al propietario para borrar valores aprendidos por la DME. La MS42 (323Ci) solo admite «todas». No borra nada por sí misma. |
+| `list_ecu_jobs` | **modulo**, fichero, buscar, clase, detalle | Todo lo que se puede leer, probar o ajustar en un módulo, sacado de su fichero de BMW (no necesita el coche). Clases: lectura (libre), actuador y ajuste (piden permiso), graba (tiene su propia herramienta) y protegido (TITÁN no lo hace). Los textos son los originales de BMW, en alemán: tradúcelos al usuario. |
+| `list_ecu_components` | **modulo**, fichero | Nombres de componentes, entradas y salidas que admite un módulo como argumento (por ejemplo «ORT» en STEUERN_DIGITAL). No necesita el coche. |
+| `run_ecu_read` | **modulo**, **trabajo**, argumentos, fichero, destino | Ejecuta en el coche cualquier trabajo de clase «lectura» de un módulo y devuelve sus resultados. No pide permiso: solo lee. |
+| `prepare_actuator_test` | **modulo**, **trabajo**, argumentos, fichero, destino | PIDE permiso al propietario para mover un actuador (ventilador, inyector, ventanilla, luz, aguja…) o hacer un ajuste de taller (poner a cero el servicio, calibrar sensores del DSC). No ejecuta nada por sí misma. Sigue activo hasta pedir DIAGNOSE_ENDE: si la prueba está en list_component_tests, usa prepare_component_test, que se para sola. |
+| `list_component_tests` | **modulo**, fichero | Pruebas de componentes ya preparadas en castellano: luces, ventanillas, cierre, agujas, clima, ventilador, bomba, inyectores, cortar cilindros, poner a cero el servicio y calibrar sensores. Si no indicas el fichero, identifica el módulo del coche. |
+| `prepare_component_test` | **modulo**, **prueba**, opcion, fichero | PIDE permiso al propietario para una prueba de list_component_tests. Al aprobarla se mueve unos segundos y se para sola. Prefiérela a prepare_actuator_test. |
 
 ## copias
 
 | Herramienta | Parámetros | Descripción |
 |---|---|---|
-| `backup_module` | **modulo**, modo, destino | Lee identificación y averías y guarda una copia de diagnóstico (no es copia de codificación ni de firmware). Para conservar la codificación: exporta la traza FSW_PSW con NCS Expert e impórtala con import_file. |
+| `backup_module` | **modulo**, modo, destino | Lee identificación y averías y guarda una copia de diagnóstico (no es copia de codificación ni de firmware). Para la codificación usa read_car_coding y para los mapas read_car_map: cada una guarda su copia. |
 | `read_coding` | **archivo**, **modulo** | Lee una traza de codificación FSW_PSW ya exportada por NCS Expert e importada en la biblioteca. |
-| `read_firmware` | — | NO DISPONIBLE: TITÁN no lee memoria de centralitas: no hay un procedimiento verificado. |
 | `read_eeprom` | — | NO DISPONIBLE: TITÁN no lee EEPROM: no hay un procedimiento verificado. |
 | `list_backups` | — | Copias guardadas por TITÁN y archivos de la biblioteca. |
 | `verify_backup` | **copia** | Comprueba la huella de una copia o de un archivo de la biblioteca. |
@@ -61,15 +67,17 @@ Generado desde el registro de TITÁN. Esquemas completos en `/openapi.json`.
 | Herramienta | Parámetros | Descripción |
 |---|---|---|
 | `get_coding_parameters` | **archivo**, **modulo** | Opciones presentes en una traza, con traducción orientativa. |
-| `decode_coding` | — | NO DISPONIBLE: Decodificar bytes de codificación requiere los SP-Daten E46, que no están instalados. |
+| `read_car_coding` | **modulo**, buscar, todas | Lee del coche la codificación de un módulo, la guarda como copia y la explica en español: cada opción con su valor y las alternativas posibles. Sustituye a NCS Expert. |
+| `prepare_car_coding` | **modulo**, **cambios** | Prepara cambios de codificación sobre la última lectura de read_car_coding y PIDE permiso al propietario. Al aprobarse, TITÁN graba, vuelve a leer y comprueba. |
+| `prepare_coding_restore` | **modulo**, **copia** | PIDE permiso para dejar un módulo como estaba en una copia de codificación anterior («copias» de read_car_coding). Lee antes el módulo. |
 | `compare_coding` | **a**, **b**, **modulo** | Compara dos trazas FSW_PSW del mismo módulo. |
-| `get_factory_coding_reference` | — | NO DISPONIBLE: No hay referencia de fábrica sin SP-Daten y la orden de vehículo. Importa una traza original para comparar. |
+| `get_factory_coding_reference` | — | NO DISPONIBLE: Falta la orden de fabricación del vehículo para saber cómo salió de fábrica. Compara con una copia anterior. |
 | `interpret_hex_values` | **hex** | Convierte hexadecimal a números, binario y ASCII de forma determinista. |
-| `prepare_coding` | **archivo**, **modulo**, **cambios** | Prepara cambios sobre una traza original y los muestra. No escribe en el vehículo. |
-| `generate_man_file` | **archivo**, **modulo**, **cambios** | Genera un FSW_PSW.MAN para revisarlo en NCS Expert. |
+| `prepare_coding` | **archivo**, **modulo**, **cambios** | Prepara cambios sobre una traza de archivo y los muestra. Para el coche usa prepare_car_coding. |
+| `generate_man_file` | **archivo**, **modulo**, **cambios** | Genera un FSW_PSW.MAN desde una traza de archivo, para quien siga usando NCS Expert. Para el coche usa prepare_car_coding. |
 | `validate_coding` | **archivo**, **modulo**, **cambios** | Comprueba que los cambios existen en la traza original. No valida contra SP-Daten. |
 | `simulate_coding` | **archivo**, **modulo**, **cambios** | Muestra todas las opciones de la traza antes y después de los cambios, sin tocar el vehículo. |
-| `simulate_temperature_curve` | **original**, **propuesta**, equivalencias | Prepara y simula una curva de la aguja de temperatura frente a la original. No se guarda ni se aplica al cuadro. Solo da hexadecimal si aportas equivalencias contrastadas con los SP-Daten; TITÁN no las tiene. |
+| `simulate_temperature_curve` | **original**, **propuesta**, equivalencias | Prepara y simula una curva de la aguja de temperatura frente a la original. No se guarda ni se aplica al cuadro. Solo da hexadecimal si aportas equivalencias contrastadas. |
 
 ## firmware
 
@@ -78,13 +86,31 @@ Generado desde el registro de TITÁN. Esquemas completos en `/openapi.json`.
 | `analyze_bin` | **archivo** | Tamaño, huella e identificación de un BIN. |
 | `compare_bin` | **a**, **b** | Compara dos BIN por regiones. |
 | `identify_firmware` | **archivo** | Familia y versión base MS42/MS43. |
-| `list_known_maps` | — | NO DISPONIBLE: TITÁN no incluye definiciones XDF. Ábrelas en la sección de mapas de la aplicación. |
 | `calculate_checksum` | **archivo** | Calcula los checksums verificados (solo DME MS430069 completa). No incluye el de arranque. |
 | `verify_checksum` | **archivo** | Comprueba los checksums verificados (solo DME MS430069 completa). |
 | `correct_checksum` | **archivo** | Crea una copia con esos cuatro checksums corregidos. El original no cambia. No la hace apta para programar. |
 | `validate_calibration` | **archivo** | Comprueba estructura e integridad. No valida rangos de mapas ni seguridad de la calibración. |
-| `prepare_flash` | — | NO DISPONIBLE: TITÁN no programa centralitas: no hay un procedimiento verificado. |
+| `prepare_flash` | — | NO DISPONIBLE: TITÁN prepara el archivo del mapa, pero no lo graba en la DME: se graba con MS4X Flasher. |
 | `simulate_flash` | — | NO DISPONIBLE: No hay simulador de programación fiable. |
+
+## mapas
+
+| Herramienta | Parámetros | Descripción |
+|---|---|---|
+| `read_car_map` | **familia**, completo, coche | Lee del coche los mapas de la DME y los guarda como sesión nueva. Tarda varios minutos: empieza y sigue sola; consulta get_map_reading. MS42 = 323Ci y M52TU; MS43 = 330Ci y M54. |
+| `get_map_reading` | — | Cómo va la lectura de mapas: porcentaje, segundos que quedan, error o sesión creada. |
+| `cancel_map_reading` | — | Para la lectura de mapas en marcha. |
+| `list_map_sessions` | — | Sesiones de mapas guardadas, cada una con su original y sus propuestas, y estado de la copia en Drive. |
+| `get_map_session` | **sesion** | Datos de una sesión y sus propuestas guardadas. |
+| `open_map_file` | **archivo**, coche | Abre como sesión nueva un BIN de MS42 o MS43 que ya está en la biblioteca (ver import_file). |
+| `list_maps` | **sesion**, buscar, todas | Tablas del mapa con su nombre y explicación en español. Sin «buscar» ni «todas» da las importantes. |
+| `get_map` | **sesion**, **tabla**, propuesta | Valores de una tabla con sus ejes y unidades; con «propuesta» devuelve también los valores propuestos. |
+| `get_map_options` | **sesion** | Qué se puede pedir para este mapa: objetivos de rendimiento, niveles de petardeo, salida lanzada y opciones de MS4X, con el motivo de lo que no está disponible. |
+| `preview_map_changes` | **sesion**, **pedido**, tabla | Calcula un pedido sin guardar nada: qué tablas cambian, por qué, avisos y una tabla comparada. |
+| `propose_map` | **sesion**, **pedido**, notas | Guarda el pedido como propuesta numerada, con su BIN nuevo junto al original. No graba nada en el coche. |
+| `check_ms4x_updates` | — | Mira en internet si MS4X ha publicado definiciones u opciones nuevas. |
+| `update_ms4x` | — | Trae las definiciones y opciones nuevas de MS4X y las usa desde ahora. No cambia los mapas guardados. |
+| `sync_drive` | — | Copia ahora las sesiones en la carpeta de Google Drive del PC. |
 
 ## simulacion
 

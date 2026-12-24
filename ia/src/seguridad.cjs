@@ -15,6 +15,7 @@ function crearSeguridad(dirIa, { clock = Date.now, registro } = {}) {
   const fLocal = path.join(dirIa, 'token-local');
   const solicitudes = new Map();
   let fallosPin = 0,
+    bloqueos = 0,
     bloqueadoHasta = 0;
 
   const clientes = () => leerJson(fClientes, []);
@@ -72,8 +73,12 @@ function crearSeguridad(dirIa, { clock = Date.now, registro } = {}) {
 
   function definirPin(pin) {
     if (tienePin()) fallar('El PIN ya está definido.', 'pin', 409);
-    if (typeof pin !== 'string' || !/^\d{6,12}$/.test(pin))
-      fallar('El PIN debe tener de 6 a 12 cifras.', 'pin');
+    guardarPin(pin);
+  }
+
+  function guardarPin(pin) {
+    if (typeof pin !== 'string' || !/^\d{4}$/.test(pin))
+      fallar('El PIN debe tener 4 cifras.', 'pin');
     const sal = randomBytes(16);
     escribirJson(fPin, {
       sal: sal.toString('hex'),
@@ -85,7 +90,7 @@ function crearSeguridad(dirIa, { clock = Date.now, registro } = {}) {
   function comprobarPin(pin) {
     const p = leerJson(fPin, null);
     if (!p) fallar('Define primero el PIN del propietario en el Centro de control IA.', 'pin', 409);
-    if (clock() < bloqueadoHasta) fallar('Demasiados intentos. Espera un minuto.', 'pin', 429);
+    if (clock() < bloqueadoHasta) fallar('Demasiados intentos. Espera unos minutos y vuelve a probar.', 'pin', 429);
     const ok =
       typeof pin === 'string' &&
       timingSafeEqual(
@@ -94,13 +99,19 @@ function crearSeguridad(dirIa, { clock = Date.now, registro } = {}) {
       );
     if (!ok) {
       if (++fallosPin >= 5) {
-        bloqueadoHasta = clock() + 60000;
+        // Con 4 cifras, cada bloqueo dura el doble que el anterior.
+        bloqueadoHasta = clock() + 60000 * 2 ** Math.min(bloqueos++, 10);
         fallosPin = 0;
       }
       registro?.anotar({ tipo: 'pin_rechazado' });
       fallar('PIN incorrecto.', 'pin', 403);
     }
-    fallosPin = 0;
+    fallosPin = bloqueos = 0;
+  }
+
+  function cambiarPin(actual, nuevo) {
+    comprobarPin(actual);
+    guardarPin(nuevo);
   }
 
   /* La autorización queda ligada a módulo, operación, destino y huella del contenido preparado. */
@@ -139,7 +150,7 @@ function crearSeguridad(dirIa, { clock = Date.now, registro } = {}) {
     return s ? publica(caducar(s)) : null;
   }
 
-  async function resolver(id, { pin, aprobar, huella, cargador }) {
+  async function resolver(id, { pin, aprobar, huella }) {
     const s = solicitudes.get(id);
     if (!s) fallar('Solicitud desconocida.', 'no_encontrado', 404);
     if (caducar(s).estado !== 'pendiente') fallar('La solicitud ya no está pendiente.', 'estado', 409);
@@ -154,7 +165,7 @@ function crearSeguridad(dirIa, { clock = Date.now, registro } = {}) {
     s.estado = 'ejecutando';
     registro?.anotar({ tipo: 'autorizacion_aprobada', id, huella });
     try {
-      s.resultado = await s.ejecutar({ cargador: cargador === true });
+      s.resultado = await s.ejecutar();
       s.estado = 'ejecutada';
     } catch (e) {
       s.estado = 'fallida';
@@ -173,6 +184,7 @@ function crearSeguridad(dirIa, { clock = Date.now, registro } = {}) {
     tienePin,
     definirPin,
     comprobarPin,
+    cambiarPin,
     solicitar,
     solicitud,
     listarSolicitudes,

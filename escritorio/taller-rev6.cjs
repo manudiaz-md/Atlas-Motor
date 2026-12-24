@@ -1,7 +1,6 @@
 'use strict';
 const { randomUUID } = require('node:crypto');
 const volt = require('./voltaje.cjs');
-const { condicionesEscritura } = require('./condiciones-escritura.cjs');
 const gl = require('./glosario-de.json');
 const { demoActions, demoJob } = require('./simulacion-rev6.cjs');
 const {
@@ -11,6 +10,10 @@ const {
   metaAveriasGrupo,
 } = require('./grupos-simulados.cjs');
 const lsz = require('./lsz-lectura.cjs');
+const { motivoSinDatos } = lsz;
+const { dmePorHardware, TRABAJOS_MS42 } = require('./dme-motor.cjs');
+const { trabajosBmw } = require('./catalogo-rev6.cjs');
+const porGrupo = (d) => ['grupo-simulado', 'grupo-ediabas'].includes(d.variantSource);
 const { matchPolicy, isWrite, unimplementedPhysical } = require('./seguridad-e46.cjs');
 const SEP = 'traducción orientativa';
 const terms = Object.entries(gl.terminos).sort((a, b) => b[0].length - a[0].length);
@@ -79,15 +82,6 @@ const decimal = (v, len) =>
   v.length <= len &&
   /^\d+$/.test(v) &&
   v === v.match(/^\d+/)?.[0];
-function motivoSinDatos(d) {
-  if (d?.exit === 2) return 'No se detecta el cable K+DCAN en el puerto configurado.';
-  if (d?.exit === 3)
-    return 'Otro programa está usando el cable. Cierra INPA, Tool32, NCS Expert y WinKFP y repite.';
-  // 19 es IFH-0009: la centralita no contesta.
-  if (d?.exit === 5 || (d?.exit === 6 && d.error === 19))
-    return 'La centralita no responde. Revisa el contacto, el conector OBD y el interruptor del cable.';
-  return null;
-}
 function payload(job, input) {
   const data = scrub(input);
   if (
@@ -152,14 +146,22 @@ function faults(data, sinContador = false) {
   )
     refuse('El contador de averías no coincide con los resultados.', 502);
   return entries.map(({ campos: f }) => {
-    if (!decimal(f.F_ORT_NR, 5) || typeof f.F_ORT_TEXT !== 'string' || !f.F_ORT_TEXT.trim())
-      refuse('Falta el código o texto de una avería.', 502);
+    if (!decimal(f.F_ORT_NR, 5) && !/^[0-9A-F]{1,6}$/i.test(f.F_ORT_NR ?? ''))
+      refuse('Falta el código de una avería.', 502);
+    // Una avería sin texto se enseña con su código: no se descarta la lectura entera.
+    const texto =
+      typeof f.F_ORT_TEXT === 'string' && f.F_ORT_TEXT.trim() ? f.F_ORT_TEXT : 'Sin texto de BMW';
     return {
       codigo: f.F_ORT_NR,
-      texto: f.F_ORT_TEXT,
-      orientativa: orientativa(f.F_ORT_TEXT),
+      texto,
+      orientativa: orientativa(texto),
       frecuencia: decimal(f.F_HFK, 4) ? Number(f.F_HFK) : null,
-      tipo: Array.from({ length: 8 }, (_, i) => f['F_ART' + (i + 1) + '_TEXT'])
+      // El DSC MK60 no usa F_ART: da el síntoma y si está presente en campos propios.
+      tipo: [
+        ...Array.from({ length: 8 }, (_, i) => f['F_ART' + (i + 1) + '_TEXT']),
+        f.F_SYMPTOM_TEXT,
+        f.F_VORHANDEN_TEXT,
+      ]
         .filter((x) => typeof x === 'string' && x && !/^-+$/.test(x.trim()))
         .join(' · '),
     };
@@ -270,6 +272,7 @@ function makeWorkshop({
   clock = Date.now,
   resolverGrupoSimulado = crearResolutorSimulado(),
   runLsz = require('./ediabas-rev6.cjs').runLsz,
+  runGrupo = require('./ediabas-rev6.cjs').runGrupo,
   copiaRestaurable = () => false,
 }) {
   const sesion = randomUUID(),
@@ -281,6 +284,8 @@ function makeWorkshop({
     if (!states.has(key))
       states.set(key, {
         borradas: false,
+        sgbd: null,
+        dmeMirada: false,
         samples: null,
         times: [],
         identidad: null,
@@ -317,7 +322,10 @@ function makeWorkshop({
   function stamp() {
     return new Date(clock()).toISOString();
   }
+  /* Fichero de la centralita: el que indicó su hardware o, sin ese dato, el del catálogo. */
+  const sgbdDe = (r, m, s) => (r.modo === 'fisico' && s.sgbd) || m.sgbd;
   async function execute(m, a, r, s) {
+    const sgbd = sgbdDe(r, m, s);
     if (!a) refuse('Trabajo fuera del catálogo: pendiente de ficha.');
     if (r.modo === 'fisico' && !matchPolicy(m.id, a))
       refuse('Este módulo no admite ese trabajo en TITÁN.', 403);
@@ -326,7 +334,7 @@ function makeWorkshop({
       fecha: stamp(),
       modo: r.modo,
       modulo: m.id,
-      variante: s.variante ?? m.sgbd ?? null,
+      variante: (r.modo === 'fisico' ? sgbd : (s.variante ?? sgbd)) ?? null,
       trabajo: job,
       destino: r.destino,
       archivo: null,
@@ -346,17 +354,28 @@ function makeWorkshop({
                 varianteAnterior: s.variante,
               })
             : synthetic(m, a, s, clock())
-          : await runCatalog(m.id, a.id);
+          : !m.sgbd
+            ? await runGrupo(m.id, a.id)
+            : await runCatalog(m.id, a.id, ...(sgbd === m.sgbd ? [] : [sgbd]));
       if (r.modo === 'demo' && esGrupoSimulado(m.id) && !result)
         refuse('No se pudo resolver una variante autorizada del grupo simulado.', 502);
       const motivo = r.modo === 'fisico' ? motivoSinDatos(result) : null;
-      if (motivo) refuse(motivo, 502, String(result.error ?? result.exit));
-      if (r.modo === 'fisico' && (result?.origin === 'sintetico' || result?.unit !== m.sgbd))
+      if (motivo) {
+        // Pueden haber cambiado de coche: la próxima lectura vuelve a preguntar qué DME es.
+        s.sgbd = null;
+        s.dmeMirada = false;
+        refuse(motivo, 502, String(result.error ?? result.exit));
+      }
+      if (r.modo === 'fisico' && !m.sgbd) {
+        if (result?.origin === 'sintetico') refuse('La respuesta no procede del coche.', 502);
+        if (result?.exit === 0 && !m.variantes.some((v) => v.sgbd === result.resolvedVariant))
+          refuse('El coche lleva una variante de este módulo que TITÁN no reconoce.', 502);
+      } else if (r.modo === 'fisico' && (result?.origin === 'sintetico' || result?.unit !== sgbd))
         refuse('El módulo de la respuesta no coincide con el catálogo.', 502);
       result = payload(job, result);
       for (const set of result.rows) {
         const variant = set.campos.VARIANTE;
-        if (r.modo === 'fisico' && variant && variant !== m.sgbd)
+        if (r.modo === 'fisico' && m.sgbd && variant && variant.toUpperCase() !== sgbd)
           refuse('La variante indicada no coincide con el catálogo.', 502, String(variant));
       }
     } catch (e) {
@@ -366,6 +385,10 @@ function makeWorkshop({
     store.registrar({ ...base, resultado: 'respuesta recibida' });
     s.leido = true;
     return result;
+  }
+  function comprobarDme(m, accion, s) {
+    if (m.id === 'motor' && s.sgbd === 'MS420DS0' && !TRABAJOS_MS42.includes(accion))
+      refuse('La MS42 no tiene ese trabajo. Usa «Borrar todas las adaptaciones».');
   }
   /* Comprueba la solicitud completa antes de reservar el cable. No ejecuta ningún trabajo. */
   function prepararTrabajo(request) {
@@ -378,7 +401,7 @@ function makeWorkshop({
       )
     )
       refuse('No se admiten parámetros libres.', 400);
-    const { modo, modulo, accion, tension, cargador, confirmado, destino } = request,
+    const { modo, modulo, accion, confirmado, destino } = request,
       r = request;
     if (
       !['demo', 'fisico'].includes(modo) ||
@@ -389,17 +412,12 @@ function makeWorkshop({
     )
       refuse('Módulo o modo no permitido.', 400);
     const lecturaLsz = modo === 'fisico' && destino === 'coche' && lsz.esLecturaLsz(modulo, accion);
-    if (modo === 'fisico' && esGrupoSimulado(modulo) && !lecturaLsz)
-      refuse(
-        'Este módulo solo está habilitado para lectura simulada (salvo la lectura LSZ autorizada).',
-        403,
-      );
     const m = catalog[modulo],
       list = lecturaLsz
         ? { 'leer-averias': { id: 'leer-averias', tipo: 'lectura', trabajo: 'FS_LESEN' } }
         : modo === 'demo'
           ? demoActions(modulo)
-          : m.acciones;
+          : { ...trabajosBmw(m), ...m.acciones };
     if (accion === volt.accionTensionDme)
       refuse('La tensión de la DME se comprueba por la ruta dedicada.', 400);
     if (!Object.hasOwn(list, accion) && !recordingIds.has(accion))
@@ -412,34 +430,17 @@ function makeWorkshop({
     if (a && modo === 'fisico' && !matchPolicy(m.id, a))
       refuse('Este módulo no admite ese trabajo en TITÁN.', 403);
     const tipo = a?.tipo;
-    const compruebaEscritura = () =>
-      condicionesEscritura(modulo, {
-        cambiaContenido: contentWrites.has(tipo) || contentWrites.has(accion),
-        copiaRestaurable: copiaRestaurable({ modo, destino, modulo }),
-        // La sesión actual no aporta los hechos necesarios para autorizar escritura en carretera.
-        lecturaConfirmada: false,
-        soloTensionDeBanco: destino === 'banco' || modo === 'demo',
-        cargador,
-        tension,
-        tensionMedidaEnEstePaso: Number.isFinite(tension),
-      });
-    if (modo === 'fisico' && destino === 'coche' && writing) {
-      const faltan = compruebaEscritura();
-      if (faltan.length) refuse('Bloqueada: ' + faltan[0] + '.', 403);
-    }
     if (recordingIds.has(accion) && !Object.hasOwn(list, 'datos-vivo'))
       refuse('Datos en vivo: pendiente de ficha.', 400);
     if (contentWrites.has(tipo) || contentWrites.has(accion)) {
-      const faltan = compruebaEscritura();
-      if (faltan.length) refuse('Bloqueada: ' + faltan.join('; ') + '.', 422);
-      refuse('Codificación y programación se desarrollan en fases posteriores.');
-    }
-    if (modo === 'fisico' && writing) {
-      const faltan = compruebaEscritura();
-      if (faltan.length) refuse('Bloqueada: ' + faltan.join('; ') + '.', 422);
+      // Cambian el contenido del módulo: sin copia restaurable no hay vuelta atrás.
+      if (!copiaRestaurable({ modo, destino, modulo }))
+        refuse('Falta una copia restaurable del módulo. Guárdala antes de codificar.', 422);
+      refuse('TITÁN todavía no codifica ni programa. Usa NCS Expert o WinKFP.');
     }
     if (modo === 'fisico' && unimplementedPhysical(a))
       refuse('Procedimiento físico pendiente de la ficha y sus condiciones completas.', 409);
+    if (modo === 'fisico' && writing) comprobarDme(m, accion, s);
     if (modo === 'fisico' && confirmado !== true)
       refuse('Confirma el diagnóstico físico antes de proceder.', 422);
     if (writing && confirmado !== true)
@@ -447,7 +448,7 @@ function makeWorkshop({
     return { r, modo, modulo, accion, destino, m, list, a, s, writing, lecturaLsz };
   }
 
-  async function leerAveriasLsz({ r, modo, modulo, destino, m, s, answer }) {
+  async function consultarLsz({ modo, modulo, destino, m }) {
     const conf = m.grupo;
     if (
       conf?.archivo !== lsz.grupo + '.grp' ||
@@ -460,7 +461,7 @@ function makeWorkshop({
     const intentosAllBlocks = [];
     const inicio = Date.now();
     for (const valor of lsz.valoresAllBlocks) {
-      if (Date.now() - inicio >= 24000) break;
+      if (Date.now() - inicio >= 60000) break;
       const audit = {
         fecha: stamp(),
         modo,
@@ -484,23 +485,8 @@ function makeWorkshop({
       if (!fallo) {
         intentosAllBlocks.push({ valor, estado: 'correcto', error: null });
         const variante = lsz.varianteRespuesta(data);
-        // Copia de lectura únicamente: no autoriza escrituras ni sustituye un IDENT.
-        const copia = copiarLectura(r, m, variante, {
-          identificacion: { variante, alcance: 'solo averías, sin IDENT' },
-          averias: data.rows,
-        });
-        s.leido = true;
         store.registrar({ ...audit, resultado: 'lectura verificada', variante });
-        return {
-          ...answer,
-          averias,
-          variante,
-          grupo: lsz.grupo,
-          origenVariante: 'resolución por grupo EDIABAS',
-          estadoLectura: 'verificada en el coche',
-          copia,
-          intentosAllBlocks,
-        };
+        return { rows: data.rows, averias, variante, intentosAllBlocks };
       }
       intentosAllBlocks.push({ valor, estado: 'error', error: fallo.error });
       store.registrar({ ...audit, resultado: fallo.error });
@@ -512,19 +498,65 @@ function makeWorkshop({
     });
   }
 
-  async function identificar({ r, modo, m, list, a, s, answer, permiso }) {
-    const d = await execute(m, a, r, s),
+  async function leerAveriasLsz(t) {
+    const { r, m, s, answer } = t;
+    const { rows, averias, variante, intentosAllBlocks } = await consultarLsz(t);
+    const copia = copiarLectura(r, m, variante, {
+      identificacion: { variante, alcance: 'solo averías, sin IDENT' },
+      averias: rows,
+    });
+    s.leido = true;
+    if (!s.variante || s.variante === variante) {
+      s.variante = variante;
+      s.copia = copia;
+    }
+    return {
+      ...answer,
+      averias,
+      variante,
+      grupo: lsz.grupo,
+      origenVariante: 'resolución por grupo EDIABAS',
+      estadoLectura: 'verificada en el coche',
+      copia,
+      intentosAllBlocks,
+    };
+  }
+
+  /* IDENT responde igual con el fichero de la MS42 y con el de la MS43. Si el hardware es de la
+     otra, se repite con su fichero para que averías y datos se interpreten bien. */
+  async function identificarDme(m, a, r, s) {
+    let d = await execute(m, a, r, s),
       id = identity(d);
-    const variant =
-      modo === 'demo'
-        ? d.resolvedVariant || m.sgbd || m.id
-        : d.resolvedVariant ||
-          (d.variantSource === 'sgbd-fijo' &&
-          (d.reportedVariant == null || d.reportedVariant === m.sgbd)
-            ? m.sgbd
-            : null);
-    if (modo === 'fisico' && (!variant || variant !== m.sgbd))
-      refuse('No se pudo confirmar la variante MS43 en esta respuesta.', 502);
+    if (r.modo !== 'fisico' || m.id !== 'motor') return { d, id };
+    s.dmeMirada = true;
+    const dme = dmePorHardware(id);
+    if (!dme) return { d, id };
+    if (!m.variantes.some((v) => v.sgbd === dme))
+      refuse('La centralita del motor no es una MS42 ni una MS43.', 409, dme);
+    const repetir = dme !== sgbdDe(r, m, s);
+    s.sgbd = dme;
+    if (repetir) {
+      d = await execute(m, a, r, s);
+      id = identity(d);
+      if (dmePorHardware(id) !== dme)
+        refuse('La identificación del motor cambió durante la lectura.', 502);
+    }
+    return { d, id };
+  }
+
+  const varianteLeida = (d, sgbd) =>
+    d.resolvedVariant ||
+    (d.variantSource === 'sgbd-fijo' &&
+    (d.reportedVariant == null || d.reportedVariant.toUpperCase() === sgbd)
+      ? sgbd
+      : null);
+
+  async function identificar({ r, modo, m, list, a, s, answer, permiso }) {
+    const { d, id } = await identificarDme(m, a, r, s);
+    const sgbd = sgbdDe(r, m, s);
+    const variant = modo === 'demo' ? d.resolvedVariant || m.sgbd || m.id : varianteLeida(d, sgbd);
+    if (modo === 'fisico' && (!variant || (m.sgbd && variant !== sgbd)))
+      refuse('No se pudo confirmar la variante de la DME en esta respuesta.', 502);
     const binding =
       modo === 'fisico' && typeof d.deviceId === 'string' && d.deviceId ? d.deviceId : null;
     if (s.variante !== variant || s.binding !== binding) {
@@ -548,10 +580,17 @@ function makeWorkshop({
           ? 'resolución por grupo simulada'
           : modo === 'demo'
             ? 'simulación'
-            : 'SGBD fijado; resolución por grupo pendiente',
-      ...(d.variantSource === 'grupo-simulado' ? { grupo: d.grupo } : {}),
+            : d.variantSource === 'grupo-ediabas'
+              ? 'resolución por grupo EDIABAS'
+              : s.sgbd
+                ? 'número de hardware de la DME'
+                : 'SGBD fijado; resolución por grupo pendiente',
+      ...(modo === 'fisico' && s.sgbd ? { dme: s.sgbd.slice(0, 4) } : {}),
+      ...(porGrupo(d) ? { grupo: d.grupo } : {}),
     };
     if (
+      // Las averías de la LSZ se leen aparte: exigen contrastar sus ocho contadores.
+      !(modo === 'fisico' && m.id === 'luces') &&
       Object.hasOwn(list, 'leer-averias') &&
       ((permiso === copiaFrescaSimulada && modo === 'demo') ||
         !s.copia ||
@@ -559,8 +598,8 @@ function makeWorkshop({
     ) {
       s.copia = null;
       const f = await execute(m, list['leer-averias'], r, s),
-        parsed = faults(f, f.variantSource === 'grupo-simulado');
-      if (f.variantSource === 'grupo-simulado') {
+        parsed = faults(f, porGrupo(f));
+      if (porGrupo(f)) {
         const meta = metaAveriasGrupo(f);
         if (meta) result.metaAverias = meta;
       }
@@ -584,14 +623,14 @@ function makeWorkshop({
 
   async function leerAverias({ r, modo, m, list, a, s, answer }) {
     const datos = await execute(m, a, r, s);
-    const deGrupo = datos.variantSource === 'grupo-simulado';
+    const deGrupo = porGrupo(datos);
     const meta = deGrupo ? metaAveriasGrupo(datos) : null;
     const averias = faults(datos, deGrupo);
     let copia = s.copia;
     if (!copia && modo === 'fisico')
       copia =
         s.diagnostico?.copia ??
-        copiarLectura(r, m, datos.resolvedVariant ?? m.sgbd, {
+        copiarLectura(r, m, datos.resolvedVariant ?? sgbdDe(r, m, s), {
           identificacion: 'sin identificar en esta lectura',
           averias: datos.rows,
           ...sinContenido,
@@ -611,12 +650,18 @@ function makeWorkshop({
     }
     return {
       ...answer,
-      variante: datos.resolvedVariant ?? s.variante ?? m.sgbd,
+      variante: datos.resolvedVariant ?? s.variante ?? sgbdDe(r, m, s),
       averias,
       ...(m.id === 'luces' && modo === 'demo'
         ? { estadoLectura: 'sin confirmar en el coche' }
         : {}),
-      ...(deGrupo ? { origenVariante: 'resolución por grupo simulada', grupo: datos.grupo } : {}),
+      ...(deGrupo
+        ? {
+            origenVariante:
+              modo === 'demo' ? 'resolución por grupo simulada' : 'resolución por grupo EDIABAS',
+            grupo: datos.grupo,
+          }
+        : {}),
       ...(meta ? { metaAverias: meta } : {}),
       copia,
     };
@@ -675,7 +720,7 @@ function makeWorkshop({
     if (s.samples) s.samples.push({ fecha: new Date(time).toISOString(), lectura: sample });
     return {
       ...answer,
-      variante: s.variante ?? m.sgbd,
+      variante: s.variante ?? sgbdDe(r, m, s),
       lectura: sample,
       hz,
       grabando: s.samples !== null,
@@ -683,35 +728,46 @@ function makeWorkshop({
     };
   }
 
-  async function escribir({ r, modo, modulo, accion, destino, m, list, a, s, writing, answer }) {
-    if (!writing) refuse('El panel no ejecuta este trabajo directamente.', 400);
-    if (!s.identidad)
-      refuse('Identifica primero el módulo para guardar su copia antes de escribir.');
-    const p = provenance(r, m, s);
-    if (!s.copia || !store.verificarCopia({ ...p, ref: s.copia }))
-      refuse('Falta una copia íntegra de este módulo, variante y sesión.');
-    if (modo === 'fisico') {
-      const actual = await execute(m, list.identificar, r, s);
-      const actualVariant =
-        actual.resolvedVariant ||
-        (actual.variantSource === 'sgbd-fijo' &&
-        (actual.reportedVariant == null || actual.reportedVariant === m.sgbd)
-          ? m.sgbd
-          : null);
-      const nowIdentity = identity(actual);
+  /* Averías justo antes o justo después de borrar, con la misma lectura que usa el botón de leer. */
+  async function averiasAhora(t) {
+    if (t.modo === 'fisico' && t.m.id === 'luces') return consultarLsz(t);
+    const d = await execute(t.m, t.list['leer-averias'], t.r, t.s);
+    return { rows: d.rows, averias: faults(d, porGrupo(d)) };
+  }
+
+  /* Sin identificar, el propio botón identifica y guarda la copia. Con copia, se comprueba que
+     sigue siendo el mismo módulo. */
+  async function prepararEscritura(t) {
+    const { r, modo, m, list, s, answer } = t;
+    const fisico = modo === 'fisico';
+    if (!s.identidad) {
+      if (!fisico) refuse('Identifica primero el módulo para guardar su copia antes de escribir.');
+      await identificar({ ...t, a: list.identificar, answer });
+    } else if (fisico) {
+      const actual = await execute(m, list.identificar, r, s),
+        ahora = identity(actual);
       if (
-        actualVariant !== s.variante ||
+        varianteLeida(actual, sgbdDe(r, m, s)) !== s.variante ||
         (s.binding && actual.deviceId !== s.binding) ||
-        Object.keys(s.identidad).some((k) => nowIdentity[k] !== s.identidad[k])
+        Object.keys(s.identidad).some((k) => ahora[k] !== s.identidad[k])
       )
-        refuse('La identificación del módulo no coincide con la copia de esta sesión.');
-      if (m.banco && destino === 'coche' && !store.bancoVerificado?.({ ...p, accion }))
-        refuse('La primera escritura de este tipo debe verificarse en el banco.');
+        refuse('Este módulo no es el que se leyó antes. Vuelve a leerlo.');
     }
+    if (fisico) comprobarDme(m, t.accion, s);
+    if (fisico && m.id === 'luces' && !s.copia) await leerAveriasLsz(t);
+    if (!s.copia || !store.verificarCopia({ ...provenance(r, m, s), ref: s.copia }))
+      refuse('Falta una copia íntegra de este módulo, variante y sesión.');
+  }
+
+  async function escribir(t) {
+    const { r, modo, modulo, accion, destino, m, a, s, writing, answer } = t;
+    if (!writing) refuse('El panel no ejecuta este trabajo directamente.', 400);
+    await prepararEscritura(t);
+    const p = provenance(r, m, s);
     let antes, despues, saved, despuesArchivo;
     if (accion === 'borrar-averias') {
-      const before = await execute(m, list['leer-averias'], r, s);
-      antes = faults(before);
+      const before = await averiasAhora(t);
+      antes = before.averias;
       saved = store.guardarAverias({ ...p, datos: before.rows });
       if (!saved || !store.verificarAverias(saved, p))
         refuse('No se guardó un archivo de averías íntegro. No se ha borrado nada.');
@@ -719,8 +775,8 @@ function makeWorkshop({
     const written = await execute(m, a, r, s);
     if (accion === 'borrar-averias') {
       try {
-        const after = await execute(m, list['leer-averias'], r, s);
-        despues = faults(after);
+        const after = await averiasAhora(t);
+        despues = after.averias;
         if (modo === 'fisico') {
           const artifact = store.guardarAverias({ ...p, datos: after.rows });
           if (!store.verificarAverias(artifact, p)) refuse('La captura posterior no está íntegra.');
@@ -774,8 +830,14 @@ function makeWorkshop({
         modo === 'demo'
           ? 'Cambio simulado; no se ha escrito ningún módulo.'
           : accion === 'borrar-averias' && !antes?.length
-            ? 'No había averías antes. Este resultado no acredita una prueba de borrado en banco.'
-            : 'Trabajo completado. Revisa la comprobación posterior.',
+            ? 'No había averías guardadas.'
+            : accion === 'borrar-averias'
+              ? despues.length
+                ? 'Memoria borrada. Siguen apareciendo ' +
+                  despues.length +
+                  ': el fallo está presente y hay que repararlo.'
+                : 'Memoria borrada y comprobada: ya no hay averías.'
+              : 'Adaptación borrada. La centralita la aprenderá de nuevo al conducir.',
     };
   }
 
@@ -823,6 +885,10 @@ function makeWorkshop({
         }),
       );
     },
+    /* Fichero de la DME reconocida por su hardware, o undefined si aún no se sabe. */
+    dmeLeida(destino) {
+      return states.get('fisico:motor:' + destino)?.sgbd ?? undefined;
+    },
     async refrescarCopiaAgente({ modulo } = {}) {
       return this.action(
         { modo: 'demo', destino: 'banco', modulo, accion: 'identificar' },
@@ -835,6 +901,13 @@ function makeWorkshop({
       busy = true;
       try {
         const answer = { modo: t.modo, modulo: t.modulo, accion: t.accion };
+        if (
+          t.modo === 'fisico' &&
+          t.modulo === 'motor' &&
+          !t.s.dmeMirada &&
+          (t.accion === 'leer-averias' || t.a?.tipo === 'datos en vivo')
+        )
+          await identificarDme(t.m, t.list.identificar, t.r, t.s);
         return await elegirTrabajo(t)({ ...t, permiso, answer });
       } finally {
         busy = false;

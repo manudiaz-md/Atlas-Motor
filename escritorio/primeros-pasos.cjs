@@ -1,5 +1,5 @@
 'use strict';
-const { obd, tensiones } = require('./config.cjs');
+const { obd } = require('./config.cjs');
 
 const step = (id, estado, detalle, solucion = '') => ({ id, estado, detalle, solucion });
 function evaluarConexion(evidence = {}) {
@@ -62,23 +62,6 @@ function evaluarConexion(evidence = {}) {
     );
   else e = step('ediabas', 'pendiente', 'EDIABAS sin comprobar.', 'Pulsa «Comprobar conexión».');
 
-  const source = origenTension(evidence.tension);
-  const value = source ? evidence.tension.valor : null;
-  const v =
-    source && value !== null
-      ? step(
-          'tension',
-          value >= tensiones.lectura ? 'ok' : 'error',
-          textoTension(evidence.tension) + '.',
-        )
-      : step(
-          'tension',
-          'pendiente',
-          evidence.motivoTensionDme === 'sin-tension-dme-verificada'
-            ? 'DME sin dato de tensión.'
-            : 'Tensión sin dato.',
-          'No hace falta para leer. Solo se exige para cambios en el coche.',
-        );
   const c =
     evidence.contacto === true
       ? step('contacto', 'ok', 'Contacto puesto.')
@@ -109,7 +92,7 @@ function evaluarConexion(evidence = {}) {
   return {
     puertoEsperado: expected,
     puertoDetectado: cable ? expected : others.length === 1 ? others[0] : null,
-    pasos: [p, e, v, c, d],
+    pasos: [p, e, c, d],
   };
 }
 function origenTension(dato) {

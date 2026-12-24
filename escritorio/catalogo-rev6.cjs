@@ -3,7 +3,7 @@ const config = require('./config.cjs');
 const source = require('./catalogo-e46.json');
 const pending = require('./fichas-pendientes-e46.json');
 const { demoActions } = require('./simulacion-rev6.cjs');
-const { esGrupoSimulado } = require('./grupos-simulados.cjs');
+const { TRABAJOS_MS42 } = require('./dme-motor.cjs');
 const catalog = {
   version: source.version,
   modulos: Object.fromEntries(
@@ -12,13 +12,17 @@ const catalog = {
         Object.hasOwn(m, 'sha256') ||
         Object.hasOwn(m, 'sgbd') ||
         m.variantes.some((v) => Object.hasOwn(v, 'sha256')) ||
-        (m.grupo && Object.hasOwn(m.grupo, 'sha256'))
+        [m.grupo, m.grupoAlterno].some((g) => g && Object.hasOwn(g, 'sha256'))
       )
         throw Error('Las huellas se fijan en config.json.');
       const sgbd = config.sgbd.fijos[id];
-      const grupo = m.grupo ? { ...m.grupo, sha256: config.sgbd.grupos[m.grupo.archivo] } : null;
-      if (grupo && !Object.hasOwn(config.sgbd.grupos, grupo.archivo))
-        throw Error('Grupo E46 sin huella.');
+      const conHuella = (g) => {
+        if (!g) return null;
+        if (!Object.hasOwn(config.sgbd.grupos, g.archivo)) throw Error('Grupo E46 sin huella.');
+        return { ...g, sha256: config.sgbd.grupos[g.archivo] };
+      };
+      const grupo = conHuella(m.grupo),
+        grupoAlterno = conHuella(m.grupoAlterno);
       return [
         id,
         {
@@ -26,6 +30,7 @@ const catalog = {
           variantes: m.variantes.map((v) => ({ ...v, sha256: config.sgbd.variantes[v.sgbd] })),
           ...(sgbd ? { sgbd, sha256: config.sgbd.variantes[sgbd] } : {}),
           ...(grupo ? { grupo } : {}),
+          ...(grupoAlterno ? { grupoAlterno } : {}),
         },
       ];
     }),
@@ -102,14 +107,106 @@ function getAction(moduleId, actionId) {
     ? m.acciones[actionId]
     : null;
 }
-function physicalAction(moduleId, actionId) {
+function physicalAction(moduleId, actionId, sgbd) {
   const m = getModule(moduleId),
-    a = getAction(moduleId, actionId);
+    a =
+      getAction(moduleId, actionId) ??
+      (m?.sgbd && Object.hasOwn(trabajosBmw(m), actionId) ? trabajosBmw(m)[actionId] : null);
   if (!m || !a || !allowedModuleAction(moduleId, a))
     throw Error(
       'Trabajo fuera del catálogo E46: pendiente de ficha o no admitido para este módulo.',
     );
-  return { sgbd: m.sgbd, hash: m.sha256, job: a.trabajo, args: a.args };
+  const args = a.args ?? '';
+  if (sgbd !== undefined && sgbd !== m.sgbd) {
+    const v = m.variantes.find((x) => x.sgbd === sgbd);
+    if (moduleId !== 'motor' || !v || !TRABAJOS_MS42.includes(actionId))
+      throw Error('TITÁN no acepta argumentos de ejecución ajenos al catálogo.');
+    return { sgbd: v.sgbd, hash: v.sha256, job: a.trabajo, args };
+  }
+  return { sgbd: m.sgbd, hash: m.sha256, job: a.trabajo, args };
+}
+/* Trabajos que tienen todos los ficheros BMW de un módulo resuelto por su grupo. */
+const TRABAJOS_GRUPO = deepFreeze({
+  identificar: {
+    id: 'identificar',
+    nombre: 'Identificar',
+    tipo: 'lectura',
+    trabajo: 'IDENT',
+    explicacion: 'Lee la referencia BMW, el hardware y el software del módulo.',
+  },
+  'leer-averias': {
+    id: 'leer-averias',
+    nombre: 'Leer averías',
+    tipo: 'lectura',
+    trabajo: 'FS_LESEN',
+    explicacion: 'Lee las averías guardadas en el módulo.',
+  },
+  'borrar-averias': {
+    id: 'borrar-averias',
+    nombre: 'Borrar averías',
+    tipo: 'borrar averías',
+    trabajo: 'FS_LOESCHEN',
+    explicacion: 'Guarda las averías, borra la memoria del módulo y vuelve a leerla.',
+  },
+});
+const { 'borrar-averias': _borrar, ...SOLO_LECTURA } = TRABAJOS_GRUPO;
+/* Adaptaciones de la DME, sin argumentos en el fichero de BMW. La MS42 solo tiene la general. */
+const TRABAJOS_MOTOR = deepFreeze(
+  Object.fromEntries(
+    [
+      [
+        'adaptar-mariposa',
+        'Borrar adaptación de mariposa',
+        'ADAPT_DROSSELKLAPPE_LOESCHEN',
+        'La DME vuelve a aprender los topes de la mariposa.',
+      ],
+      [
+        'adaptar-mezcla',
+        'Borrar adaptación de mezcla',
+        'ADAPT_LAMBDA_LOESCHEN',
+        'Pone a cero las correcciones de mezcla aprendidas.',
+      ],
+      [
+        'adaptar-todo',
+        'Borrar todas las adaptaciones',
+        'ADAPT_LOESCHEN',
+        'Pone a cero todo lo que la DME ha aprendido.',
+      ],
+    ].map(([id, nombre, trabajo, explicacion]) => [
+      id,
+      { id, nombre, tipo: 'adaptación', trabajo, args: '', explicacion },
+    ]),
+  ),
+);
+// El inmovilizador solo se diagnostica: no se borra ni se escribe.
+const trabajosBmw = (m) =>
+  !m
+    ? {}
+    : m.sgbd
+      ? TRABAJOS_MOTOR
+      : m.grupo
+        ? m.id === 'ews'
+          ? SOLO_LECTURA
+          : TRABAJOS_GRUPO
+        : {};
+/* El GM5 guarda la semana y el año del borrado: son los dos argumentos de su FS_LOESCHEN. */
+function semanaYAno(fecha) {
+  const d = new Date(Date.UTC(fecha.getFullYear(), fecha.getMonth(), fecha.getDate()));
+  d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
+  const ano = d.getUTCFullYear();
+  return Math.ceil(((d - Date.UTC(ano, 0, 1)) / 86400000 + 1) / 7) + ';' + ano;
+}
+function trabajoGrupo(moduleId, actionId, ahora = new Date()) {
+  const m = getModule(moduleId),
+    trabajos = m?.sgbd ? {} : trabajosBmw(m);
+  if (!Object.hasOwn(trabajos, actionId) || !allowedModuleAction(moduleId, trabajos[actionId]))
+    throw Error('Trabajo por grupo fuera del catálogo E46.');
+  return {
+    job: trabajos[actionId].trabajo,
+    args: moduleId === 'confort' && actionId === 'borrar-averias' ? semanaYAno(ahora) : '',
+    grupos: [m.grupo, m.grupoAlterno].filter(Boolean),
+    variantes: m.variantes,
+  };
 }
 function publicCatalog() {
   return Object.values(modules).map((m) => ({
@@ -124,44 +221,30 @@ function publicCatalog() {
       )
       .map(({ id, nombre, tipo, explicacion }) => ({ id, nombre, tipo, explicacion }))
       .concat(
-        esGrupoSimulado(m.id)
-          ? Object.values(demoActions(m.id)).map((a) => {
-              if (m.id === 'luces' && a.id === 'leer-averias')
-                return {
-                  ...a,
-                  nombre: 'Leer averías LSZ',
-                  demo: true,
-                  fisico: true,
-                  soloSimulacion: false,
-                  estadoLectura: 'sin confirmar en el coche',
-                  explicacion: 'Lectura de averías de Luces, sin confirmar en el coche.',
-                };
-              return {
-                ...a,
-                demo: true,
-                fisico: false,
-                soloSimulacion: true,
-                explicacion: 'Lectura de ejemplo. No se conecta al coche.',
-              };
-            })
-          : [],
-      ),
+        Object.values(trabajosBmw(m)).map(({ id, nombre, tipo, explicacion }) => ({
+          id,
+          nombre,
+          tipo,
+          explicacion,
+          demo: Object.hasOwn(demoActions(m.id), id),
+          fisico: true,
+          soloSimulacion: false,
+        })),
+      )
+      // Trabajos que solo existen en una de las dos DME.
+      .map((a) => (m.id === 'motor' && !TRABAJOS_MS42.includes(a.id) ? { ...a, solo: m.sgbd } : a)),
     candidatas: m.variantes.map(({ sgbd }) => ({
       sgbd,
       nota:
         sgbd === m.sgbd
-          ? 'SGBD fijo del catálogo actual; no es una resolución automática.'
-          : esGrupoSimulado(m.id)
-            ? 'Ficha local de lectura; variante del vehículo aún sin comprobar.'
-            : 'PRG local; pendiente de ficha y de identificar físicamente la variante.',
+          ? 'Se elige según el hardware que indica la DME.'
+          : 'Se elige sola al leer el módulo.',
     })),
     ...(m.grupo
       ? {
           grupo: {
             archivo: m.grupo.archivo,
-            nota: esGrupoSimulado(m.id)
-              ? 'Grupo local. La demostración usa respuestas simuladas, no una resolución del vehículo.'
-              : 'Grupo local; falta confirmar un trabajo informativo de resolución de variante.',
+            nota: 'Grupo BMW que reconoce la variante del módulo.',
           },
         }
       : {}),
@@ -172,4 +255,12 @@ function publicCatalog() {
     })),
   }));
 }
-module.exports = { modules, getModule, getAction, physicalAction, publicCatalog };
+module.exports = {
+  modules,
+  getModule,
+  getAction,
+  physicalAction,
+  publicCatalog,
+  trabajosBmw,
+  trabajoGrupo,
+};

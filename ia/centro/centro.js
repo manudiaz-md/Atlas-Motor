@@ -138,20 +138,16 @@ function pintarSolicitudes(lista) {
       const pin = el('input');
       pin.type = 'password';
       pin.placeholder = 'PIN';
-      const cargador = el('input');
-      cargador.type = 'checkbox';
-      const et = el('label');
-      et.append(cargador, ' Hay cargador o fuente estabilizada conectada ');
       const si = el('button', 'Autorizar y ejecutar', 'peligro');
       const no = el('button', 'Rechazar', 'gris');
       const resolver = (aprobar) =>
         intentar(async () => {
-          await api('autorizaciones/resolver', { id: s.id, huella: s.huella, aprobar, pin: pin.value, cargador: cargador.checked });
+          await api('autorizaciones/resolver', { id: s.id, huella: s.huella, aprobar, pin: pin.value });
           await refrescar();
         });
       si.onclick = resolver(true);
       no.onclick = resolver(false);
-      d.append(et, pin, si, no);
+      d.append(pin, si, no);
     }
     caja.appendChild(d);
   }
@@ -233,7 +229,7 @@ async function acceso() {
   $('pestanas').hidden = !a.sesion;
   $('accesoTexto').textContent = a.tienePin
     ? 'Introduce tu PIN para ver el centro de control.'
-    : 'Primera vez: elige un PIN de 6 a 12 cifras. Se pedirá para autorizar cualquier cambio en el vehículo. No se lo des a la IA.';
+    : 'Primera vez: elige un PIN de 4 cifras. Se pedirá para borrar averías o adaptaciones, mover componentes y escribir en el coche. No se lo des a la IA.';
   if (a.sesion) {
     await refrescar();
     reloj = setInterval(intentar(refrescar), 3000);
@@ -255,12 +251,11 @@ $('formRemoto').onsubmit = intentar(async () => {
   $('remotoPin').value = '';
   await refrescar();
 });
-$('formTension').onsubmit = intentar(async () => {
-  $('avisoTension').textContent = '';
-  const valor = Number($('voltios').value);
-  await api('tension', { valor });
-  const hasta = new Date(Date.now() + 10 * 60 * 1000).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
-  $('avisoTension').textContent = 'Guardado: ' + String(valor).replace('.', ',') + ' V, válido hasta las ' + hasta + '.';
+$('formPin').onsubmit = intentar(async () => {
+  $('avisoPin').textContent = '';
+  await api('pin', { actual: $('pinActual').value, nuevo: $('pinNuevo').value });
+  $('pinActual').value = $('pinNuevo').value = '';
+  $('avisoPin').textContent = 'PIN cambiado.';
 });
 $('formCarpeta').onsubmit = intentar(async () => {
   await api('carpetas', { ruta: $('carpeta').value });

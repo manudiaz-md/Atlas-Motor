@@ -7,14 +7,14 @@ const fichaArchivo='docs/fichas/'+configSgbd.fijos.motor+'.json';
 const plan=[
  ['identificar','Identificar DME','lectura','IDENT','Identificación del motor.'],
  ['leer-averias','Leer averías','lectura','FS_LESEN','Lectura de errores guardados.'],
- ['borrar-averias','Borrar averías','borrar averías','FS_LOESCHEN','Borra toda la memoria de errores. Guarda el antes y comprueba el después; banco primero.'],
+ ['borrar-averias','Borrar averías','borrar averías','FS_LOESCHEN','Borra toda la memoria de errores. Guarda el antes y comprueba el después.'],
  ['datos-vivo','Datos en vivo','datos en vivo','STATUS_MOTORDREHZAHL','Régimen del motor.',{clave:'STAT_MOTORDREHZAHL_WERT',etiqueta:'Régimen del motor',unidadCampo:'STAT_MOTORDREHZAHL_EINH'}],
  ['senal-temperatura','Temperatura de motor','datos en vivo','STATUS_MOTORTEMPERATUR','Temperatura del motor.',{clave:'STAT_MOTORTEMPERATUR_WERT',etiqueta:'Temperatura de motor',unidadCampo:'STAT_MOTORTEMPERATUR_EINH'}],
  ['senal-velocidad','Velocidad','datos en vivo','STATUS_GESCHWINDIGKEIT','Velocidad de vehículo.',{clave:'STAT_GESCHWINDIGKEIT_WERT',etiqueta:'Velocidad',unidadCampo:'STAT_GESCHWINDIGKEIT_EINH'}],
  ['senal-caudal','Caudal de aire','datos en vivo','STATUS_LMM_MASSE','Caudal de aire.',{clave:'STAT_LMM_MASSE_WERT',etiqueta:'Caudal de aire',unidadCampo:'STAT_LMM_MASSE_EINH'}],
  ['senal-tension','Tensión de batería','datos en vivo','STATUS_UBATT','Lectura de la tensión de batería informada por la DME.',{clave:'STAT_UBATT_WERT',alias:'STATUS_UBATT_WERT',etiqueta:'Tensión de batería',unidadCampo:'STAT_UBATT_EINH'}],
  ['senal-mariposa','Ángulo de mariposa','datos en vivo','STATUS_DKP_WINKEL','Ángulo de mariposa.',{clave:'STAT_DKP_WINKEL_WERT',etiqueta:'Ángulo de mariposa',unidadCampo:'STAT_DKP_WINKEL_EINH'}],
- ['adaptar-ralenti','Reiniciar adaptación de ralentí','adaptación','ADAPT_LEERLAUF_LOESCHEN','El actuador debe reaprender. Primera prueba en la DME de banco.']
+ ['adaptar-ralenti','Reiniciar adaptación de ralentí','adaptación','ADAPT_LEERLAUF_LOESCHEN','El actuador vuelve a aprender al conducir.']
 ];
 function generarMotor(ficha,referencia,inventario){
  verificarReferenciaMS43(ficha,referencia);

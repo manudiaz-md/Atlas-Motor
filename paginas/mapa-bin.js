@@ -195,6 +195,6 @@ const BinMapas = (() => {
       firmware: 'MS430069',
     };
   }
-  return { comparar, conversion, zona, leerZona, extraer, igual };
+  return { XDF_HASH, comparar, conversion, zona, leerZona, extraer, igual };
 })();
 if (typeof module !== 'undefined') module.exports = BinMapas;

@@ -19,7 +19,27 @@ let servicio, base, token, clienteHttp;
 
 // Ninguna prueba puede llegar al cable: cualquier trabajo real falla y queda contado.
 let llamadasReales = 0;
+const trabajosPedidos = [];
 const opcionesMotor = {
+  runGrupo: async () => ({ exit: 2 }),
+  runCodificacion: async () => ({ exit: 2 }),
+  // Una memoria que contesta, pero que no es la de los mapas.
+  runMemoria: async (_, { trozo, veces }) => ({ exit: 0, bytes: Buffer.alloc(trozo * veces) }),
+  descargarMs4x: async () => {
+    throw Error('Sin internet en las pruebas.');
+  },
+  runTrabajo: async (p) => {
+    trabajosPedidos.push(p);
+    return {
+      exit: 0,
+      unit: p.sgbd,
+      job: p.trabajo,
+      complete: true,
+      statuses: [{ set: 1, valor: 'OKAY' }],
+      rows: [{ set: 0, campos: {} }, { set: 1, campos: { JOB_STATUS: 'OKAY', STAT_OEL_TEMPERATUR_WERT: '88' } }],
+      camposPrivadosOmitidos: 0,
+    };
+  },
   runCatalog: async () => {
     llamadasReales++;
     throw Error('Sin vehículo en las pruebas.');
@@ -68,7 +88,7 @@ test('descubrimiento: herramientas con esquemas y sin ninguna que ejecute escrit
 });
 
 test('las no implementadas lo dicen y no inventan datos', async () => {
-  for (const nombre of ['read_firmware', 'read_eeprom', 'prepare_flash', 'decode_coding', 'get_repair_procedure']) {
+  for (const nombre of ['read_eeprom', 'prepare_flash', 'get_repair_procedure']) {
     const r = await usar(nombre);
     assert.equal(r.error, true);
     assert.match(r.texto, /no_disponible/);
@@ -76,14 +96,14 @@ test('las no implementadas lo dicen y no inventan datos', async () => {
 });
 
 test('diagnóstico simulado, siempre marcado como SIMULADO', async () => {
-  const id = await bien('identify_module', { modulo: 'motor' });
+  const id = await bien('identify_module', { modulo: 'motor', modo: 'simulacion' });
   assert.equal(id.origen, 'SIMULADO');
-  const f = await bien('read_faults', { modulo: 'motor' });
+  const f = await bien('read_faults', { modulo: 'motor', modo: 'simulacion' });
   assert.equal(f.averias.length, 2);
   assert.match(f.averias[0].orientativa, /traducción orientativa/);
-  const v = await bien('read_live_data', { modulo: 'motor' });
+  const v = await bien('read_live_data', { modulo: 'motor', modo: 'simulacion' });
   assert.ok(v.lectura.some((c) => c.unidad === 'rpm'));
-  const s = await bien('scan_modules');
+  const s = await bien('scan_modules', { modo: 'simulacion' });
   assert.ok(s.modulos.filter((m) => m.estado === 'leído').length >= 4);
 });
 
@@ -102,7 +122,7 @@ test('argumentos fuera del esquema se rechazan', async () => {
 let sesionA, sesionB;
 test('grabar, analizar, exportar, reproducir, comparar e informar', async () => {
   const grabar = async () => {
-    const g = await bien('start_recording', { modulo: 'motor', intervaloSegundos: 0.2, duracionMaximaSegundos: 30 });
+    const g = await bien('start_recording', { modulo: 'motor', modo: 'simulacion', intervaloSegundos: 0.2, duracionMaximaSegundos: 30 });
     await new Promise((ok) => setTimeout(ok, 800));
     const fin = await bien('stop_recording', {});
     assert.ok(fin.muestras >= 2);
@@ -126,7 +146,7 @@ test('grabar, analizar, exportar, reproducir, comparar e informar', async () => 
 });
 
 test('copias: se crean, se verifican y una alteración se detecta', async () => {
-  await bien('backup_module', { modulo: 'motor' });
+  await bien('backup_module', { modulo: 'motor', modo: 'simulacion' });
   const { copias } = await bien('list_backups');
   const c = copias.find((x) => x.archivo.endsWith('.json') && x.archivo.startsWith('copias/'));
   assert.equal((await bien('verify_backup', { copia: c.archivo })).integra, true);
@@ -201,11 +221,11 @@ test('una IA no puede confundir archivos o simulación con lecturas del coche', 
   assert.match((await bien('verify_checksum', { archivo: bin.id })).avisoContenido, /casi vacío/);
   assert.match((await bien('identify_firmware', { archivo: bin.id })).avisoContenido, /casi vacío/);
   assert.equal((await bien('verify_backup', { copia: bin.id })).integra, true);
-  const lectura = await bien('read_faults', { modulo: 'motor' });
+  const lectura = await bien('read_faults', { modulo: 'motor', modo: 'simulacion' });
   assert.equal(lectura.modo, 'simulacion');
   const { modulos } = await bien('list_modules');
   assert.ok(modulos.find((m) => m.id === 'cuadro').accionesSimuladas.includes('leer-averias'));
-  const p = await bien('prepare_clear_faults', { modulo: 'motor' });
+  const p = await bien('prepare_clear_faults', { modulo: 'motor', modo: 'simulacion' });
   assert.equal(p.origen, 'SIMULADO');
   assert.ok(Date.parse(p.autorizacion.caduca) > Date.parse(p.autorizacion.creada));
 });
@@ -246,7 +266,7 @@ function centro(ruta, cuerpo, cookie) {
   });
 }
 test('autorización: la IA no puede aprobar; solo el PIN del propietario ejecuta', async () => {
-  const p = await bien('prepare_clear_faults', { modulo: 'motor', destino: 'banco' });
+  const p = await bien('prepare_clear_faults', { modulo: 'motor', modo: 'simulacion', destino: 'banco' });
   assert.equal(p.autorizacion.estado, 'pendiente');
   const id = p.autorizacion.id,
     huella = p.autorizacion.huella;
@@ -254,17 +274,17 @@ test('autorización: la IA no puede aprobar; solo el PIN del propietario ejecuta
   const conToken = await rest('/centro/api/autorizaciones/resolver', {
     metodo: 'POST',
     cabeceras: { Origin: base },
-    cuerpo: { id, huella, aprobar: true, pin: '123456' },
+    cuerpo: { id, huella, aprobar: true, pin: '1234' },
   });
   assert.equal(conToken.status, 401);
-  const entrada = await centro('entrar', { pin: '482913' });
+  const entrada = await centro('entrar', { pin: '4829' });
   const cookie = entrada.headers.get('set-cookie').split(';')[0];
-  assert.equal((await centro('autorizaciones/resolver', { id, huella, aprobar: true, pin: '000000' }, cookie)).status, 403);
+  assert.equal((await centro('autorizaciones/resolver', { id, huella, aprobar: true, pin: '0000' }, cookie)).status, 403);
   assert.equal((await bien('get_operation_status', { id })).estado, 'pendiente');
-  assert.equal((await centro('autorizaciones/resolver', { id, huella: 'x', aprobar: true, pin: '482913' }, cookie)).status, 409);
-  const ok = await (await centro('autorizaciones/resolver', { id, huella, aprobar: true, pin: '482913' }, cookie)).json();
+  assert.equal((await centro('autorizaciones/resolver', { id, huella: 'x', aprobar: true, pin: '4829' }, cookie)).status, 409);
+  const ok = await (await centro('autorizaciones/resolver', { id, huella, aprobar: true, pin: '4829' }, cookie)).json();
   assert.equal(ok.estado, 'ejecutada', ok.error);
-  assert.equal((await centro('autorizaciones/resolver', { id, huella, aprobar: true, pin: '482913' }, cookie)).status, 409);
+  assert.equal((await centro('autorizaciones/resolver', { id, huella, aprobar: true, pin: '4829' }, cookie)).status, 409);
 });
 
 test('seguridad HTTP: sin token, origen ajeno, host ajeno y cliente revocado', async () => {
@@ -276,6 +296,8 @@ test('seguridad HTTP: sin token, origen ajeno, host ajeno y cliente revocado', a
   const conC = { cabeceras: { Authorization: 'Bearer ' + c.token }, metodo: 'POST' };
   assert.equal((await rest('/api/v1/tools/read_faults', { ...conC, cuerpo: { modulo: 'motor', modo: 'real' } })).status, 403);
   assert.equal((await rest('/api/v1/tools/prepare_clear_faults', { ...conC, cuerpo: { modulo: 'motor' } })).status, 403);
+  assert.equal((await rest('/api/v1/tools/read_car_map', { ...conC, cuerpo: { familia: 'MS43' } })).status, 403);
+  assert.equal((await rest('/api/v1/tools/read_car_coding', { ...conC, cuerpo: { modulo: 'luces' } })).status, 403);
   servicio.seguridad.revocar(c.id);
   assert.equal((await rest('/api/v1/tools/list_modules', { ...conC, cuerpo: {} })).status, 401);
 });
@@ -318,7 +340,7 @@ test('acceso remoto: un cliente OAuth estándar se conecta solo si el propietari
   const url = 'http://127.0.0.1:' + libre;
   try {
     await assert.rejects(fetch(url + '/mcp'), 'sin dirección pública no hay puerta');
-    remoto.seguridad.definirPin('482913');
+    remoto.seguridad.definirPin('4829');
     assert.throws(() => remoto.oauth.definirDireccion('http://ejemplo.com'), /https/);
     remoto.oauth.definirDireccion(url);
     await remoto.abrirPublico();
@@ -352,7 +374,7 @@ test('acceso remoto: un cliente OAuth estándar se conecta solo si el propietari
 
     // Código equivocado: se rechaza la conexión, aunque el PIN sea bueno.
     const mala = await pedir();
-    assert.throws(() => remoto.oauth.resolver({ id: mala.searchParams.get('id'), aprobar: true, clave: 'XXXXXX', pin: '482913' }), /no coincide/);
+    assert.throws(() => remoto.oauth.resolver({ id: mala.searchParams.get('id'), aprobar: true, clave: 'XXXXXX', pin: '4829' }), /no coincide/);
     assert.equal(new URL((await ir(mala)).headers.get('location')).searchParams.get('error'), 'access_denied');
 
     const espera = await pedir();
@@ -360,8 +382,8 @@ test('acceso remoto: un cliente OAuth estándar se conecta solo si el propietari
     assert.doesNotMatch(pagina, /<b>remota/);
     const clave = /<h2>(\w{6})<\/h2>/.exec(pagina)[1];
     const id = espera.searchParams.get('id');
-    assert.throws(() => remoto.oauth.resolver({ id, aprobar: true, clave, pin: '000000' }), /PIN/);
-    remoto.oauth.resolver({ id, aprobar: true, clave, pin: '482913', lecturaReal: false, preparar: false });
+    assert.throws(() => remoto.oauth.resolver({ id, aprobar: true, clave, pin: '0000' }), /PIN/);
+    remoto.oauth.resolver({ id, aprobar: true, clave, pin: '4829', lecturaReal: false, preparar: false });
     const vuelta = new URL((await ir(espera)).headers.get('location'));
     assert.equal(vuelta.origin, 'https://ia.example');
     assert.equal(vuelta.searchParams.get('state'), 'estado-1');
@@ -376,9 +398,9 @@ test('acceso remoto: un cliente OAuth estándar se conecta solo si el propietari
     await ia.connect(abrir());
     const { tools } = await ia.listTools();
     assert.equal(tools.find((t) => t.name === 'read_faults').annotations.readOnlyHint, true);
-    assert.equal((await bien('identify_vehicle', {}, ia)).origen, 'SIMULADO');
+    assert.equal((await bien('identify_vehicle', { modo: 'simulacion' }, ia)).origen, 'SIMULADO');
     assert.match((await usar('read_faults', { modulo: 'motor', modo: 'real' }, ia)).texto, /permiso/);
-    assert.match((await usar('prepare_clear_faults', { modulo: 'motor' }, ia)).texto, /permiso/);
+    assert.match((await usar('prepare_clear_faults', { modulo: 'motor', modo: 'simulacion' }, ia)).texto, /permiso/);
 
     // Renovación con rotación; repetir una renovación usada revoca la conexión.
     const vieja = guardados.refresh_token;
@@ -419,6 +441,51 @@ test('autodiagnóstico: no declara comunicación sin respuesta del vehículo', a
   assert.ok(d.problemas.length >= 0);
 });
 
+const hayBmw = fs.existsSync('C:/EDIABAS/ECU/MS430DS0.PRG');
+test('todos los trabajos de BMW: leer es libre, mover pide permiso y lo protegido no se hace', { skip: !hayBmw }, async () => {
+  const j = await bien('list_ecu_jobs', { modulo: 'motor', fichero: 'MS430DS0' });
+  assert.ok(j.total > 200);
+  assert.equal(j.trabajos.find((x) => x.trabajo === 'STATUS_OEL_TEMPERATUR').clase, 'lectura');
+  const l = await bien('run_ecu_read', { modulo: 'motor', fichero: 'MS430DS0', trabajo: 'STATUS_OEL_TEMPERATUR' });
+  assert.equal(l.origen, 'REAL');
+  assert.equal(l.resultados[0].STAT_OEL_TEMPERATUR_WERT, '88');
+  const antes = trabajosPedidos.length;
+  assert.match((await usar('run_ecu_read', { modulo: 'motor', fichero: 'MS430DS0', trabajo: 'STEUERN_E_LUEFTER' })).texto, /prepare_actuator_test/);
+  for (const trabajo of ['ISN_LESEN', 'SPEICHER_LESEN', 'FS_LOESCHEN', 'C_FG_AUFTRAG', 'NO_EXISTE'])
+    for (const h of ['run_ecu_read', 'prepare_actuator_test'])
+      assert.equal((await usar(h, { modulo: 'motor', fichero: 'MS430DS0', trabajo })).error, true, h + ' ' + trabajo);
+  assert.match((await usar('prepare_actuator_test', { modulo: 'airbag', fichero: 'MRS3', trabajo: 'STEUERN_DIGITAL' })).texto, /solo lee|no existe/);
+  const p = await bien('prepare_actuator_test', { modulo: 'motor', fichero: 'MS430DS0', trabajo: 'STEUERN_E_LUEFTER', argumentos: '30' });
+  assert.equal(p.autorizacion.estado, 'pendiente');
+  assert.equal(trabajosPedidos.length, antes, 'nada se mueve sin permiso');
+  const cookie = (await centro('entrar', { pin: '4829' })).headers.get('set-cookie').split(';')[0];
+  const ok = await (await centro('autorizaciones/resolver', { id: p.autorizacion.id, huella: p.autorizacion.huella, aprobar: true, pin: '4829' }, cookie)).json();
+  assert.equal(ok.estado, 'ejecutada', ok.error);
+  assert.deepEqual(trabajosPedidos.at(-1), { modulo: 'motor', sgbd: 'MS430DS0', trabajo: 'STEUERN_E_LUEFTER', argumentos: '30' });
+  const lista = await bien('list_component_tests', { modulo: 'motor', fichero: 'MS420DS0' });
+  assert.ok(lista.pruebas.some((x) => x.id === 'gong') === false && lista.pruebas.some((x) => x.id === 'cilindro-3'));
+  const n = trabajosPedidos.length;
+  const g = await bien('prepare_component_test', { modulo: 'confort', fichero: 'ZKE5', prueba: 'maletero' });
+  assert.equal(trabajosPedidos.length, n, 'nada se mueve sin permiso');
+  const abierto = await (await centro('autorizaciones/resolver', { id: g.autorizacion.id, huella: g.autorizacion.huella, aprobar: true, pin: '4829' }, cookie)).json();
+  assert.equal(abierto.estado, 'ejecutada', abierto.error);
+  assert.deepEqual(trabajosPedidos.slice(n).map((x) => x.trabajo + ' ' + x.argumentos), ['STEUERN_DIGITAL MERHK;1', 'DIAGNOSE_ENDE ']);
+  assert.ok((await bien('list_ecu_components', { modulo: 'confort', fichero: 'ZKE5' })).tablas.some((x) => x.nombre === 'BITS' && x.filas.length === 95));
+});
+test('mapas y codificación del coche: sin una lectura buena no se guarda ni se prepara nada', async () => {
+  assert.equal((await bien('read_car_map', { familia: 'MS43' })).enMarcha, true);
+  let p;
+  for (let i = 0; i < 50 && (p = await bien('get_map_reading')).activa !== false; i++) await new Promise((o) => setTimeout(o, 20));
+  assert.match(p.error, /no son sus mapas/);
+  const s = await bien('list_map_sessions');
+  assert.deepEqual(s.sesiones, []);
+  assert.equal(s.drive.estado, 'sin-drive');
+  assert.match((await usar('open_map_file', { archivo: (await bien('import_file', { ruta: 'otro.bin' })).id })).texto, /No reconozco/);
+  assert.match((await usar('propose_map', { sesion: '..', pedido: { rendimiento: ['medios'] } })).texto, /Sesión no válida/);
+  assert.equal((await usar('propose_map', { sesion: 'x', pedido: { quitarInmovilizador: true } })).error, true);
+  assert.match((await usar('read_car_coding', { modulo: 'luces' })).texto, /cable|datos de BMW/);
+  assert.match((await usar('prepare_car_coding', { modulo: 'luces', cambios: [{ nombre: 'X', valor: '1' }] })).texto, /Lee otra vez/);
+});
 test('stdio: un cliente MCP externo usa el motor sin interfaz gráfica', async () => {
   const cliente = new Client({ name: 'prueba-stdio', version: '1' });
   await cliente.connect(
@@ -426,7 +493,7 @@ test('stdio: un cliente MCP externo usa el motor sin interfaz gráfica', async (
   );
   try {
     assert.ok((await cliente.listTools()).tools.length >= 55);
-    assert.equal((await bien('identify_vehicle', {}, cliente)).origen, 'SIMULADO');
+    assert.equal((await bien('identify_vehicle', { modo: 'simulacion' }, cliente)).origen, 'SIMULADO');
     assert.equal((await cliente.listResources()).resources.length, 3);
   } finally {
     await cliente.close();

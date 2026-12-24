@@ -174,11 +174,11 @@
       y = (v) => 265 - (240 * v) / max;
     for (let k = 0; k <= 5; k++) {
       const v = (max * k) / 5;
-      fig('line', { x1: 85, x2: 765, y1: y(v), y2: y(v), stroke: '#3d5067' });
-      fig('text', { x: 78, y: y(v) + 5, fill: '#b9cae0', 'text-anchor': 'end' }, fmt(v));
+      fig('line', { x1: 85, x2: 765, y1: y(v), y2: y(v), stroke: '#b6bcc3' });
+      fig('text', { x: 78, y: y(v) + 5, fill: '#414b58', 'text-anchor': 'end' }, fmt(v));
       fig(
         'text',
-        { x: 85 + k * 136, y: 295, fill: '#b9cae0', 'text-anchor': 'middle' },
+        { x: 85 + k * 136, y: 295, fill: '#414b58', 'text-anchor': 'middle' },
         Math.round(eje[0] + (k * (eje.at(-1) - eje[0])) / 5),
       );
     }
@@ -186,7 +186,7 @@
       fig('polyline', {
         points: v.map((n, j) => x(eje[j]) + ',' + y(n)).join(' '),
         fill: 'none',
-        stroke: i ? '#ffcb78' : '#61e0ca',
+        stroke: i ? '#b34700' : '#0b7566',
         'stroke-width': 3,
       }),
     );

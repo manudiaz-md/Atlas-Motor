@@ -81,9 +81,9 @@ test('PIN con longitud mínima, rebote por demora y clave eliminada de la direcc
  const button=all(get('agente-planes')).find(x=>x.textContent==='Aprobar todo');
  button.handlers.click();
  const submit=()=>get('agente-formulario').handlers.submit({preventDefault(){}});
- get('agente-pin').value='12345';await submit();
+ get('agente-pin').value='123';await submit();
  a.equal(calls.length,1);
- a.match(get('agente-confirmacion-error').textContent,/6 a 12/);
+ a.match(get('agente-confirmacion-error').textContent,/4/);
  get('agente-pin').value='123456';await submit();
  a.equal(calls.length,2);
  a.match(get('agente-confirmacion-error').textContent,/PIN no aceptado/);

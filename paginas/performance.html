@@ -1,15 +1,15 @@
 <!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'"><title>Performance · TITÁN</title><style>
-:root{color-scheme:dark;--text:#f4f6fb;--low:#b5c3d6;--line:#7da3d244;--blue:#a7d2ff}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% -18%,#20334f,transparent 58%),#10141c;color:var(--text);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+:root{color-scheme:light;--text:#18191b;--low:#444b55;--line:#3e4b5b44;--blue:#0a417b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% -18%,#f5f6f7,transparent 58%),#ffffff;color:var(--text);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
 header,main{max-width:1080px;margin:auto;padding:20px 24px}header{padding-top:27px}
 a{color:var(--blue)}h1{font-size:clamp(2.7rem,6vw,4rem);line-height:1;letter-spacing:-.06em;margin:.2em 0}
 h2{font-size:1.28rem;margin-top:0}p,li{line-height:1.55}p{color:var(--low)}li{margin:.5em 0}
-.tag{color:#8fc4ff;letter-spacing:.13em;font-weight:700;font-size:.73rem;margin-top:20px}
-nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}nav a,.button{display:inline-block;background:#223a55;border:1px solid var(--line);border-radius:11px;padding:8px 11px;text-decoration:none}
-a:focus-visible,summary:focus-visible{outline:2px solid #a7d2ff;outline-offset:3px}
-section{overflow-wrap:anywhere;padding:18px 20px;margin-bottom:12px;border:1px solid var(--line);background:linear-gradient(145deg,#222f43,#181f2b);border-radius:18px}
-details{border-top:1px solid #a4bdd330;padding:10px 0}summary{cursor:pointer;font-weight:650}summary+p{margin-bottom:0}
-.notice{border-left:3px solid #e6b287;padding:1px 14px;margin-bottom:16px}.label{font-size:.72rem;color:#c5dafa;border:1px solid var(--line);border-radius:999px;padding:2px 6px;margin-left:6px;white-space:nowrap}
+.tag{color:#0a3f7b;letter-spacing:.13em;font-weight:700;font-size:.73rem;margin-top:20px}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}nav a,.button{display:inline-block;background:#f5f6f7;border:1px solid var(--line);border-radius:11px;padding:8px 11px;text-decoration:none}
+a:focus-visible,summary:focus-visible{outline:2px solid #0a417b;outline-offset:3px}
+section{overflow-wrap:anywhere;padding:18px 20px;margin-bottom:12px;border:1px solid var(--line);background:linear-gradient(145deg,#f5f6f7,#f5f6f7);border-radius:18px}
+details{border-top:1px solid #424d5730;padding:10px 0}summary{cursor:pointer;font-weight:650}summary+p{margin-bottom:0}
+.notice{border-left:3px solid #6e3e17;padding:1px 14px;margin-bottom:16px}.label{font-size:.72rem;color:#0b377a;border:1px solid var(--line);border-radius:999px;padding:2px 6px;margin-left:6px;white-space:nowrap}
 #mapas input,#leer-bin input,#integridad-ms43 input,#firmware-ms43 input,#testo input,#testo select,#buscar-checksum input,#buscar-checksum select{width:100%;margin-top:7px}.entradas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px}button{font:inherit;color:var(--text);cursor:pointer}button:disabled{opacity:.55;cursor:default}.tabla-scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-size:.92rem;margin:10px 0}th,td{text-align:left;padding:7px;border-bottom:1px solid var(--line);white-space:nowrap}caption{text-align:left;padding:6px;color:var(--low)}article{border-top:1px solid var(--line);margin-top:14px}
 @media(max-width:540px){header,main{padding-inline:14px}section{padding:15px}nav a,.button{padding:10px}}
 </style><header><a href="titan.html">← Volver a TITÁN</a><div class="tag">TITÁN · BMW 330Ci E46</div><h1>Performance</h1><p>Integración de mejoras, calibración y pruebas antes y después.</p><nav aria-label="Submenú de Performance"><a href="#testo">Importar TestO</a><a href="#firmware-ms43">Identificar firmware</a><a href="#probar-sin-grabar">Probar sin grabar</a><a href="#integridad-ms43">Verificar checksums</a><a href="#buscar-checksum">Buscar perfil de checksum</a><a href="#leer-bin">Leer BIN</a><a href="#mapas">Evaluar mapas</a><a href="#referencia">Referencia</a><a href="#integracion">Hardware y repro</a><a href="#pruebas">Pruebas</a><a href="#master">Revisión del Máster</a></nav></header><main><p class="notice">Plan de validación, no una repro lista para cargar. TITÁN no cambia mapas, no escribe firmware ni elimina diagnósticos.</p>

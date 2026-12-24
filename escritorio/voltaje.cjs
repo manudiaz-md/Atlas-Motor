@@ -24,7 +24,8 @@ const requisitoProgramacion = MIN_PROGRAMACION_V.toFixed(1).replace('.', ',') + 
 // No se usa un estado UBATT, una lectura simulada ni un trabajo alternativo.
 const accionTensionDme = 'senal-tension';
 const valorValido = (n) => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 30;
-function fichaTensionDme(catalogo) {
+// La MS42 usa el mismo trabajo y los mismos resultados con su propio fichero.
+function fichaTensionDme(catalogo, sgbd) {
   const m = catalogo?.motor,
     a = m?.acciones?.[accionTensionDme],
     c = a?.campos?.[0];
@@ -38,7 +39,13 @@ function fichaTensionDme(catalogo) {
     c?.clave === 'STAT_UBATT_WERT' &&
     c?.alias === 'STATUS_UBATT_WERT' &&
     c?.unidadCampo === 'STAT_UBATT_EINH'
-    ? { sgbd: m.sgbd, trabajo: a.trabajo, valor: c.clave, alias: c.alias, unidad: c.unidadCampo }
+    ? {
+        sgbd: sgbd ?? m.sgbd,
+        trabajo: a.trabajo,
+        valor: c.clave,
+        alias: c.alias,
+        unidad: c.unidadCampo,
+      }
     : null;
 }
 function leerRespuestaDme(r, f) {

@@ -24,7 +24,7 @@ function crearSesiones({ env = process.env, clock = Date.now, motor, operaciones
 
   async function iniciar({
     modulo = 'motor',
-    modo = 'simulacion',
+    modo = 'real',
     destino = 'coche',
     intervaloSegundos = 1,
     duracionMaximaSegundos = 600,

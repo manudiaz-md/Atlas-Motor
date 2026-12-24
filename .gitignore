@@ -19,3 +19,5 @@ registro-local.jsonl
 /ia/node_modules/
 /biblioteca/
 /sesiones/
+/definiciones/
+/nube.json

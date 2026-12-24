@@ -58,7 +58,7 @@ test('la ruta de ensayo en bucle local jamás usa el puente ni el taller físico
  a.equal(called,0);
 });
 
-test('menú de ocho módulos, candidatos con huella y acciones físicas solo en el SGBD con ficha',()=>{
+test('menú de ocho módulos, candidatos con huella y lectura real de todos',()=>{
  const fs=require('node:fs'),path=require('node:path');
  const {modules,publicCatalog,physicalAction}=require('../escritorio/catalogo-rev6.cjs');
  const inv=require('../docs/fichas/inventario-ampliado.json');
@@ -68,15 +68,8 @@ test('menú de ocho módulos, candidatos con huella y acciones físicas solo en 
  for(const m of publicCatalog()){
   for(const candidate of inv.modulos[m.id].variantes)a.match(candidate.sha256,/^[A-F0-9]{64}$/);
   if(m.id!=='motor'){
-   const permitidas = { luces: ['identificar','leer-averias'], confort: ['identificar','leer-averias'] }[m.id] || [];
-   a.deepEqual(m.acciones.map(x=>x.id),permitidas);a.ok(m.pendientes.length);
-   for (const x of m.acciones) {
-    if(m.id==='luces' && x.id==='leer-averias'){
-     a.equal(x.fisico,true);a.equal(x.demo,true);a.equal(x.estadoLectura,'sin confirmar en el coche');a.equal(x.tipo,'lectura');
-    }else{
-     a.ok(x.demo===true && x.soloSimulacion===true && x.fisico===false);
-    }
-   }
+   a.deepEqual(m.acciones.map(x=>x.id),m.id==='ews'?['identificar','leer-averias']:['identificar','leer-averias','borrar-averias']);
+   for(const x of m.acciones)a.ok(x.fisico===true&&x.soloSimulacion===false&&x.tipo===(x.id==='borrar-averias'?'borrar averías':'lectura'));
    a.throws(()=>physicalAction(m.id,'identificar'),/pendiente de ficha|no admitido/);
   }
  }

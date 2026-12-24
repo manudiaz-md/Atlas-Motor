@@ -1,0 +1,403 @@
+'use strict';
+/* Sesiones de mapas: leer el mapa del coche o abrir un archivo, guardarlo, proponer y dejar
+   el archivo nuevo al lado del original. Lo usan la aplicación y el servidor MCP. */
+const fs = require('node:fs');
+const path = require('node:path');
+const { createHash } = require('node:crypto');
+const M = require('./mapas-dme.cjs');
+const { crearMs4x, MapaError } = require('./ms4x.cjs');
+const { crearNube } = require('./nube.cjs');
+
+const sha256 = (b) => createHash('sha256').update(b).digest('hex');
+const NOMBRE = /^\d{4}-\d{2}-\d{2} \d{6} MS4[23] [0-9A-F]{6}(?: \(\d+\))?$/;
+const TROZO = 128,
+  TANDA = 64;
+const FALLOS = {
+  2: 'No se detecta el cable. Enchúfalo al PC.',
+  3: 'Otro programa está usando el cable. Ciérralo y vuelve a leer.',
+  4: 'EDIABAS no está configurado para este cable. Repasa «Comprobar el cable».',
+  5: 'La centralita ha tardado demasiado. Vuelve a leer.',
+  6: 'La centralita no contesta. Pon el contacto.',
+};
+const sello = (d) => {
+  const p = (n) => String(n).padStart(2, '0');
+  return (
+    d.getFullYear() +
+    '-' +
+    p(d.getMonth() + 1) +
+    '-' +
+    p(d.getDate()) +
+    ' ' +
+    p(d.getHours()) +
+    p(d.getMinutes()) +
+    p(d.getSeconds())
+  );
+};
+
+function crearMapas({ root, runMemoria, descargar, clock = Date.now, buscarDrive }) {
+  const carpeta = path.join(root, 'Sesiones');
+  const ms4x = crearMs4x({ carpeta: path.join(root, 'definiciones'), descargar, clock });
+  const nube = crearNube({ root, clock, ...(buscarDrive ? { buscar: buscarDrive } : {}) });
+  const correr = runMemoria || ((...a) => require('./ediabas-rev6.cjs').runMemoria(...a));
+  const memoria = new Map();
+  let lectura = null;
+
+  /* ---------- Carpetas ---------- */
+  function escribirNuevo(dir, nombre, datos) {
+    const fd = fs.openSync(path.join(dir, nombre), 'wx', 0o600);
+    try {
+      fs.writeFileSync(fd, datos);
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+    const b = Buffer.from(datos);
+    if (sha256(fs.readFileSync(path.join(dir, nombre))) !== sha256(b))
+      throw new MapaError('La copia guardada no coincide con la lectura.', 500);
+  }
+  function rutaDe(sesion) {
+    if (typeof sesion !== 'string' || !NOMBRE.test(sesion))
+      throw new MapaError('Sesión no válida.', 404);
+    const dir = path.join(carpeta, sesion);
+    const st = fs.lstatSync(dir, { throwIfNoEntry: false });
+    if (!st?.isDirectory() || st.isSymbolicLink())
+      throw new MapaError('Esa sesión no existe.', 404);
+    return dir;
+  }
+  const ficheroDe = (dir) => JSON.parse(fs.readFileSync(path.join(dir, 'sesion.json'), 'utf8'));
+  function guardar(bytes, { procedencia, nombre = null, coche = '' }) {
+    const m = M.abrir(bytes);
+    const d = new Date(clock());
+    fs.mkdirSync(carpeta, { recursive: true });
+    const base = sello(d) + ' ' + m.familia + ' ' + m.version;
+    let id = base;
+    for (let i = 2; ; i++) {
+      try {
+        fs.mkdirSync(path.join(carpeta, id));
+        break;
+      } catch (e) {
+        if (e.code !== 'EEXIST' || i > 99) throw e;
+        id = base + ' (' + i + ')';
+      }
+    }
+    const dir = path.join(carpeta, id);
+    escribirNuevo(dir, 'mapa actual.bin', m.bytes);
+    escribirNuevo(
+      dir,
+      'sesion.json',
+      JSON.stringify(
+        {
+          formato: 'titan-sesion-mapa/1',
+          sesion: id,
+          fecha: d.toISOString(),
+          procedencia,
+          archivo: nombre && path.basename(String(nombre)).slice(0, 120),
+          coche: String(coche || '').slice(0, 60),
+          ...M.resumen(m),
+        },
+        null,
+        2,
+      ) + '\n',
+    );
+    void nube.sincronizar();
+    return abrirSesion(id);
+  }
+  function mapaDe(sesion) {
+    if (memoria.has(sesion)) return memoria.get(sesion);
+    const dir = rutaDe(sesion),
+      f = ficheroDe(dir),
+      bytes = fs.readFileSync(path.join(dir, 'mapa actual.bin'));
+    if (sha256(bytes) !== f.sha256)
+      throw new MapaError('El mapa guardado de esta sesión está dañado.');
+    const m = M.abrir(bytes);
+    memoria.set(sesion, m);
+    if (memoria.size > 6) memoria.delete(memoria.keys().next().value);
+    return m;
+  }
+  function propuestasDe(dir) {
+    return fs
+      .readdirSync(dir)
+      .flatMap((n) => {
+        const k = /^propuesta (\d{1,3})\.json$/.exec(n);
+        if (!k) return [];
+        try {
+          return [
+            { numero: Number(k[1]), ...JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')) },
+          ];
+        } catch {
+          return [];
+        }
+      })
+      .sort((a, b) => a.numero - b.numero);
+  }
+  const carpetaVisible = (id) => 'Sesiones/' + id;
+  function abrirSesion(sesion) {
+    const dir = rutaDe(sesion);
+    return { ...ficheroDe(dir), carpeta: carpetaVisible(sesion), propuestas: propuestasDe(dir) };
+  }
+  function sesiones() {
+    let lista;
+    try {
+      lista = fs.readdirSync(carpeta);
+    } catch {
+      return [];
+    }
+    return lista
+      .filter((n) => NOMBRE.test(n))
+      .sort()
+      .reverse()
+      .slice(0, 100)
+      .flatMap((n) => {
+        try {
+          const { propuestas, ...s } = abrirSesion(n);
+          return [{ ...s, propuestas: propuestas.length }];
+        } catch {
+          return [];
+        }
+      });
+  }
+
+  /* ---------- Leer del coche ---------- */
+  async function tramo(sgbd, desde, largo, avance) {
+    const partes = [];
+    for (let hecho = 0; hecho < largo; ) {
+      if (lectura?.cancelar) throw new MapaError('Lectura cancelada.', 409);
+      const veces = Math.min(TANDA, Math.ceil((largo - hecho) / TROZO));
+      const r = await correr(sgbd, { desde: desde + hecho, trozo: TROZO, veces });
+      if (r.exit !== 0)
+        throw new MapaError(
+          FALLOS[r.exit] ?? 'No se pudo leer la centralita (código ' + r.exit + ').',
+          503,
+        );
+      if (r.bytes.length !== veces * TROZO)
+        throw new MapaError(
+          r.error
+            ? 'Se ha cortado la comunicación a mitad de lectura. Revisa el cable y vuelve a leer.'
+            : 'La centralita no deja leer esa zona (' + r.estado + '). No se ha guardado nada.',
+          503,
+        );
+      partes.push(r.bytes);
+      hecho += r.bytes.length;
+      avance(r.bytes.length);
+    }
+    return Buffer.concat(partes);
+  }
+  // La misma orden sirve para las dos: ver runMemoria.
+  const PERFIL = { MS43: 'MS430DS0', MS42: 'MS430DS0' };
+  /* Primero pregunta la firma: solo sigue si la memoria que contesta es de verdad la de los mapas. */
+  async function leerCoche({ familia, completo = false, coche = '' }) {
+    if (!Object.hasOwn(PERFIL, familia)) throw new MapaError('Elige MS42 o MS43.');
+    if (lectura?.activa) throw new MapaError('Ya hay una lectura en marcha.', 409);
+    const c = M.CAL[familia],
+      total = completo ? c.completo : c.largo;
+    lectura = {
+      activa: true,
+      familia,
+      completo,
+      hechos: 0,
+      total,
+      inicio: clock(),
+      error: null,
+      sesion: null,
+    };
+    try {
+      const cabecera = await tramo(PERFIL[familia], c.inicio, TROZO, () => {});
+      const f = cabecera.subarray(0x42, 0x4c).toString('latin1');
+      if (!(familia === 'MS43' ? /^4300\d\d\.DAT$/ : /^01[0-9A-F]{4}\.DAT$/).test(f))
+        throw new MapaError(
+          'La centralita contesta, pero lo que devuelve no son sus mapas. No se ha guardado nada. Prueba con la otra: ' +
+            (familia === 'MS43' ? 'MS42' : 'MS43') +
+            '.',
+        );
+      const avance = (n) => (lectura.hechos += n);
+      const bytes = await tramo(PERFIL[familia], completo ? 0 : c.inicio, total, avance);
+      const m = M.abrir(bytes);
+      if (!M.verificar(m).correcta)
+        throw new MapaError(
+          'La suma del mapa leído no cuadra: la lectura llegó con errores. Vuelve a leer.',
+        );
+      const s = guardar(bytes, { procedencia: 'coche', coche });
+      lectura.sesion = s.sesion;
+      return s;
+    } catch (e) {
+      lectura.error = e instanceof MapaError ? e.message : 'No se completó la lectura.';
+      throw e;
+    } finally {
+      lectura.activa = false;
+    }
+  }
+  function progreso() {
+    if (!lectura) return { activa: false };
+    const { inicio, cancelar, ...l } = lectura;
+    const seg = (clock() - inicio) / 1000;
+    return {
+      ...l,
+      porcentaje: Math.floor((100 * l.hechos) / l.total),
+      quedan: l.activa && l.hechos ? Math.round((seg / l.hechos) * (l.total - l.hechos)) : null,
+    };
+  }
+  function cancelar() {
+    if (lectura?.activa) lectura.cancelar = true;
+    return progreso();
+  }
+
+  /* ---------- Ver y proponer ---------- */
+  async function contexto(sesion) {
+    const m = mapaDe(sesion);
+    return { m, def: await ms4x.obtener('mapas', m.familia, m.version) };
+  }
+  const opcionesDe = (m) => ms4x.obtener('opciones', m.familia, m.version);
+  async function tablas({ sesion, buscar, todas }) {
+    const { m, def } = await contexto(sesion);
+    return { ...M.listar(m, def, { buscar, todas }), grupos: M.GRUPOS };
+  }
+  async function tabla({ sesion, tabla: nombre, propuesta }) {
+    const { m, def } = await contexto(sesion);
+    if (propuesta === undefined || propuesta === null) return M.mostrar(m, def, String(nombre));
+    const b = bytesPropuesta(sesion, propuesta);
+    return M.comparar(m, def, b, String(nombre));
+  }
+  const quiereVanos = (p) => Array.isArray(p?.rendimiento) && p.rendimiento.includes('vanos');
+  const quierePrograma = (p) =>
+    p?.salida || p?.opciones?.length || p?.petardeo?.boton === 'volante';
+  async function calcular(sesion, pedido) {
+    const { m, def } = await contexto(sesion);
+    const ops = quierePrograma(pedido) && m.completo ? await opcionesDe(m) : null;
+    if (quierePrograma(pedido) && !m.completo)
+      throw new MapaError(
+        'Eso cambia el programa y necesita la lectura entera de la centralita (512 KB). Esta sesión tiene solo los mapas.',
+      );
+    const r = M.construir(
+      m,
+      def,
+      ops,
+      pedido,
+      quiereVanos(pedido) ? { vanos: await ms4x.vanos() } : {},
+    );
+    return { m, def, ops, r };
+  }
+  const publica = (r) => ({
+    iguales: r.iguales,
+    partes: r.partes,
+    tablas: r.tablas,
+    avisos: r.avisos,
+    sumas: r.sumas,
+    tocaPrograma: r.tocaPrograma,
+    bytesDistintos: r.bytesDistintos,
+  });
+  /* Sin guardar nada: para ver en gráfica qué cambiaría. */
+  async function probar({ sesion, pedido, tabla: nombre }) {
+    const { m, def, r } = await calcular(sesion, pedido);
+    const elegida = nombre || r.tablas[0]?.tabla;
+    return { ...publica(r), vista: elegida ? M.comparar(m, def, r.bytes, elegida) : null };
+  }
+  async function proponer({ sesion, pedido, notas = '' }) {
+    const { ops, def, r } = await calcular(sesion, pedido);
+    if (r.iguales) throw new MapaError(r.partes[0]?.texto ?? 'No hay ningún cambio que guardar.');
+    const dir = rutaDe(sesion);
+    const siguiente = (propuestasDe(dir).at(-1)?.numero ?? 0) + 1;
+    const archivo = 'propuesta ' + siguiente + '.bin';
+    escribirNuevo(dir, archivo, r.bytes);
+    escribirNuevo(
+      dir,
+      'propuesta ' + siguiente + '.json',
+      JSON.stringify(
+        {
+          formato: 'titan-propuesta/1',
+          fecha: new Date(clock()).toISOString(),
+          archivo,
+          sha256: sha256(r.bytes),
+          titulo: r.partes.map((p) => p.titulo).join(' + '),
+          pedido,
+          notas: String(notas || '').slice(0, 2000),
+          definiciones: def.archivo,
+          ...(ops ? { opcionesMs4x: ops.archivo } : {}),
+          ...publica(r),
+        },
+        null,
+        2,
+      ) + '\n',
+    );
+    void nube.sincronizar();
+    return { sesion, carpeta: carpetaVisible(sesion), ...propuestasDe(dir).at(-1) };
+  }
+  function bytesPropuesta(sesion, numero) {
+    const dir = rutaDe(sesion);
+    const p = propuestasDe(dir).find((x) => x.numero === Number(numero));
+    if (!p) throw new MapaError('Esa propuesta no existe.', 404);
+    const b = fs.readFileSync(path.join(dir, 'propuesta ' + p.numero + '.bin'));
+    if (sha256(b) !== p.sha256) throw new MapaError('El archivo de la propuesta está dañado.');
+    return b;
+  }
+  const archivo = ({ sesion, propuesta }) =>
+    propuesta ? bytesPropuesta(sesion, propuesta) : mapaDe(sesion).bytes;
+  async function menu({ sesion }) {
+    const m = mapaDe(sesion);
+    const ops = await opcionesDe(m).catch(() => null);
+    const lista = ops ? M.opciones(m, ops) : [];
+    const de = (id) => lista.find((o) => o.id === id);
+    const estadoDe = (id) => {
+      const o = de(id);
+      return o
+        ? { disponible: o.disponible, motivo: o.motivo ?? null }
+        : { disponible: false, motivo: 'MS4X no la tiene para esta versión.' };
+    };
+    return {
+      familia: m.familia,
+      version: m.version,
+      completo: m.completo,
+      rendimiento: Object.entries(M.OBJETIVOS)
+        .filter(([id]) => id !== 'vanos' || m.familia === 'MS43')
+        .map(([id, o]) => ({ id, titulo: o.titulo, resumen: o.resumen })),
+      petardeo: {
+        niveles: M.NIVELES,
+        botones: Object.entries(M.BOTONES).map(([id, titulo]) => ({
+          id,
+          titulo,
+          ...(id === 'volante' ? estadoDe('volante') : { disponible: true, motivo: null }),
+        })),
+      },
+      salida: estadoDe('salida'),
+      opciones: lista.filter((o) => !['volante', 'salida'].includes(o.id)),
+      ms4x: ms4x.estado(),
+    };
+  }
+  /* Las versiones de MS4X que interesan son las de las sesiones guardadas. */
+  function familias() {
+    const vistas = new Map();
+    for (const s of sesiones())
+      vistas.set(s.familia + s.version, { familia: s.familia, version: s.version });
+    if (!vistas.size)
+      return [
+        { familia: 'MS43', version: '430069' },
+        { familia: 'MS42', version: '0110C6' },
+      ];
+    return [...vistas.values()];
+  }
+  const novedades = () => ms4x.novedades(familias());
+  async function actualizar() {
+    const r = await ms4x.actualizar(familias());
+    if (familias().some((f) => f.familia === 'MS43')) await ms4x.vanos(true).catch(() => null);
+    return r;
+  }
+
+  return {
+    guardar,
+    sesiones,
+    abrirSesion,
+    leerCoche,
+    progreso,
+    cancelar,
+    tablas,
+    tabla,
+    menu,
+    probar,
+    proponer,
+    archivo,
+    novedades,
+    actualizar,
+    nube,
+  };
+}
+
+module.exports = { crearMapas, MapaError };

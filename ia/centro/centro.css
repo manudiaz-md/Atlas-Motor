@@ -1,4 +1,4 @@
-:root{--fondo:#0a0e13;--caja:#0f151c;--linea:#263243;--texto:#e6edf5;--suave:#a9b6c6;--azul:#2f7fd6;--rojo:#e5484d;--verde:#30a46c;--ambar:#f5a623}
+:root{color-scheme:light;--fondo:#ffffff;--caja:#f7f7f6;--linea:#d4d3d0;--texto:#17181a;--suave:#55565a;--azul:#1b63b0;--rojo:#b3261e;--verde:#0b6b3f;--ambar:#7a4c00}
 *{box-sizing:border-box}
 body{margin:0;background:var(--fondo);color:var(--texto);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
 header{display:flex;justify-content:space-between;align-items:center;padding:14px 24px;border-bottom:1px solid var(--linea)}
@@ -15,14 +15,14 @@ main{padding:0}
 #pestanas button[aria-current]{border-color:var(--azul);color:var(--texto)}
 #opciones button[aria-current]{background:var(--caja);color:var(--texto);box-shadow:inset 3px 0 var(--azul)}
 :focus-visible{outline:2px solid var(--azul);outline-offset:-2px}
-.contador{display:inline-block;min-width:20px;margin-left:8px;padding:1px 6px;border-radius:999px;background:var(--ambar);color:#1c1300;font-size:12px;text-align:center}
+.contador{display:inline-block;min-width:20px;margin-left:8px;padding:1px 6px;border-radius:999px;background:var(--ambar);color:#fff;font-size:12px;text-align:center}
 #panel{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:calc(100vh - 112px)}
 aside{padding:16px 12px;border-right:1px solid var(--linea)}
 #contenido{padding:24px;max-width:1100px}
 section{background:var(--caja);border:1px solid var(--linea);border-radius:10px;padding:16px;min-width:0;overflow:auto}
 input{background:var(--fondo);color:var(--texto);border:1px solid var(--linea);border-radius:6px;padding:8px;margin:4px 6px 4px 0}
 button{background:var(--azul);color:#fff;border:0;border-radius:6px;padding:8px 14px;cursor:pointer;margin:4px 6px 4px 0}
-button.peligro{background:var(--rojo)}button.gris{background:var(--linea)}
+button.peligro{background:var(--rojo)}button.gris{background:#e9e8e6;color:var(--texto)}
 pre{background:var(--fondo);border:1px solid var(--linea);border-radius:6px;padding:10px;overflow:auto;white-space:pre-wrap;word-break:break-all}
 dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0 0 10px}dt{color:var(--suave)}dd{margin:0}
 table{width:100%;border-collapse:collapse}td,th{text-align:left;border-bottom:1px solid var(--linea);padding:6px 8px;vertical-align:top}

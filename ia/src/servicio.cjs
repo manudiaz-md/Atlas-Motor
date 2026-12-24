@@ -280,7 +280,7 @@ function crearServicio({ env = process.env, puerto = Number(env.TITAN_IA_PUERTO 
       '/centro/api/clientes/crear': () => seguridad.crearCliente(body.nombre, body),
       '/centro/api/clientes/revocar': () => (seguridad.revocar(body.id), { ok: true }),
       '/centro/api/autorizaciones/resolver': () => seguridad.resolver(body.id, body),
-      '/centro/api/tension': () => (motor.declararTension(body.valor), { ok: true }),
+      '/centro/api/pin': () => (seguridad.cambiarPin(body.actual, body.nuevo), { ok: true }),
       '/centro/api/puerto': () => {
         if (!/^COM[1-9]\d{0,2}(?![\s\S])/.test(body.puerto)) fallar('Puerto no válido. Ejemplo: COM1.');
         escribirJson(path.join(dir.ia, 'puerto.json'), { puerto: body.puerto });

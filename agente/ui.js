@@ -521,8 +521,8 @@
     }
     const supplied = pin.value;
     pin.value = '';
-    if (!/^[0-9]{6,12}$/.test(supplied)) {
-      confirmError.textContent = 'Introduce un PIN de 6 a 12 dígitos.';
+    if (!/^[0-9]{4,12}$/.test(supplied)) {
+      confirmError.textContent = 'Introduce el PIN de 4 cifras.';
       pin.focus();
       return;
     }

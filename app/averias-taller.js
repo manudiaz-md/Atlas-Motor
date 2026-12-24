@@ -11,6 +11,11 @@
   function faultStatus(f) {
     const patternStatic = /\b(?:statisch(?:e[rsn]?)?|est[aá]tica|permanente)\b/i;
     const patternIntermittent = /\b(?:sporadisch(?:e[rsn]?)?|intermitente|espor[aá]dica)\b/i;
+    const tipo = asText(f?.tipo);
+    if (/(?:momentan|gegenw[aä]rtig|zur Zeit|aktuell) nicht vorhanden/i.test(tipo))
+      return faultStates.noPresente;
+    if (/(?:momentan|gegenw[aä]rtig|zur Zeit|aktuell) vorhanden/i.test(tipo))
+      return faultStates.presente;
     for (const source of [f?.tipo, f?.texto ?? f?.aleman ?? f?.original ?? f?.F_ORT_TEXT]) {
       const est = patternStatic.test(asText(source));
       const int = patternIntermittent.test(asText(source));
@@ -26,6 +31,27 @@
     return faultStates.desconocida;
   }
   const workshopParts = [
+    [/(?:lambdasonde|sonde).*heiz|heiz.*lambdasonde/i, 'Calefacción de la sonda lambda'],
+    [/\bNW_A\b|nockenwell\w* auslass/i, 'Sensor del árbol de levas de escape'],
+    [/\bNW_E\b|nockenwell\w* einlass/i, 'Sensor del árbol de levas de admisión'],
+    [/vanos/i, 'VANOS'],
+    [/e-?l(?:ü|ue)fter|elektrol(?:ü|ue)fter/i, 'Ventilador eléctrico'],
+    [/saugrohr|disa/i, 'Válvula DISA'],
+    [/sekund(?:ä|ae)rluft/i, 'Aire secundario'],
+    [/thermostat/i, 'Termostato pilotado'],
+    [/kraftstoffpumpe|\bekp\b/i, 'Bomba de combustible'],
+    [/(?:ö|oe)ltemperatur|\btoil\b/i, 'Temperatura del aceite'],
+    [/k(?:ü|ue)hl(?:wasser|mittel)|\btkw\b/i, 'Temperatura del refrigerante'],
+    [/raddrehzahl|drehzahlf(?:ü|ue)hler/i, 'Sensor de velocidad de rueda'],
+    [/lenkwinkel/i, 'Sensor de ángulo de dirección'],
+    [/bremslicht/i, 'Luz de freno'],
+    [/abblendlicht/i, 'Luz de cruce'],
+    [/fernlicht/i, 'Luz de carretera'],
+    [/blinker|fahrtrichtung/i, 'Intermitente'],
+    [/kennzeichen/i, 'Luz de matrícula'],
+    [/airbag|z(?:ü|ue)ndkreis/i, 'Circuito del airbag'],
+    [/gurtstraffer/i, 'Pretensor del cinturón'],
+    [/sitzbelegung/i, 'Sensor de ocupación del asiento'],
     [/lambdasonde|sonda lambda/i, 'Sonda lambda'],
     [/zentralverriegelung|cierre centralizado/i, 'Cierre centralizado'],
     [/luftmassenmesser|caudal[ií]metro/i, 'Caudalímetro'],
@@ -48,6 +74,11 @@
     [/batterie|bater[ií]a/i, 'Batería'],
   ];
   const workshopSymptoms = [
+    [/ks\s*-+>\s*vb\s*\/\s*masse/i, 'cortocircuito o cable cortado'],
+    [/ks\s*-+>\s*masse/i, 'cortocircuito a masa o cable cortado'],
+    [/ks\s*-+>\s*(?:vb|plus|ub)(?!\s*\/)/i, 'cortocircuito a positivo'],
+    [/kein signal|signal fehlt/i, 'sin señal'],
+    [/keine kommunikation|kommunikationsfehler|\btimeout\b/i, 'sin comunicación'],
     [/kurzschluss nach masse|cortocircuito a masa/i, 'cortocircuito a masa'],
     [/kurzschluss nach plus|cortocircuito a positivo/i, 'cortocircuito a positivo'],
     [
@@ -58,25 +89,33 @@
     [/grenzwert|valor l[ií]mite/i, 'valor límite detectado'],
     [/aussetzer|fallo de combusti[oó]n/i, 'fallo de combustión'],
   ];
-  function faultDescription(f) {
-    // Select whole Spanish phrases; never interpolate the BMW source or a partial translation.
-    const source = [
+  const faultSource = (f) =>
+    [
       f?.texto ?? f?.aleman ?? f?.original ?? f?.F_ORT_TEXT,
       f?.tipo,
       f?.orientativa ?? f?.traduccion,
     ]
       .map(asText)
       .join(' ');
+  function faultPart(f) {
+    const source = faultSource(f);
+    return workshopParts.find(([pattern]) => pattern.test(source))?.[1] ?? null;
+  }
+  function faultDescription(f) {
+    // Select whole Spanish phrases; never interpolate the BMW source or a partial translation.
+    const source = faultSource(f);
     if (/\bews\s*:\s*kommunikation\b/i.test(source))
       return 'Inmovilizador: sin comunicación entre la DME y el EWS.';
-    const part = workshopParts.find(([pattern]) => pattern.test(source))?.[1];
+    const part = faultPart(f);
     const symptoms = workshopSymptoms
       .filter(([pattern]) => pattern.test(source))
       .map(([, phrase]) => phrase);
     if (!symptoms.length) {
-      return part
-        ? part + ': avería registrada sin detalle confirmado en castellano.'
-        : 'Avería registrada. Sin descripción confirmada en castellano para este código.';
+      const original = asText(f?.texto ?? f?.aleman ?? f?.original ?? f?.F_ORT_TEXT).trim();
+      return (
+        (part ? part + ': avería registrada.' : 'Avería sin traducir.') +
+        (original ? ' Texto de BMW: «' + original + '».' : '')
+      );
     }
     const detail = symptoms.join('; ');
     return part ? part + ': ' + detail + '.' : detail[0].toUpperCase() + detail.slice(1) + '.';
@@ -94,6 +133,7 @@
   }
   const api = Object.freeze({
     faultStatus,
+    faultPart,
     faultDescription,
     faultCode,
     faultFrequency,

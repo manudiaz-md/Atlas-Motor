@@ -14,7 +14,6 @@ const { recogerVehiculo } = require('../escritorio/recoger-vehiculo.cjs');
 const { crearInformes } = require('../escritorio/informes.cjs');
 const { demoActions } = require('../escritorio/simulacion-rev6.cjs');
 const {
-  lectura,
   crearSesionTension,
   accionTensionDme,
   fichaTensionDme,
@@ -22,25 +21,29 @@ const {
 } = require('../escritorio/voltaje.cjs');
 const { obd } = require('../escritorio/config.cjs');
 const { crearCopiasNcs, cobertura, CopiaError } = require('../escritorio/copias-ncs.cjs');
+const {
+  crearCodificacionCoche,
+  CodificacionError,
+} = require('../escritorio/codificacion-coche.cjs');
+const { crearComponentes } = require('../escritorio/componentes-coche.cjs');
+const { TrabajoError } = require('../escritorio/trabajos-prg.cjs');
+const { crearMapas, MapaError } = require('../escritorio/sesiones-mapas.cjs');
 const { crearActualizador } = require('../escritorio/actualizador.cjs');
 const { crearPlataformaWindows } = require('../escritorio/actualizador-win.cjs');
 const { cargarCredencial } = require('../escritorio/credencial-actualizador.cjs');
 const ajuste = require('../escritorio/actualizaciones-config.json');
 
 const projectRoot = path.join(__dirname, '..');
-const ACCIONES_LECTURA = new Set([
-  'identificar',
-  'leer-averias',
-  'datos-vivo',
-  'iniciar-csv',
-  'guardar-csv',
-]);
 const uiAssets = Object.freeze({
   'app/actualizaciones-ui.js': 'text/javascript; charset=utf-8',
-  'app/lecturas-pc.js': 'text/javascript; charset=utf-8',
   'app/copias-ui.js': 'text/javascript; charset=utf-8',
+  'app/codificacion-ui.js': 'text/javascript; charset=utf-8',
+  'app/componentes-ui.js': 'text/javascript; charset=utf-8',
+  'app/mapas-ui.js': 'text/javascript; charset=utf-8',
+  'app/mapas-grafica.js': 'text/javascript; charset=utf-8',
   'app/banco-dme.js': 'text/javascript; charset=utf-8',
   'app/averias-taller.js': 'text/javascript; charset=utf-8',
+  'app/plan-reparacion.js': 'text/javascript; charset=utf-8',
   'escritorio/estilo.css': 'text/css; charset=utf-8',
   'escritorio/fuentes/inter.woff2': 'font/woff2',
   'escritorio/fuentes/space-grotesk.woff2': 'font/woff2',
@@ -95,14 +98,38 @@ const rutasCopias = Object.freeze({
   '/copias/ncs/cancelar': (copias) => copias.ncs.cancelar(),
   '/copias/zcs': (copias, body) => copias.ncs.guardarZcs(body),
 });
+const rutasCodificacion = Object.freeze({
+  '/codificacion/leer': (c, { modulo }) => c.leer({ modulo }),
+  '/codificacion/preparar': (c, { modulo, lectura, cambios }) =>
+    c.preparar({ modulo, lectura: String(lectura), cambios }),
+  '/codificacion/volver': (c, { modulo, copia }) => c.prepararCopia({ modulo, copia }),
+  '/codificacion/grabar': (c, { plan, confirmado }) => c.grabar({ plan, confirmado }),
+});
+const TAMANOS_MAPA = Object.freeze(['32768', '65536', '524288']);
+const rutasMapas = Object.freeze({
+  '/mapas/leer': (m, { familia, completo, coche }) => m.leerCoche({ familia, completo, coche }),
+  '/mapas/progreso': (m) => m.progreso(),
+  '/mapas/cancelar': (m) => m.cancelar(),
+  '/mapas/sesiones': (m) => ({ sesiones: m.sesiones(), nube: m.nube.estado() }),
+  '/mapas/sesion': (m, { sesion }) => m.abrirSesion(sesion),
+  '/mapas/tablas': (m, body) => m.tablas(body),
+  '/mapas/tabla': (m, body) => m.tabla(body),
+  '/mapas/menu': (m, body) => m.menu(body),
+  '/mapas/probar': (m, body) => m.probar(body),
+  '/mapas/proponer': (m, body) => m.proponer(body),
+  '/mapas/novedades': (m) => m.novedades(),
+  '/mapas/actualizar': (m) => m.actualizar(),
+  '/mapas/nube': (m, body) =>
+    Object.keys(body).length ? m.nube.configurar(body) : m.nube.sincronizar(),
+});
 const inlineJson = (x) => JSON.stringify(x).replaceAll('<', '\\u003c');
-function parseBody(req, len) {
+function parseBody(req, len, tope = 4096) {
   return new Promise((ok, no) => {
     const chunks = [];
     let size = 0;
     req.on('data', (data) => {
       size += data.length;
-      if (size > len || size > 4096) {
+      if (size > len || size > tope) {
         no(Error('Tamaño'));
         return;
       }
@@ -128,6 +155,20 @@ function start(options = {}) {
     rutaTraza: options.rutaTrazaNcs,
     nombres: Object.fromEntries(Object.values(catalogo).map((m) => [m.id, m.nombre])),
   });
+  const codificacion = crearCodificacionCoche({
+    store,
+    ...(options.datosNcs ? { datos: options.datosNcs } : {}),
+    ...(options.runCodificacion ? { run: options.runCodificacion } : {}),
+    ...(options.runGrupo ? { runGrupo: options.runGrupo } : {}),
+  });
+  const componentes = crearComponentes(options.runTrabajo ? { run: options.runTrabajo } : {});
+  const mapas = crearMapas({
+    root: options.root || projectRoot,
+    ...(options.runMemoria ? { runMemoria: options.runMemoria } : {}),
+    ...(options.descargarMs4x ? { descargar: options.descargarMs4x } : {}),
+    // Con otra carpeta de datos (pruebas) no se busca el Drive del propietario.
+    ...(options.root ? { buscarDrive: options.buscarDrive || (() => null) } : {}),
+  });
   // Las trazas de NCS son del coche: no completan la cobertura de una simulación ni del banco.
   const estadoCopias = ({ modo, destino }) => {
     if (!['demo', 'fisico'].includes(modo) || !['coche', 'banco'].includes(destino))
@@ -145,6 +186,7 @@ function start(options = {}) {
       catalog: catalogo,
       runCatalog: options.runCatalog || bridge.runCatalog,
       runLsz: options.runLsz,
+      runGrupo: options.runGrupo,
       copiaRestaurable: ({ modulo, ...sesion }) =>
         estadoCopias(sesion).modulos.find((m) => m.id === modulo)?.tipo === 'restaurable',
       store,
@@ -205,8 +247,13 @@ function start(options = {}) {
       const generacion = generacionCable;
       let datos = null;
       try {
-        const r = await (options.runCatalog || bridge.runCatalog)('motor', accionTensionDme);
-        datos = leerRespuestaDme(r, fichaDme);
+        const sgbd = workshop.dmeLeida?.('coche');
+        const r = await (options.runCatalog || bridge.runCatalog)(
+          'motor',
+          accionTensionDme,
+          ...(sgbd ? [sgbd] : []),
+        );
+        datos = leerRespuestaDme(r, fichaTensionDme(options.catalog || modules, sgbd));
       } catch {}
       if (generacion !== generacionCable)
         return {
@@ -431,6 +478,7 @@ function start(options = {}) {
           fs
             .readFileSync(path.join(__dirname, 'panel.html'), 'utf8')
             .replace('__SESSION__', key)
+            .replace('__MODO_FISICO__', agent ? 'disabled' : 'selected')
             .replace(
               '__AGENT_LINK__',
               agent
@@ -601,6 +649,102 @@ function start(options = {}) {
     }
   }
 
+  async function gestionarCodificacion(req, send, len) {
+    if (agent) return send(403, { error: 'La simulación no codifica módulos.' });
+    if (busy) return send(409, { error: 'Operación en curso.' });
+    busy = true;
+    try {
+      const body = await parseBody(req, len);
+      if (!body || typeof body !== 'object' || Array.isArray(body))
+        return send(400, { error: 'Solicitud no válida.' });
+      return send(200, await rutasCodificacion[req.url](codificacion, body));
+    } catch (e) {
+      return e instanceof CodificacionError
+        ? send(e.status, { error: e.message })
+        : send(500, { error: 'No se completó la codificación.' });
+    } finally {
+      busy = false;
+    }
+  }
+
+  /* Para saber qué se puede mover, primero se pregunta al coche qué módulo lleva. */
+  async function gestionarComponentes(req, send, len) {
+    if (agent) return send(403, { error: 'La simulación no mueve componentes.' });
+    if (busy) return send(409, { error: 'Operación en curso.' });
+    busy = true;
+    try {
+      const body = await parseBody(req, len);
+      if (!body || typeof body !== 'object' || Array.isArray(body))
+        return send(400, { error: 'Solicitud no válida.' });
+      const { modulo, sgbd, prueba, opcion, confirmado } = body;
+      if (req.url === '/componentes/probar')
+        return send(200, await componentes.probar({ modulo, sgbd, prueba, opcion, confirmado }));
+      const r = await workshop.action({
+        modo: 'fisico',
+        destino: 'coche',
+        modulo,
+        accion: modulo === 'luces' ? 'leer-averias' : 'identificar',
+        confirmado: true,
+      });
+      return send(200, componentes.lista(modulo, r.variante));
+    } catch (e) {
+      return e instanceof TrabajoError || e instanceof WorkshopError
+        ? send(e.status, { error: e.message })
+        : send(500, { error: 'No se completó la prueba.' });
+    } finally {
+      busy = false;
+    }
+  }
+
+  /* Leer el coche tarda minutos: contesta al momento y la pantalla pregunta por el avance. */
+  function leerMapa(body, send) {
+    if (busy) return send(409, { error: 'Operación en curso.' });
+    busy = true;
+    const lectura = rutasMapas['/mapas/leer'](mapas, body).finally(() => {
+      busy = false;
+    });
+    lectura.catch(() => {});
+    return send(202, mapas.progreso());
+  }
+  async function gestionarMapas(req, send, len) {
+    if (agent) return send(403, { error: 'Los mapas se trabajan desde el taller local.' });
+    try {
+      const body = await parseBody(req, len, 65536);
+      if (!body || typeof body !== 'object' || Array.isArray(body))
+        return send(400, { error: 'Solicitud no válida.' });
+      if (req.url === '/mapas/leer') return leerMapa(body, send);
+      if (req.url === '/mapas/archivo')
+        return send(200, mapas.archivo(body), 'application/octet-stream');
+      return send(200, await rutasMapas[req.url](mapas, body));
+    } catch (e) {
+      return e instanceof MapaError
+        ? send(e.status, { error: e.message })
+        : send(500, { error: 'No se completó el trabajo con el mapa.' });
+    }
+  }
+  /* El archivo llega tal cual; el nombre y el coche, en cabeceras, solo para identificar la sesión. */
+  async function abrirMapa(req, send) {
+    if (
+      agent ||
+      req.headers['content-type'] !== 'application/octet-stream' ||
+      !TAMANOS_MAPA.includes(req.headers['content-length'])
+    )
+      return send(422, {
+        error:
+          'Ese archivo no es una lectura de MS42 o MS43: tiene que medir 512, 64 o 32 KB justos.',
+      });
+    try {
+      const partes = [];
+      for await (const parte of req) partes.push(parte);
+      const nombre = decodeURIComponent(String(req.headers['x-nombre'] || '').slice(0, 600));
+      return send(200, mapas.guardar(Buffer.concat(partes), { procedencia: 'archivo', nombre }));
+    } catch (e) {
+      return e instanceof MapaError
+        ? send(e.status, { error: e.message })
+        : send(500, { error: 'No se pudo guardar el mapa.' });
+    }
+  }
+
   async function verificarHerramientas(send) {
     if (agent || busy)
       return send(403, { error: 'Verificación disponible en el taller local en reposo.' });
@@ -706,13 +850,6 @@ function start(options = {}) {
       return send(403, { error: 'Solo se admite identificación del motor.' });
     if (body?.modo === 'fisico') {
       if (
-        body.modulo === 'confort' ||
-        (body.modulo === 'luces' && (body.accion !== 'leer-averias' || body.destino !== 'coche'))
-      )
-        return send(403, {
-          error: 'Luces y confort solo admiten simulación, salvo leer averías de LSZ en el coche.',
-        });
-      if (
         body.modulo === 'luces' &&
         (Object.keys(body).some(
           (k) =>
@@ -722,20 +859,10 @@ function start(options = {}) {
         ) ||
           body.confirmado !== true)
       )
-        return send(403, { error: 'Confirma la lectura LSZ sin argumentos libres.' });
+        return send(403, { error: 'Confirma la acción sin argumentos libres.' });
       if (!['coche', 'banco'].includes(body.destino))
         return send(400, { error: 'Destino no válido.' });
-      // Leer no exige tensión ni la sondea. Cualquier otra acción la sigue necesitando.
-      const soloLee = ACCIONES_LECTURA.has(body.accion);
-      const signal = await estadoConexion({ destino: body.destino, sondear: !soloLee });
-      body.tension = signal.tension.valor;
-      if (!soloLee && !lectura(body.tension))
-        return send(422, {
-          error:
-            body.tension == null
-              ? 'Indica la tensión medida antes de continuar.'
-              : 'Tensión insuficiente.',
-        });
+      await estadoConexion({ destino: body.destino });
     }
     try {
       const r = await workshop.action(body);
@@ -753,8 +880,15 @@ function start(options = {}) {
     if (agent && ['/inpa', '/ncs', '/winkfp', '/tool32'].includes(req.url))
       return send(403, { error: 'Herramientas BMW deshabilitadas con el agente simulado.' });
     if (req.url === '/inpa') return send(200, await require('../escritorio/inpa.cjs')(true));
-    if (['/ncs', '/winkfp', '/tool32'].includes(req.url))
-      return send(200, await require('../escritorio/utilidades.cjs')(req.url.slice(1)));
+    if (['/ncs', '/winkfp', '/tool32'].includes(req.url)) {
+      try {
+        return send(200, await require('../escritorio/utilidades.cjs')(req.url.slice(1)));
+      } catch {
+        return send(503, {
+          error: 'No se pudo abrir: el programa no está instalado donde TITÁN lo espera.',
+        });
+      }
+    }
     return send(403, { error: 'Ruta no permitida.' });
   }
 
@@ -790,6 +924,14 @@ function start(options = {}) {
     '/banco/casos': historialBanco,
     '/banco/casos/guardar': historialBanco,
     ...Object.fromEntries(Object.keys(rutasCopias).map((ruta) => [ruta, gestionarCopias])),
+    ...Object.fromEntries(
+      Object.keys(rutasCodificacion).map((ruta) => [ruta, gestionarCodificacion]),
+    ),
+    '/componentes/lista': gestionarComponentes,
+    '/componentes/probar': gestionarComponentes,
+    ...Object.fromEntries(
+      [...Object.keys(rutasMapas), '/mapas/archivo'].map((ruta) => [ruta, gestionarMapas]),
+    ),
   });
   const server = http.createServer(async (req, res) => {
     const host = '127.0.0.1:' + server.address().port;
@@ -825,6 +967,7 @@ function start(options = {}) {
     if (cerrandoPorActualizacion)
       return send(409, { error: 'Hay una actualización pendiente. Cierra TITÁN.' });
     if (req.url === '/banco/original-ms43') return conservarOriginal(req, send);
+    if (req.url === '/mapas/abrir') return abrirMapa(req, send);
     const conDatos = Object.hasOwn(rutasConDatos, req.url),
       propia = Object.hasOwn(rutasPropias, req.url);
     const len = Number(req.headers['content-length']);
@@ -832,7 +975,7 @@ function start(options = {}) {
       if (
         !Number.isSafeInteger(len) ||
         len < 2 ||
-        len > 4096 ||
+        len > (req.url.startsWith('/mapas/') ? 65536 : 4096) ||
         req.headers['content-type'] !== 'application/json'
       )
         return send(403, { error: 'Formato de solicitud no permitido.' });
@@ -857,6 +1000,7 @@ function start(options = {}) {
       busy = false;
     }
   });
+  if (require.main === module && !agent) void mapas.nube.sincronizar();
   server.listen(0, '127.0.0.1', () => {
     const url = 'http://127.0.0.1:' + server.address().port + '/';
     if (agent) {
@@ -913,9 +1057,9 @@ function pedirPin() {
           return;
         }
         if (ch === '\r' || ch === '\n') {
-          if (!/^\d{6,12}$/.test(pin)) {
+          if (!/^\d{4,12}$/.test(pin)) {
             pin = '';
-            process.stdout.write('\nEl PIN debe tener de 6 a 12 dígitos. Vuelve a introducirlo: ');
+            process.stdout.write('\nEl PIN debe tener 4 cifras. Vuelve a introducirlo: ');
             continue;
           }
           done();
@@ -928,7 +1072,7 @@ function pedirPin() {
       }
     }
     process.stdout.write(
-      'Introduce un PIN nuevo de 6 a 12 cifras para esta sesión simulada (no se muestra): ',
+      'Introduce un PIN nuevo de 4 cifras para esta sesión simulada (no se muestra): ',
     );
     process.stdin.setRawMode(true);
     process.stdin.on('data', read);
@@ -964,7 +1108,7 @@ function recibirPinVentana() {
         return;
       }
       if (!data.includes('\n')) return;
-      const line = /^([0-9]{6,12})\r?\n$/.exec(data);
+      const line = /^([0-9]{4,12})\r?\n$/.exec(data);
       end(line?.[1] ?? null);
     }
     process.stdin.on('data', read);

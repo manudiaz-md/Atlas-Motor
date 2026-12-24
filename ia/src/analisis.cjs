@@ -145,7 +145,7 @@ function prepararMan(bytes, modulo, cambios) {
     if (!o) fallar('La función no aparece en la traza original: ' + nombre);
     if (vistos.has(o.nombre)) fallar('Función repetida: ' + o.nombre);
     vistos.add(o.nombre);
-    if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$/.test(valor)) fallar('Valor no válido: ' + valor);
+    if (!/^[A-Za-z0-9][A-Za-z0-9_./%-]{0,39}$/.test(valor)) fallar('Valor no válido: ' + valor);
     if (valor === o.valor) fallar('El valor de ' + o.nombre + ' no cambia.');
     return { nombre: o.nombre, antes: o.valor, despues: valor };
   });

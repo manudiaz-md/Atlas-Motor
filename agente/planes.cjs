@@ -91,7 +91,7 @@ const MOTIVOS = Object.freeze({
   lectura: 'La lectura de comprobación no contiene datos comparables.',
   diferencia: 'La lectura observada no coincide con la esperada. Plan detenido.',
 });
-const pinValido = (v) => typeof v === 'string' && /^[0-9]{6,12}(?![\s\S])/.test(v);
+const pinValido = (v) => typeof v === 'string' && /^[0-9]{4,12}(?![\s\S])/.test(v);
 const object = (v) =>
   v !== null &&
   typeof v === 'object' &&
@@ -223,7 +223,7 @@ function crearMotor({
   )
     throw new TypeError('Configuración del motor simulado no válida.');
   if (pin !== undefined && !pinValido(pin))
-    throw fallo('PIN_CONFIG', 'El PIN local debe tener de 6 a 12 dígitos ASCII.');
+    throw fallo('PIN_CONFIG', 'El PIN local debe tener 4 cifras.');
   const sal = randomBytes(16),
     hash = pin === undefined ? null : scryptSync(pin, sal, 32);
   pin = undefined;

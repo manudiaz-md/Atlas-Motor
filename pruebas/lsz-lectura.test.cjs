@@ -184,3 +184,9 @@ test('HTTP: muestra el rango de intentos en error y nunca acepta argumentos de n
   assert.equal(falla.estadoLectura, 'sin confirmar en el coche');
   assert.deepEqual(falla.intentosAllBlocks, [{ valor: '', estado: 'error', error: 'EDIABAS 19' }]);
 });
+
+test('LSZ: sin cable, cable ocupado o centralita muda se explican con palabras', () => {
+  assert.match(lsz.estadoFallo({ exit: 2 }).error, /No se detecta el cable/);
+  assert.match(lsz.estadoFallo({ exit: 3 }).error, /Otro programa/);
+  assert.match(lsz.estadoFallo({ exit: 5 }).error, /no responde/);
+});

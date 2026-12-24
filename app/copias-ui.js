@@ -58,7 +58,7 @@ function crearControlCopias({ byId, post, node, modo, destino }) {
       );
     const pendientes = modulos.filter((m) => m.tipo !== 'restaurable').length;
     resumen.textContent = !enCoche()
-      ? 'Las copias de codificación se guardan con Coche y conexión física seleccionados en Ajustes.'
+      ? 'Estás practicando sin coche. Las copias de codificación son del coche.'
       : zcsCoinciden === false
         ? 'El ZCS del EWS y el del cuadro no coinciden. Vuelve a leer los dos antes de codificar.'
         : completa

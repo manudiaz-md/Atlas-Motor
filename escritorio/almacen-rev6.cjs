@@ -306,6 +306,50 @@ function makeStore({ root = pathRoot, clock = Date.now } = {}) {
     const parts = ['copias', 'Codificación NCS', moduleName(modulo)];
     return releida(write(parts, stamp(date(clock())) + ' ' + moduleName(modulo), '.trc', bytes));
   }
+  /* Codificación completa de un módulo, tal como se leyó. Nunca se sobrescribe. */
+  const CARPETA_COD = 'Codificación';
+  function guardarCodificacion(registro) {
+    if (!token(registro.modulo)) throw Error('Copia de codificación no válida.');
+    const d = date(clock()),
+      cuerpo = { formato: 'titan-codificacion/1', fecha: d.toISOString(), ...registro };
+    return releida(
+      write(
+        ['copias', CARPETA_COD, moduleName(registro.modulo)],
+        stamp(d) + ' ' + moduleName(registro.modulo),
+        '.json',
+        JSON.stringify({ ...cuerpo, huella: sha(JSON.stringify(cuerpo)) }, null, 2) + '\n',
+      ),
+    );
+  }
+  function leerCodificacion(archivo) {
+    if (typeof archivo !== 'string' || !archivo.startsWith('copias/' + CARPETA_COD + '/'))
+      throw Error('Copia de codificación no válida.');
+    const { huella, ...cuerpo } = JSON.parse(fs.readFileSync(artifact(archivo), 'utf8'));
+    if (cuerpo.formato !== 'titan-codificacion/1' || sha(JSON.stringify(cuerpo)) !== huella)
+      throw Error('La copia de codificación está dañada.');
+    return cuerpo;
+  }
+  function codificacionesGuardadas(modulo) {
+    const parts = ['copias', CARPETA_COD, moduleName(modulo)];
+    let nombres;
+    try {
+      nombres = fs.readdirSync(folder(parts));
+    } catch (e) {
+      if (e.code === 'ENOENT') return [];
+      throw e;
+    }
+    return nombres
+      .filter((n) => n.endsWith('.json'))
+      .flatMap((n) => {
+        const archivo = [...parts, n].join('/');
+        try {
+          return [{ archivo, ...leerCodificacion(archivo) }];
+        } catch {
+          return [];
+        }
+      })
+      .sort((a, b) => b.fecha.localeCompare(a.fecha) || sequence(b.archivo) - sequence(a.archivo));
+  }
   function guardarOrdenZcs({ origen, zcs }) {
     if (!token(origen)) throw Error('Origen del ZCS no válido.');
     const d = date(clock()),
@@ -641,6 +685,9 @@ function makeStore({ root = pathRoot, clock = Date.now } = {}) {
     verificarCopia,
     guardarTrazaNcs,
     guardarOrdenZcs,
+    guardarCodificacion,
+    leerCodificacion,
+    codificacionesGuardadas,
     guardarAverias,
     verificarAverias,
     guardarCSV,

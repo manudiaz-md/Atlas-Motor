@@ -81,23 +81,19 @@ test('informe de vehículo en HTML y PDF protege sesión y no expone bastidor ni
   const catalogo = JSON.parse(home.match(/id="rev6-catalog">([^<]+)/)[1]);
   const nombres = new Map(catalogo.map(({ id, nombre }) => [id, nombre]));
   assert.deepEqual(Object.fromEntries(nombres), {
-    motor: 'Motor M54B30 · DME Siemens MS43',
+    motor: 'Motor · DME Siemens',
     cuadro: 'Cuadro · IKE',
-    dsc: 'Frenos · DSC MK60',
-    clima: 'Climatización · IHKA',
+    dsc: 'Frenos · ABS/ASC/DSC',
+    clima: 'Climatización · IHKA/IHKR',
     luces: 'Luces · LSZ',
     confort: 'Confort · GM5',
     airbag: 'Airbag · MRS',
     ews: 'Inmovilizador · EWS',
   });
   for (const [id, nombre] of nombres) {
-    const mapa = home.match(new RegExp('data-map-module="' + id + '"[^>]*>(.*?)<small>'))?.[1];
+    const mapa = home.match(new RegExp('<a href="#' + id + '">(.*?)</a>'))?.[1];
     assert.equal(mapa?.replace(/<[^>]+>/g, ''), nombre, id);
   }
-  assert.match(
-    home,
-    /Motor M54B30<span class="rotulo-centralita"><span class="separador"> · <\/span>DME Siemens MS43/,
-  );
   assert.equal((await post('/informes/vehiculo', { modo: 'fisico' })).status, 403);
   assert.equal(
     (await post('/informes/vehiculo', { modo: 'demo', accion: 'borrar-averias' })).status,
@@ -154,7 +150,7 @@ test('informe de vehículo en HTML y PDF protege sesión y no expone bastidor ni
   );
   assert.match(
     principal,
-    /2 averías en Motor M54B30 \(1 estática, 1 intermitente\) · 1 avería en Confort · GM5 \(intermitente\) · 4 de 8 módulos leídos · 2 lecturas parciales · 2 sin respuesta/,
+    /2 averías en Motor \(1 estática, 1 intermitente\) · 1 avería en Confort · GM5 \(intermitente\) · 4 de 8 módulos leídos · 2 lecturas parciales · 2 sin respuesta/,
   );
   assert.match(
     principal,
@@ -211,8 +207,8 @@ test('informe de vehículo en HTML y PDF protege sesión y no expone bastidor ni
   assert.doesNotMatch(principal, /falta confirmar ALL_BLOCKS/);
   for (const [nombre, referencia] of [
     ['Cuadro · IKE', 'KOMBI46'],
-    ['Frenos · DSC MK60', 'DSC_MK60'],
-    ['Climatización · IHKA', 'IHKA46'],
+    ['Frenos · ABS/ASC/DSC', 'DSC_MK60'],
+    ['Climatización · IHKA/IHKR', 'IHKA46'],
   ]) {
     assert.ok(secciones.get(nombre)?.includes('Referencia de diagnóstico: ' + referencia));
     assert.ok(secciones.has(nombre), nombre);
@@ -223,7 +219,7 @@ test('informe de vehículo en HTML y PDF protege sesión y no expone bastidor ni
     );
   }
   assert.equal((principal.match(/Régimen del motor/g) || []).length, 1);
-  assert.match(secciones.get('Motor M54B30 · DME Siemens MS43'), /Régimen del motor/);
+  assert.match(secciones.get('Motor · DME Siemens'), /Régimen del motor/);
   assert.match(secciones.get('Pendiente'), /Inmovilizador · EWS: Sin respuesta/);
   assert.match(html, /Inmovilizador/);
   assert.doesNotMatch(html, /\b[A-HJ-NPR-Z0-9]{17}\b/i);
