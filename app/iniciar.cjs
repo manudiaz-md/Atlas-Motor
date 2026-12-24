@@ -19,6 +19,7 @@ const {
   accionTensionDme,
   fichaTensionDme,
   leerRespuestaDme,
+  textoTensionDme,
 } = require('../escritorio/voltaje.cjs');
 const { obd } = require('../escritorio/config.cjs');
 const { crearCopiasNcs, cobertura, CopiaError } = require('../escritorio/copias-ncs.cjs');
@@ -149,6 +150,7 @@ function start(options = {}) {
   });
   const informesDeSesion = new Set();
   let busy = false,
+    sondeo = null,
     ultimoEstado = null,
     ultimaDme = null;
   const erroresConexion = [];
@@ -200,6 +202,7 @@ function start(options = {}) {
       try {
         const r = await (options.runCatalog || bridge.runCatalog)('motor', accionTensionDme);
         datos = leerRespuestaDme(r, fichaDme);
+        if (datos && !datos.tension) guardarErrores(textoTensionDme(r, fichaDme));
       } catch {}
       if (generacion !== generacionCable)
         return {
@@ -624,7 +627,9 @@ function start(options = {}) {
     const e = await estadoConexion({ destino, sondear: true });
     if (!manual) return send(200, e);
     const registro = sesionTension[destino].declarar(body.valor);
-    return registro.error ? send(registro.status, { error: registro.error }) : send(200, registro);
+    if (registro.error) return send(registro.status, { error: registro.error });
+    ultimoEstado = { ...ultimoEstado, tension: registro.tension };
+    return send(200, registro);
   }
 
   function enviarInforme(req, send, body) {
@@ -802,6 +807,10 @@ function start(options = {}) {
     if (Object.hasOwn(rutasActualizador, req.url)) return gestionarActualizacion(req, send);
     if (cerrandoPorActualizacion)
       return send(409, { error: 'Hay una actualización pendiente. Cierra TITÁN.' });
+    // La consulta periódica no compite con una lectura: devuelve el último estado conocido.
+    if (req.url === '/estado' && busy && ultimoEstado) return send(200, ultimoEstado);
+    // Lo que pide la persona espera a que termine una consulta de conexión, no se rechaza.
+    while (sondeo) await sondeo;
     if (req.url === '/banco/original-ms43') return conservarOriginal(req, send);
     const conDatos = Object.hasOwn(rutasConDatos, req.url),
       propia = Object.hasOwn(rutasPropias, req.url);
@@ -820,6 +829,9 @@ function start(options = {}) {
     if (req.url === '/primeros-pasos/estado') return primerosPasos(send);
     if (busy) return send(409, { error: 'Operación en curso.' });
     busy = true;
+    let terminarSondeo = null;
+    if (req.url === '/estado' || req.url === '/tension/medir')
+      sondeo = new Promise((ok) => (terminarSondeo = ok));
     try {
       if (!conDatos) return await atenderHerramienta(req, send);
       let body;
@@ -833,6 +845,10 @@ function start(options = {}) {
       return responderError(req, send, e);
     } finally {
       busy = false;
+      if (terminarSondeo) {
+        sondeo = null;
+        terminarSondeo();
+      }
     }
   });
   server.listen(0, '127.0.0.1', () => {

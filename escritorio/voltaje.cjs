@@ -79,9 +79,10 @@ function leerRespuestaDme(r, f) {
   const unidades = recoger([f.unidad]).map(factor);
   const divisor = unidades[0];
   if (!divisor || unidades.some((u) => u !== divisor)) return { contacto: true, tension: null };
-  const textos = recoger([f.valor, f.alias]);
+  // EDIABAS puede entregar los reales como «1.262400E+01» y dejar vacío el alias.
+  const textos = recoger([f.valor, f.alias]).filter((n) => typeof n !== 'string' || n.trim());
   const valores = textos.map((n) =>
-    typeof n === 'string' && /^\d+(?:[.,]\d+)?$/.test(n.trim())
+    typeof n === 'string' && /^\d+(?:[.,]\d+)?(?:e[-+]?\d+)?$/i.test(n.trim())
       ? Number(n.trim().replace(',', '.')) / divisor
       : NaN,
   );
@@ -93,6 +94,15 @@ function leerRespuestaDme(r, f) {
         ? { valor: n, origen: 'dme' }
         : null,
   };
+}
+/* Deja constancia de lo que respondió la DME cuando el valor no se puede interpretar. */
+function textoTensionDme(r, f) {
+  const partes = r.rows.flatMap(({ campos }) =>
+    [f.valor, f.alias, f.unidad]
+      .filter((k) => Object.hasOwn(campos, k))
+      .map((k) => k + ' «' + String(campos[k]).slice(0, 24) + '»'),
+  );
+  return 'Tensión de la DME sin interpretar: ' + (partes.join(', ') || 'sin campos de tensión');
 }
 function crearSesionTension() {
   let cable = null,
@@ -132,6 +142,7 @@ module.exports = {
   accionTensionDme,
   fichaTensionDme,
   leerRespuestaDme,
+  textoTensionDme,
   MIN_BANCO_V,
   banco,
   MIN_LECTURA_V,

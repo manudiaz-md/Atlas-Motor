@@ -239,7 +239,7 @@ function readings(data, fields) {
     const raw = collected[f.clave];
     if (
       typeof raw !== 'string' ||
-      !/^[-+]?\d+(?:[.,]\d+)?$/.test(raw) ||
+      !/^[-+]?\d+(?:[.,]\d+)?(?:e[-+]?\d+)?$/i.test(raw) ||
       !Number.isFinite(Number(raw.replace(',', '.')))
     )
       refuse('No hay valor numérico válido para ' + f.etiqueta + '.', 502);
