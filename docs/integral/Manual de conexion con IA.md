@@ -31,20 +31,25 @@ claude mcp add titan -- "$env:LOCALAPPDATA\Programs\TITAN Integral\runtime\node.
 URL `http://127.0.0.1:47846/mcp`, cabecera `Authorization: Bearer <token>`. Crea el token en el Centro de control;
 puedes revocarlo en cualquier momento. La API REST está en `/api/v1/tools` y su descripción en `/openapi.json`.
 
-## ChatGPT
-ChatGPT **no puede conectarse a localhost**. Según la información pública consultada el 24-12-2026, exige un
-servidor HTTPS público (o su túnel seguro) y, si hay autenticación, OAuth; no admite un token escrito a mano.
-TITÁN **todavía no implementa OAuth**, así que la conexión con ChatGPT **no está soportada ni probada**.
-No publiques el puerto de TITÁN sin autenticación. Las condiciones cambian: compruébalas en la ayuda de OpenAI.
+## ChatGPT, Claude web y cualquier IA en la nube
+Estas IA no pueden ver `localhost`: necesitan una dirección HTTPS. TITÁN les ofrece MCP con OAuth 2.1 (PKCE y
+registro automático), el acceso estándar del protocolo. Funciona en un puerto aparte, el **47847**, que solo sirve
+el MCP y el inicio de sesión. El Centro de control y la API nunca salen por él.
 
-## Acceso remoto para clientes que admiten token
-No abras el puerto en el router. Usa un canal cifrado sin coste, por ejemplo un túnel SSH:
+1. Crea un túnel HTTPS que apunte a `http://127.0.0.1:47847` y conserve el nombre de host público. **No lo apuntes
+   a 47846** ni abras puertos en el router.
+2. En el Centro de control, apartado **Conectar ChatGPT, Claude y otras IA desde Internet**, escribe la dirección
+   `https://…` del túnel y tu PIN.
+3. En la IA, añade un servidor MCP personalizado con `https://…/mcp` y autenticación OAuth. En ChatGPT se añade
+   desde Plugins › Add custom MCP server.
+4. Se abrirá una página con un código de 6 letras. Escríbelo en el Centro de control de tu PC, junto con tu PIN, y
+   elige si esa IA puede leer el coche o preparar cambios.
 
-```powershell
-ssh -N -L 47846:127.0.0.1:47846 usuario@equipo-del-taller
-```
-O una red privada (p. ej. Tailscale) con un proxy HTTPS. En ese caso añade el nombre del host a
-`%LOCALAPPDATA%\TITAN\ia\hosts.json` (lista JSON). Un token por cliente, y revócalo cuando deje de usarse.
+**Nunca escribas el PIN en la página del túnel ni en la IA.** Para cortar el acceso, revoca el cliente o deja la
+dirección vacía. Si el túnel cambia de dirección, hay que conectar de nuevo.
+
+Probado con el cliente OAuth del SDK oficial de MCP en este equipo. Con ChatGPT y Claude web, pendiente de probar a
+través de un túnel. El plan de cada servicio puede limitar los servidores MCP personalizados.
 
 ## Qué puede hacer la IA
 Leer, grabar, analizar, comparar, simular y preparar sin pedir confirmaciones. Las lecturas reales necesitan

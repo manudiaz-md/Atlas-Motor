@@ -45,6 +45,47 @@ function tabla(filas, columnas) {
   return t;
 }
 const pintadas = new Map();
+function pintarRemoto(r) {
+  $('remotoEstado').textContent = r.direccion
+    ? 'Activo. En la IA usa: ' + r.direccion + '/mcp · El túnel debe apuntar a http://127.0.0.1:' + r.puerto
+    : 'Desactivado: TITÁN solo es accesible desde este equipo. Puerto para el túnel: ' + r.puerto;
+  const clave = JSON.stringify(r.pendientes);
+  if (pintadas.get('r') === clave) return;
+  pintadas.set('r', clave);
+  $('conexiones').replaceChildren(
+    ...r.pendientes.map((p) => {
+      const d = el('div', undefined, 'solicitud');
+      d.append(el('strong', '«' + p.nombre + '» quiere conectarse'), el('div', 'Volverá a: ' + p.destino));
+      const campo = (tipo, texto) => {
+        const i = el('input');
+        i.type = tipo;
+        i.placeholder = texto;
+        return i;
+      };
+      const casilla = (texto) => {
+        const l = el('label'),
+          i = campo('checkbox', '');
+        l.append(i, ' ' + texto);
+        return [l, i];
+      };
+      const codigo = campo('text', 'Código que muestra la IA'),
+        pin = campo('password', 'PIN');
+      const [l1, leer] = casilla('Puede leer el coche'),
+        [l2, preparar] = casilla('Puede preparar cambios');
+      const si = el('button', 'Conectar'),
+        no = el('button', 'Rechazar', 'gris');
+      const resolver = (aprobar) =>
+        intentar(async () => {
+          await api('remoto/resolver', { id: p.id, aprobar, clave: codigo.value, pin: pin.value, lecturaReal: leer.checked, preparar: preparar.checked });
+          await refrescar();
+        });
+      si.onclick = resolver(true);
+      no.onclick = resolver(false);
+      d.append(codigo, pin, l1, l2, si, no);
+      return d;
+    }),
+  );
+}
 function pintarSolicitudes(lista) {
   const caja = $('solicitudes');
   const clave = JSON.stringify(lista.map((s) => [s.id, s.estado]));
@@ -82,6 +123,7 @@ function pintarSolicitudes(lista) {
 async function refrescar() {
   const e = await api('estado');
   pintarSolicitudes(e.solicitudes);
+  pintarRemoto(e.remoto);
   const dl = $('estado');
   dl.replaceChildren();
   for (const [k, v] of [
@@ -167,6 +209,11 @@ $('formCliente').onsubmit = intentar(async () => {
   const c = await api('clientes/crear', { nombre: $('nombre').value, lecturaReal: $('lecturaReal').checked, preparar: $('preparar').checked });
   $('token').hidden = false;
   $('token').textContent = 'Token de ' + c.nombre + ' (solo se muestra ahora):\n' + c.token;
+  await refrescar();
+});
+$('formRemoto').onsubmit = intentar(async () => {
+  await api('remoto', { url: $('remotoUrl').value.trim(), pin: $('remotoPin').value });
+  $('remotoPin').value = '';
   await refrescar();
 });
 $('formTension').onsubmit = intentar(async () => api('tension', { valor: Number($('voltios').value) }));

@@ -9,6 +9,7 @@ const { isInitializeRequest } = require('@modelcontextprotocol/sdk/types.js');
 const Ajv = require('ajv');
 const { rutas, leerJson, escribirJson, crearRegistro, ErrorTitan, fallar, asegurar } = require('./base.cjs');
 const { crearSeguridad } = require('./seguridad.cjs');
+const { crearOauth } = require('./oauth.cjs');
 const { crearMotor } = require('./motor.cjs');
 const { crearBiblioteca } = require('./biblioteca.cjs');
 const { crearSesiones } = require('./sesiones.cjs');
@@ -21,7 +22,7 @@ const PUERTO = 47846;
 const MAX_CUERPO = 1024 * 1024;
 const CENTRO = path.join(__dirname, '..', 'centro');
 
-function cuerpo(req) {
+function cuerpo(req, leer = JSON.parse) {
   return new Promise((ok, no) => {
     const trozos = [];
     let n = 0;
@@ -35,7 +36,7 @@ function cuerpo(req) {
     req.on('end', () => {
       if (!n) return ok({});
       try {
-        ok(JSON.parse(Buffer.concat(trozos).toString('utf8')));
+        ok(leer(Buffer.concat(trozos).toString('utf8')));
       } catch {
         no(new ErrorTitan('JSON no válido.', 'json', 400));
       }
@@ -86,6 +87,7 @@ function crearServicio({ env = process.env, puerto = Number(env.TITAN_IA_PUERTO 
   asegurar(dir.ia);
   const registro = crearRegistro(dir.ia);
   const seguridad = crearSeguridad(dir.ia, { registro });
+  const oauth = crearOauth(dir.ia, { seguridad, registro });
   const motor = crearMotor({ env, ...opcionesMotor });
   const biblioteca = crearBiblioteca({ env });
   const operaciones = crearOperaciones({ registro });
@@ -137,6 +139,57 @@ function crearServicio({ env = process.env, puerto = Number(env.TITAN_IA_PUERTO 
     return [ '127.0.0.1:' + puertoReal, 'localhost:' + puertoReal, ...extra ].includes(host);
   }
 
+  /* Puerta para IA remotas, en un puerto propio: solo OAuth y MCP. Nunca el Centro de control ni la API. */
+  const puertoPublico = Number(env.TITAN_IA_PUERTO_PUBLICO ?? (puerto ? puerto + 1 : 0));
+  const publico = http.createServer(async (req, res) => {
+    const send = (code, data, tipo = 'application/json; charset=utf-8', extra = {}) => {
+      res.writeHead(code, {
+        'Content-Type': tipo,
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'Referrer-Policy': 'no-referrer',
+        'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+        ...extra,
+      });
+      res.end(tipo.startsWith('text/html') ? data : JSON.stringify(data));
+    };
+    try {
+      const base = oauth.direccion();
+      if (!base || req.headers.host !== new URL(base).host) return send(403, { error: 'Host no permitido.' });
+      const u = new URL(req.url, base);
+      const ruta = req.method + ' ' + u.pathname;
+      if (/^GET \/\.well-known\/oauth-protected-resource(\/mcp)?$/.test(ruta)) return send(200, oauth.metadatosRecurso());
+      if (ruta === 'GET /.well-known/oauth-authorization-server') return send(200, oauth.metadatosServidor());
+      if (ruta === 'POST /oauth/registrar') return send(201, oauth.registrar(await cuerpo(req)));
+      if (ruta === 'POST /oauth/token') return send(200, oauth.token(await cuerpo(req, (t) => new URLSearchParams(t)).then((p) => (p instanceof URLSearchParams ? p : new URLSearchParams()))));
+      if (ruta === 'GET /oauth/autorizar' || ruta === 'GET /oauth/espera') {
+        const r = ruta.endsWith('espera') ? oauth.espera(u.searchParams.get('id')) : oauth.autorizar(u.searchParams);
+        return r.ir ? send(302, '', 'text/html; charset=utf-8', { Location: r.ir }) : send(200, r.pagina, 'text/html; charset=utf-8');
+      }
+      if (u.pathname === '/mcp') {
+        const cliente = oauth.autenticar(req.headers.authorization);
+        if (!cliente) return send(401, { error: 'Conecta esta IA con TITÁN.' }, undefined, { 'WWW-Authenticate': oauth.reto() });
+        conexiones.set(cliente.id, { nombre: cliente.nombre, ultima: new Date().toISOString() });
+        return await atenderMcp(req, res, cliente, req.method === 'POST' ? await cuerpo(req) : undefined);
+      }
+      return send(404, { error: 'No existe.' });
+    } catch (e) {
+      if (res.headersSent) return res.end();
+      return send(e.estado ?? 500, { error: e.oauth ? e.codigo : e.estado ? e.message : 'server_error', error_description: e.oauth ? e.message : undefined });
+    }
+  });
+  const abrirPublico = () =>
+    new Promise((ok, no) => {
+      if (publico.listening || !oauth.direccion()) return ok();
+      publico.once('error', no);
+      publico.listen(puertoPublico, '127.0.0.1', () => (publico.off('error', no), ok()));
+    });
+  const cerrarPublico = async () => {
+    if (!publico.listening) return;
+    publico.closeAllConnections();
+    await new Promise((ok) => publico.close(ok));
+  };
+
   async function atenderMcp(req, res, cliente, body) {
     const id = req.headers['mcp-session-id'];
     let s = id ? mcpSesiones.get(id) : null;
@@ -179,6 +232,7 @@ function crearServicio({ env = process.env, puerto = Number(env.TITAN_IA_PUERTO 
       herramientas: herramientas.map((h) => ({ nombre: h.name, grupo: h.grupo, disponible: h.disponible !== false, motivo: h.motivo })),
       operaciones: operaciones.listar().slice(-20).reverse(),
       solicitudes: seguridad.listarSolicitudes().reverse(),
+      remoto: { direccion: oauth.direccion(), puerto: publico.address()?.port ?? puertoPublico, pendientes: oauth.pendientes() },
       sesiones: sesiones.listar().slice(0, 10),
       historial: registro.ultimos(60).reverse(),
       carpetas: biblioteca.carpetasPermitidas(),
@@ -219,6 +273,14 @@ function crearServicio({ env = process.env, puerto = Number(env.TITAN_IA_PUERTO 
         escribirJson(path.join(dir.ia, 'puerto.json'), { puerto: body.puerto });
         return { ok: true, aviso: 'Reinicia el servicio y TITÁN. Ajusta también OBD.INI al mismo puerto.' };
       },
+      '/centro/api/remoto': async () => {
+        seguridad.comprobarPin(body.pin);
+        oauth.definirDireccion(body.url);
+        if (body.url) await abrirPublico();
+        else await cerrarPublico();
+        return { ok: true };
+      },
+      '/centro/api/remoto/resolver': () => oauth.resolver(body),
       '/centro/api/carpetas': () => (biblioteca.permitirCarpeta(body.ruta), { ok: true }),
       '/centro/api/operaciones/cancelar': () => operaciones.cancelar(body.id),
       '/centro/api/detener': () => {
@@ -244,6 +306,9 @@ function crearServicio({ env = process.env, puerto = Number(env.TITAN_IA_PUERTO 
     };
     try {
       if (!hostPermitido(req.headers.host)) return send(403, { error: 'Host no permitido.' });
+      // Si alguien apunta el túnel a este puerto por error, no se atiende nada.
+      if (['x-forwarded-for', 'x-forwarded-host', 'forwarded', 'cf-connecting-ip'].some((h) => req.headers[h]))
+        return send(403, { error: 'Este puerto es solo local.' });
       const url = req.url.split('?')[0];
       if (url === '/salud') return send(200, { servicio: 'titan-ia', version: '8.1.0' });
       if (url === '/centro' || url.startsWith('/centro/')) return await atenderCentro(req, res, url, send);
@@ -288,12 +353,15 @@ function crearServicio({ env = process.env, puerto = Number(env.TITAN_IA_PUERTO 
         seguridad.tokenLocal();
         escribirJson(estadoFile, { puerto: puertoReal, pid: process.pid, inicio: new Date().toISOString() });
         registro.anotar({ tipo: 'servicio_iniciado', puerto: puertoReal });
-        ok(puertoReal);
+        abrirPublico()
+          .catch((e) => registro.anotar({ tipo: 'acceso_remoto', error: e.message }))
+          .then(() => ok(puertoReal));
       });
     });
   }
   async function cerrar() {
     for (const s of mcpSesiones.values()) await s.transport.close().catch(() => {});
+    await cerrarPublico();
     server.closeAllConnections();
     await new Promise((ok) => server.close(ok));
     try {
@@ -301,7 +369,7 @@ function crearServicio({ env = process.env, puerto = Number(env.TITAN_IA_PUERTO 
     } catch {}
   }
 
-  return { arrancar, cerrar, seguridad, motor, biblioteca, sesiones, operaciones, herramientas, invocar };
+  return { arrancar, cerrar, seguridad, oauth, abrirPublico, motor, biblioteca, sesiones, operaciones, herramientas, invocar };
 }
 
 module.exports = { crearServicio, PUERTO };

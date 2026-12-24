@@ -280,6 +280,112 @@ test('seguridad HTTP: sin token, origen ajeno, host ajeno y cliente revocado', a
   assert.equal((await rest('/api/v1/tools/list_modules', { ...conC, cuerpo: {} })).status, 401);
 });
 
+test('acceso remoto: un cliente OAuth estándar se conecta solo si el propietario lo aprueba', async () => {
+  const { UnauthorizedError } = require('@modelcontextprotocol/sdk/client/auth.js');
+  const libre = await new Promise((ok) => {
+    const s = http.createServer().listen(0, '127.0.0.1', () => {
+      const p = s.address().port;
+      s.close(() => ok(p));
+    });
+  });
+  fs.mkdirSync(path.join(tmp, 'datos-remoto'));
+  const remoto = crearServicio({
+    env: { ...env, TITAN_IA_DIR: path.join(tmp, 'ia-remoto'), TITAN_DATOS: path.join(tmp, 'datos-remoto'), TITAN_IA_PUERTO_PUBLICO: String(libre) },
+    puerto: 0,
+    opcionesMotor,
+  });
+  const local = 'http://127.0.0.1:' + (await remoto.arrancar());
+  const url = 'http://127.0.0.1:' + libre;
+  try {
+    await assert.rejects(fetch(url + '/mcp'), 'sin dirección pública no hay puerta');
+    remoto.seguridad.definirPin('482913');
+    assert.throws(() => remoto.oauth.definirDireccion('http://ejemplo.com'), /https/);
+    remoto.oauth.definirDireccion(url);
+    await remoto.abrirPublico();
+
+    // La puerta pública no sirve el Centro de control ni la API, y no acepta tokens locales.
+    for (const r of ['/centro', '/centro/api/acceso', '/api/v1/tools', '/openapi.json', '/salud'])
+      assert.equal((await fetch(url + r)).status, 404, r);
+    const conLocal = await fetch(url + '/mcp', { method: 'POST', headers: { Authorization: 'Bearer ' + remoto.seguridad.tokenLocal() } });
+    assert.equal(conLocal.status, 401);
+    assert.match(conLocal.headers.get('www-authenticate'), /resource_metadata=/);
+    assert.equal((await fetch(local + '/centro', { headers: { 'X-Forwarded-For': '1.2.3.4' } })).status, 403);
+
+    let destino, guardados, verificador, app;
+    const proveedor = {
+      redirectUrl: 'https://ia.example/retorno',
+      clientMetadata: { client_name: 'IA <b>remota</b>', redirect_uris: ['https://ia.example/retorno'] },
+      state: () => 'estado-1',
+      clientInformation: () => app,
+      saveClientInformation: (x) => (app = x),
+      tokens: () => guardados,
+      saveTokens: (x) => (guardados = x),
+      redirectToAuthorization: (x) => (destino = x),
+      saveCodeVerifier: (x) => (verificador = x),
+      codeVerifier: () => verificador,
+    };
+    const abrir = () => new StreamableHTTPClientTransport(new URL(url + '/mcp'), { authProvider: proveedor });
+    const ir = (x) => fetch(x, { redirect: 'manual' });
+    const pedir = async () => new URL((await ir(destino)).headers.get('location'), url);
+    const t1 = abrir();
+    await assert.rejects(new Client({ name: 'remota', version: '1' }).connect(t1), UnauthorizedError);
+
+    // Código equivocado: se rechaza la conexión, aunque el PIN sea bueno.
+    const mala = await pedir();
+    assert.throws(() => remoto.oauth.resolver({ id: mala.searchParams.get('id'), aprobar: true, clave: 'XXXXXX', pin: '482913' }), /no coincide/);
+    assert.equal(new URL((await ir(mala)).headers.get('location')).searchParams.get('error'), 'access_denied');
+
+    const espera = await pedir();
+    const pagina = await (await ir(espera)).text();
+    assert.doesNotMatch(pagina, /<b>remota/);
+    const clave = /<h2>(\w{6})<\/h2>/.exec(pagina)[1];
+    const id = espera.searchParams.get('id');
+    assert.throws(() => remoto.oauth.resolver({ id, aprobar: true, clave, pin: '000000' }), /PIN/);
+    remoto.oauth.resolver({ id, aprobar: true, clave, pin: '482913', lecturaReal: false, preparar: false });
+    const vuelta = new URL((await ir(espera)).headers.get('location'));
+    assert.equal(vuelta.origin, 'https://ia.example');
+    assert.equal(vuelta.searchParams.get('state'), 'estado-1');
+    assert.equal(vuelta.searchParams.get('iss'), url);
+    const code = vuelta.searchParams.get('code');
+    const canjear = (p) => fetch(url + '/oauth/token', { method: 'POST', body: new URLSearchParams({ client_id: app.client_id, ...p }) });
+    const conCodigo = { grant_type: 'authorization_code', code, redirect_uri: 'https://ia.example/retorno' };
+    assert.equal((await canjear({ ...conCodigo, code_verifier: 'robado' })).status, 400);
+    await t1.finishAuth(code);
+
+    const ia = new Client({ name: 'remota', version: '1' });
+    await ia.connect(abrir());
+    const { tools } = await ia.listTools();
+    assert.equal(tools.find((t) => t.name === 'read_faults').annotations.readOnlyHint, true);
+    assert.equal((await bien('identify_vehicle', {}, ia)).origen, 'SIMULADO');
+    assert.match((await usar('read_faults', { modulo: 'motor', modo: 'real' }, ia)).texto, /permiso/);
+    assert.match((await usar('prepare_clear_faults', { modulo: 'motor' }, ia)).texto, /permiso/);
+
+    // Renovación con rotación; repetir una renovación usada revoca la conexión.
+    const vieja = guardados.refresh_token;
+    const renovar = { grant_type: 'refresh_token', refresh_token: vieja };
+    const nueva = await canjear(renovar);
+    assert.equal(nueva.status, 200);
+    const acceso = (await nueva.json()).access_token;
+    const estado = async () => (await fetch(url + '/mcp', { method: 'POST', headers: { Authorization: 'Bearer ' + acceso } })).status;
+    assert.notEqual(await estado(), 401);
+    assert.equal((await canjear(renovar)).status, 400);
+    assert.equal(await estado(), 401);
+    assert.match((await usar('list_modules', {}, ia).catch((e) => ({ texto: 'revocado ' + e.message }))).texto, /revocado/i);
+
+    // Retornos inseguros o no registrados.
+    const reg = (u) => fetch(url + '/oauth/registrar', { method: 'POST', body: JSON.stringify({ redirect_uris: [u] }) });
+    for (const u of ['http://malo.example/', 'javascript:alert(1)']) assert.equal((await reg(u)).status, 400);
+    const otro = new URL(destino);
+    otro.searchParams.set('redirect_uri', 'https://malo.example/');
+    assert.equal((await ir(otro)).status, 400);
+    const sinPkce = new URL(destino);
+    sinPkce.searchParams.delete('code_challenge');
+    assert.match((await ir(sinPkce)).headers.get('location'), /error=invalid_request/);
+  } finally {
+    await remoto.cerrar();
+  }
+});
+
 test('OpenAPI describe todas las herramientas', async () => {
   const doc = await (await rest('/openapi.json')).json();
   assert.equal(doc.openapi, '3.1.0');

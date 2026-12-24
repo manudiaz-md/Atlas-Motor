@@ -20,7 +20,17 @@
     <section><h2>Conectar un cliente MCP</h2><pre id="conexion"></pre>
       <form id="formCliente"><input id="nombre" placeholder="Nombre del cliente" required><label><input type="checkbox" id="lecturaReal" checked> Puede leer el coche</label><label><input type="checkbox" id="preparar" checked> Puede preparar cambios</label><button>Crear token</button></form>
       <pre id="token" hidden></pre></section>
-    <section><h2>Clientes</h2><div id="clientes"></div></section>
+    <section class="ancho">
+<h2>Conectar ChatGPT, Claude y otras IA desde Internet</h2>
+<p id="remotoEstado" class="nota"></p>
+<div id="conexiones"></div>
+<form id="formRemoto">
+<input id="remotoUrl" placeholder="https://tu-direccion (vacío para desactivar)" size="42">
+<input id="remotoPin" type="password" placeholder="PIN" autocomplete="off">
+<button>Guardar</button>
+</form>
+</section>
+<section><h2>Clientes</h2><div id="clientes"></div></section>
     <section><h2>Tensión medida y carpetas</h2>
       <form id="formTension"><input id="voltios" type="number" step="0.01" min="0" max="30" placeholder="Voltios medidos" required><button>Declarar</button></form>
       <p class="nota">Solo si TITÁN no puede medirla en la DME. Caduca a los 10 minutos.</p>

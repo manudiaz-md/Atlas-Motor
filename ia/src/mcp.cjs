@@ -33,6 +33,12 @@ function crearServidorMcp({ listar, invocar }) {
       description,
       inputSchema,
       outputSchema,
+      // Ninguna escribe en el vehículo; las que crean archivos o solicitudes no son de solo lectura.
+      annotations: {
+        readOnlyHint: !/^(prepare|generate|import|export|start|stop|cancel|correct|backup|load|replay)_/.test(name),
+        destructiveHint: false,
+        openWorldHint: false,
+      },
     })),
   }));
   server.setRequestHandler(CallToolRequestSchema, async ({ params }) => {
