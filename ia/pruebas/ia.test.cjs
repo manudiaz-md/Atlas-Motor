@@ -1,0 +1,275 @@
+'use strict';
+// Pruebas de extremo a extremo sin vehículo: datos en carpetas temporales.
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const http = require('node:http');
+const { Client } = require('@modelcontextprotocol/sdk/client/index.js');
+const { StdioClientTransport } = require('@modelcontextprotocol/sdk/client/stdio.js');
+const { StreamableHTTPClientTransport } = require('@modelcontextprotocol/sdk/client/streamableHttp.js');
+const { crearServicio } = require('../src/servicio.cjs');
+const analisis = require('../src/analisis.cjs');
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'titan-ia-'));
+const env = { ...process.env, TITAN_DATOS: path.join(tmp, 'datos'), TITAN_IA_DIR: path.join(tmp, 'ia'), TITAN_IA_PUERTO: '0' };
+fs.mkdirSync(env.TITAN_DATOS, { recursive: true });
+let servicio, base, token, clienteHttp;
+
+// Ninguna prueba puede llegar al cable: cualquier trabajo real falla y queda contado.
+let llamadasReales = 0;
+const opcionesMotor = {
+  runCatalog: async () => {
+    llamadasReales++;
+    throw Error('Sin vehículo en las pruebas.');
+  },
+};
+
+before(async () => {
+  servicio = crearServicio({ env, puerto: 0, opcionesMotor });
+  base = 'http://127.0.0.1:' + (await servicio.arrancar());
+  token = servicio.seguridad.tokenLocal();
+  clienteHttp = new Client({ name: 'prueba-http', version: '1' });
+  await clienteHttp.connect(
+    new StreamableHTTPClientTransport(new URL(base + '/mcp'), { requestInit: { headers: { Authorization: 'Bearer ' + token } } }),
+  );
+});
+after(async () => {
+  await clienteHttp.close();
+  await servicio.cerrar();
+  fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 });
+});
+
+const usar = async (nombre, args = {}, cliente = clienteHttp) => {
+  const r = await cliente.callTool({ name: nombre, arguments: args });
+  return { error: r.isError === true, texto: r.content[0].text, datos: r.structuredContent };
+};
+const bien = async (nombre, args, cliente) => {
+  const r = await usar(nombre, args, cliente);
+  assert.equal(r.error, false, nombre + ': ' + r.texto);
+  return r.datos;
+};
+const rest = (ruta, { metodo = 'GET', cuerpo, cabeceras = {} } = {}) =>
+  fetch(base + ruta, {
+    method: metodo,
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', ...cabeceras },
+    body: cuerpo && JSON.stringify(cuerpo),
+  });
+
+test('descubrimiento: herramientas con esquemas y sin ninguna que ejecute escrituras', async () => {
+  const { tools } = await clienteHttp.listTools();
+  assert.ok(tools.length >= 55, 'herramientas: ' + tools.length);
+  for (const t of tools) {
+    assert.equal(t.inputSchema.type, 'object');
+    assert.equal(t.outputSchema.type, 'object');
+    assert.doesNotMatch(t.name, /^(write|execute|flash|clear|approve|authorize)/);
+  }
+});
+
+test('las no implementadas lo dicen y no inventan datos', async () => {
+  for (const nombre of ['read_firmware', 'read_eeprom', 'prepare_flash', 'decode_coding', 'get_repair_procedure']) {
+    const r = await usar(nombre);
+    assert.equal(r.error, true);
+    assert.match(r.texto, /no_disponible/);
+  }
+});
+
+test('diagnóstico simulado, siempre marcado como SIMULADO', async () => {
+  const id = await bien('identify_module', { modulo: 'motor' });
+  assert.equal(id.origen, 'SIMULADO');
+  const f = await bien('read_faults', { modulo: 'motor' });
+  assert.equal(f.averias.length, 2);
+  assert.match(f.averias[0].orientativa, /traducción orientativa/);
+  const v = await bien('read_live_data', { modulo: 'motor' });
+  assert.ok(v.lectura.some((c) => c.unidad === 'rpm'));
+  const s = await bien('scan_modules');
+  assert.ok(s.modulos.filter((m) => m.estado === 'leído').length >= 4);
+});
+
+test('el modo real sin tensión medida no envía trabajos de lectura', async () => {
+  const r = await usar('read_faults', { modulo: 'motor', modo: 'real' });
+  assert.equal(r.error, true);
+  assert.match(r.texto, /tensión/i);
+});
+
+test('argumentos fuera del esquema se rechazan', async () => {
+  const r = await usar('read_faults', { modulo: 'motor', trabajo: 'FS_LOESCHEN' });
+  assert.equal(r.error, true);
+  assert.match(r.texto, /argumentos/i);
+});
+
+let sesionA, sesionB;
+test('grabar, analizar, exportar, reproducir, comparar e informar', async () => {
+  const grabar = async () => {
+    const g = await bien('start_recording', { modulo: 'motor', intervaloSegundos: 0.2, duracionMaximaSegundos: 30 });
+    await new Promise((ok) => setTimeout(ok, 800));
+    const fin = await bien('stop_recording', {});
+    assert.ok(fin.muestras >= 2);
+    assert.equal(fin.grabando, false);
+    assert.equal((await bien('get_operation_status', { id: g.operacion })).estado, 'terminada');
+    return g.sesion;
+  };
+  sesionA = await grabar();
+  sesionB = await grabar();
+  const a = await bien('analyze_session', { sesion: sesionA });
+  assert.equal(a.origen, 'SIMULADO');
+  assert.ok(Object.keys(a.canales).length >= 4);
+  const csv = await bien('export_recording', { sesion: sesionA, formato: 'csv' });
+  assert.match(fs.readFileSync(csv.archivo, 'utf8'), /^fecha;origen;/);
+  const r = await bien('replay_session', { sesion: sesionA, cuantas: 1 });
+  assert.equal(r.origen, 'GRABACION');
+  assert.equal((await bien('compare_diagnostics', { sesionA, sesionB })).comparables, true);
+  const informe = await bien('generate_diagnostic_report', { sesion: sesionA });
+  assert.match(informe.informe, /SIMULADO/);
+  assert.equal((await bien('get_fault_information', { codigo: '17' })).apariciones.length >= 2, true);
+});
+
+test('copias: se crean, se verifican y una alteración se detecta', async () => {
+  await bien('backup_module', { modulo: 'motor' });
+  const { copias } = await bien('list_backups');
+  const c = copias.find((x) => x.archivo.endsWith('.json') && x.archivo.startsWith('copias/'));
+  assert.equal((await bien('verify_backup', { copia: c.archivo })).integra, true);
+  const f = path.join(env.TITAN_DATOS, c.archivo);
+  const v = JSON.parse(fs.readFileSync(f, 'utf8'));
+  v.datos.alterado = 1;
+  fs.writeFileSync(f, JSON.stringify(v));
+  assert.equal((await bien('verify_backup', { copia: c.archivo })).integra, false);
+});
+
+const traza = (pares) => pares.map(([k, v]) => k + '\n\t' + v + '\n').join('');
+test('codificación: importar, comparar, preparar MAN sin tocar el original', async () => {
+  const entrada = path.join(env.TITAN_DATOS, 'biblioteca', 'entrada');
+  fs.writeFileSync(path.join(entrada, 'a.trc'), traza([['TAGFAHRLICHT', 'nicht_aktiv'], ['SPRACHE', 'deutsch']]));
+  fs.writeFileSync(path.join(entrada, 'b.trc'), traza([['TAGFAHRLICHT', 'aktiv'], ['SPRACHE', 'deutsch']]));
+  const a = await bien('import_file', { ruta: 'a.trc' });
+  const b = await bien('import_file', { ruta: 'b.trc' });
+  assert.equal((await bien('compare_coding', { a: a.id, b: b.id, modulo: 'cuadro' })).cambios.length, 1);
+  const man = await bien('generate_man_file', { archivo: a.id, modulo: 'cuadro', cambios: [{ nombre: 'TAGFAHRLICHT', valor: 'aktiv' }] });
+  assert.equal(fs.readFileSync(man.ruta, 'latin1'), 'TAGFAHRLICHT\r\n\taktiv\r\n');
+  assert.equal(man.validacion.valoresContrastadosConSpDaten, false);
+  assert.equal((await bien('verify_backup', { copia: 'copias/noexiste' }).catch(() => ({ integra: 'x' }))).integra, 'x');
+});
+
+test('no se importan archivos fuera de las carpetas permitidas', async () => {
+  const fuera = path.join(tmp, 'privado.txt');
+  fs.writeFileSync(fuera, 'dato ajeno');
+  for (const ruta of [fuera, '..\\..\\..\\privado.txt']) {
+    const r = await usar('import_file', { ruta });
+    assert.equal(r.error, true);
+  }
+});
+
+/* BIN sintético que solo cumple los descriptores del perfil 430069. No es firmware de BMW. */
+function binSintetico() {
+  const b = Buffer.alloc(524288, 0xff);
+  // Los descriptores se toman del propio verificador para no duplicarlos.
+  const fuente = fs.readFileSync(path.join(__dirname, '..', '..', 'paginas', 'checksums-ms43.js'), 'utf8');
+  const bloque = fuente.slice(fuente.indexOf('const shape'), fuente.indexOf('const crcPlanes'));
+  const shape = [...bloque.matchAll(/(0x[0-9a-f]+),\s*'([0-9a-f]+)'/g)];
+  assert.equal(shape.length, 7);
+  for (const [, at, hex] of shape) Buffer.from(hex, 'hex').copy(b, Number(at));
+  return b;
+}
+test('checksums: detecta, corrige en copia y no aplica a otros archivos', async () => {
+  const b = binSintetico();
+  assert.equal(analisis.verificarChecksum(b).coincide, false);
+  const entrada = path.join(env.TITAN_DATOS, 'biblioteca', 'entrada');
+  fs.writeFileSync(path.join(entrada, 's.bin'), b);
+  fs.writeFileSync(path.join(entrada, 'otro.bin'), Buffer.alloc(1024));
+  const s = await bien('import_file', { ruta: 's.bin' });
+  const otro = await bien('import_file', { ruta: 'otro.bin' });
+  const c = await bien('correct_checksum', { archivo: s.id });
+  assert.equal(c.despues.coincide, true);
+  assert.notEqual(c.archivo.id, s.id);
+  assert.equal((await bien('verify_checksum', { archivo: s.id })).coincide, false);
+  assert.ok((await bien('compare_bin', { a: s.id, b: c.archivo.id })).bytesDistintos > 0);
+  const r = await usar('calculate_checksum', { archivo: otro.id });
+  assert.equal(r.error, true);
+  assert.match(r.texto, /no_disponible/);
+});
+
+test('hexadecimal y curva de temperatura deterministas', async () => {
+  const h = await bien('interpret_hex_values', { hex: '0x01 F4' });
+  assert.equal(h.sinSignoBE, 500);
+  const original = [{ celsius: 50, aguja: 0 }, { celsius: 80, aguja: 50 }, { celsius: 120, aguja: 100 }];
+  const propuesta = [{ celsius: 50, aguja: 0 }, { celsius: 90, aguja: 50 }, { celsius: 120, aguja: 100 }];
+  const c = await bien('simulate_temperature_curve', { original, propuesta });
+  assert.equal(c.hex, null);
+  assert.equal(c.origen, 'SIMULADO');
+  const r = await usar('simulate_temperature_curve', { original, propuesta, equivalencias: [{ celsius: 50, hex: '10' }] });
+  assert.equal(r.error, true);
+});
+
+function centro(ruta, cuerpo, cookie) {
+  return fetch(base + '/centro/api/' + ruta, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: base, ...(cookie ? { Cookie: cookie } : {}) },
+    body: JSON.stringify(cuerpo),
+  });
+}
+test('autorización: la IA no puede aprobar; solo el PIN del propietario ejecuta', async () => {
+  const p = await bien('prepare_clear_faults', { modulo: 'motor', destino: 'banco' });
+  assert.equal(p.autorizacion.estado, 'pendiente');
+  const id = p.autorizacion.id,
+    huella = p.autorizacion.huella;
+  // Con el token de cliente no se llega al Centro de control.
+  const conToken = await rest('/centro/api/autorizaciones/resolver', {
+    metodo: 'POST',
+    cabeceras: { Origin: base },
+    cuerpo: { id, huella, aprobar: true, pin: '123456' },
+  });
+  assert.equal(conToken.status, 401);
+  const entrada = await centro('entrar', { pin: '482913' });
+  const cookie = entrada.headers.get('set-cookie').split(';')[0];
+  assert.equal((await centro('autorizaciones/resolver', { id, huella, aprobar: true, pin: '000000' }, cookie)).status, 403);
+  assert.equal((await bien('get_operation_status', { id })).estado, 'pendiente');
+  assert.equal((await centro('autorizaciones/resolver', { id, huella: 'x', aprobar: true, pin: '482913' }, cookie)).status, 409);
+  const ok = await (await centro('autorizaciones/resolver', { id, huella, aprobar: true, pin: '482913' }, cookie)).json();
+  assert.equal(ok.estado, 'ejecutada', ok.error);
+  assert.equal((await centro('autorizaciones/resolver', { id, huella, aprobar: true, pin: '482913' }, cookie)).status, 409);
+});
+
+test('seguridad HTTP: sin token, origen ajeno, host ajeno y cliente revocado', async () => {
+  assert.equal((await fetch(base + '/api/v1/tools')).status, 401);
+  assert.equal((await rest('/api/v1/tools', { cabeceras: { Origin: 'http://malo.example' } })).status, 403);
+  const estado = await new Promise((ok) => http.get(base + '/api/v1/tools', { headers: { Host: 'malo.example' } }, (r) => (r.resume(), ok(r.statusCode))));
+  assert.equal(estado, 403);
+  const c = servicio.seguridad.crearCliente('Temporal', { lecturaReal: false, preparar: false });
+  const conC = { cabeceras: { Authorization: 'Bearer ' + c.token }, metodo: 'POST' };
+  assert.equal((await rest('/api/v1/tools/read_faults', { ...conC, cuerpo: { modulo: 'motor', modo: 'real' } })).status, 403);
+  assert.equal((await rest('/api/v1/tools/prepare_clear_faults', { ...conC, cuerpo: { modulo: 'motor' } })).status, 403);
+  servicio.seguridad.revocar(c.id);
+  assert.equal((await rest('/api/v1/tools/list_modules', { ...conC, cuerpo: {} })).status, 401);
+});
+
+test('OpenAPI describe todas las herramientas', async () => {
+  const doc = await (await rest('/openapi.json')).json();
+  assert.equal(doc.openapi, '3.1.0');
+  assert.equal(Object.keys(doc.paths).length, servicio.herramientas.length + 2);
+});
+
+test('autodiagnóstico: no declara comunicación sin respuesta del vehículo', async () => {
+  const d = await bien('run_self_diagnostics');
+  assert.equal(d.etapas.comunicacionRealValidada, false);
+  assert.equal(d.etapas.vehiculoConectado, false);
+  assert.ok(d.problemas.length >= 0);
+});
+
+test('stdio: un cliente MCP externo usa el motor sin interfaz gráfica', async () => {
+  const cliente = new Client({ name: 'prueba-stdio', version: '1' });
+  await cliente.connect(
+    new StdioClientTransport({ command: process.execPath, args: [path.join(__dirname, '..', 'stdio.cjs')], env: { ...env, TITAN_TOKEN: token } }),
+  );
+  try {
+    assert.ok((await cliente.listTools()).tools.length >= 55);
+    assert.equal((await bien('identify_vehicle', {}, cliente)).origen, 'SIMULADO');
+    assert.equal((await cliente.listResources()).resources.length, 3);
+  } finally {
+    await cliente.close();
+  }
+});
+
+test('ningún trabajo llegó al cable salvo la sonda de tensión', () => {
+  assert.ok(llamadasReales <= 2, 'llamadas reales: ' + llamadasReales);
+});

@@ -14,3 +14,8 @@ registro-local.jsonl
 
 /informes/
 /Conocimiento/
+
+# Servicio de IA
+/ia/node_modules/
+/biblioteca/
+/sesiones/

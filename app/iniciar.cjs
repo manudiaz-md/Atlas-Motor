@@ -438,6 +438,7 @@ function start(options = {}) {
         ),
         'text/html; charset=utf-8',
       );
+    if (req.url === '/centro-ia') return abrirCentroIa(send);
     let name;
     try {
       name = decodeURIComponent(req.url.slice(1));
@@ -486,6 +487,21 @@ function start(options = {}) {
         webp: 'image/webp',
         mp4: 'video/mp4',
       }[m[1]],
+    );
+  }
+
+  // El servicio de IA es un proceso aparte: el taller funciona aunque no esté instalado.
+  function abrirCentroIa(send) {
+    const entrada = path.join(projectRoot, 'ia', 'centro.cjs');
+    if (!fs.existsSync(entrada))
+      return send(503, { error: 'El Centro de control IA no está instalado.' });
+    require('node:child_process')
+      .spawn(process.execPath, [entrada], { detached: true, stdio: 'ignore', windowsHide: true })
+      .unref();
+    return send(
+      200,
+      Buffer.from('<!doctype html><meta charset="utf-8"><p>Abriendo el Centro de control IA</p>'),
+      'text/html; charset=utf-8',
     );
   }
 

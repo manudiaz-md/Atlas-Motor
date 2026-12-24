@@ -62,6 +62,8 @@ function inspect(manifest) {
           const raw = attr[2].split(/[?#]/)[0];
           if (!raw || raw === '/' || /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(raw)) continue;
           const decoded = decodeURIComponent(raw);
+          // Ruta del servidor, no un archivo: abre el servicio de IA.
+          if (decoded === '/centro-ia') continue;
           // Los recursos absolutos se resuelven desde la raíz del paquete.
           visit(path.posix.normalize(decoded.startsWith('/') ? decoded.slice(1) : path.posix.join(dir, decoded)));
         }

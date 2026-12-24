@@ -182,7 +182,25 @@ function runLsz(valor) {
   if (!valoresAllBlocks.includes(valor)) throw Error('ALL_BLOCKS fuera de lista.');
   return ejecutar({ sgbd: grupo, hash: huellaGrupo, job: 'FS_LESEN', args: valor }, true);
 }
+const CERROJO = path.join(os.tmpdir(), 'titan-cable.lock');
+function reservarCable(fichero = CERROJO) {
+  for (let intento = 0; intento < 2; intento++) {
+    try {
+      fs.writeFileSync(fichero, String(process.pid), { flag: 'wx' });
+      return () => fs.rmSync(fichero, { force: true });
+    } catch (e) {
+      if (e.code !== 'EEXIST') return null;
+      // Un trabajo dura como máximo 30 s: un cerrojo más antiguo quedó huérfano.
+      const st = fs.statSync(fichero, { throwIfNoEntry: false });
+      if (st && Date.now() - st.mtimeMs < 60000) return null;
+      fs.rmSync(fichero, { force: true });
+    }
+  }
+  return null;
+}
 async function ejecutar(conf, lsz = false) {
+  const liberar = reservarCable();
+  if (!liberar) return { exit: 3, error: null, complete: false };
   let carpetaLsz = null;
   const ficherosLsz = ['d_00d0.GRP', 'LSZ.PRG', 'LSZ_2.PRG'];
   try {
@@ -244,6 +262,7 @@ async function ejecutar(conf, lsz = false) {
       complete: false,
     };
   } finally {
+    liberar();
     if (carpetaLsz) {
       for (const fichero of ficherosLsz) {
         try {
@@ -256,4 +275,12 @@ async function ejecutar(conf, lsz = false) {
     }
   }
 }
-module.exports = { runCatalog, runLsz, scriptLsz, script, withoutVin, sanitizePayload };
+module.exports = {
+  runCatalog,
+  runLsz,
+  scriptLsz,
+  script,
+  withoutVin,
+  sanitizePayload,
+  reservarCable,
+};
