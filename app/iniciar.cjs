@@ -298,6 +298,7 @@ function start(options = {}) {
       ultimoEstado = {
         pa: c.pa != null,
         k: c.k === 0,
+        puerto: obd.puerto,
         ok,
         asistente: evaluarConexion({
           ftdi: c.ftdi,
@@ -886,6 +887,10 @@ function start(options = {}) {
   async function atenderHerramienta(req, send) {
     if (req.url === '/estado') return send(200, await estadoConexion());
     if (req.url === '/informes/conexion') return send(200, await informeConexion());
+    if (req.url === '/cable/preparar')
+      return agent
+        ? send(403, { error: 'La simulación no cambia la configuración del PC.' })
+        : send(200, await (options.prepararCable || require('../escritorio/preparar-cable.cjs'))());
     if (agent && ['/inpa', '/ncs', '/winkfp', '/tool32'].includes(req.url))
       return send(403, { error: 'Herramientas BMW deshabilitadas con el agente simulado.' });
     if (req.url === '/inpa') return send(200, await require('../escritorio/inpa.cjs')(true));

@@ -32,7 +32,8 @@
 <p>Enchufa el cable K+DCAN al coche y al portátil, y pon el contacto. TITÁN lo comprueba solo.</p>
 <p id="estado" role="status">Conexión sin comprobar.</p>
 <ol class="fields" id="asistente-pasos" aria-label="Pasos de comprobación"></ol>
-<div class="actions tools"><a class="pill principal" href="#inicio">Siguiente: leer el coche</a><button class="alt" id="update" type="button">Volver a comprobar</button></div>
+<div class="actions tools"><a class="pill principal" href="#inicio">Siguiente: leer el coche</a><button class="alt" id="update" type="button">Volver a comprobar</button><button class="alt" id="cable-preparar" type="button">Preparar el cable en este PC</button></div>
+<p id="cable-resultado" role="status"></p>
 </section>
 <section id="inicio" data-view="inicio" tabindex="-1" aria-labelledby="dashboard-title" hidden><h1 id="dashboard-title">El coche aún no se ha leído</h1><p id="dashboard-last">Sin lecturas en esta sesión.</p><div class="actions"><button type="button" id="leer-todo">Leer todo el coche</button><a class="pill" id="ver-resultados" href="#resultados" hidden>Siguiente: averías y soluciones</a></div><ul id="dashboard-error" class="result" role="alert"></ul><p>TITÁN identifica cada módulo y lee sus averías. No cambia nada en el coche.</p></section>
 <section id="resultados" data-view="resultados" tabindex="-1" aria-labelledby="resultados-titulo" hidden><h1 id="resultados-titulo">Averías y soluciones</h1>

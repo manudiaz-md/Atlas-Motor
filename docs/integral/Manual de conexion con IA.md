@@ -52,10 +52,9 @@ Probado con el cliente OAuth del SDK oficial de MCP en este equipo. Con ChatGPT 
 través de un túnel. El plan de cada servicio puede limitar los servidores MCP personalizados.
 
 ## Qué puede hacer la IA
-Leer, grabar, analizar, comparar, simular y preparar sin pedir confirmaciones. Las lecturas reales no
-exigen tensión. Las escrituras esperan tu PIN y necesitan una tensión medida. Hoy la única
-escritura que el motor contempla es el borrado de averías, y en el coche sigue bloqueada por las reglas del taller
-mientras la lectura en vehículo no esté validada.
+Leer, grabar, analizar, comparar, proponer mapas y preparar cambios sin pedir confirmación. Leer no exige tensión.
+Solo esperan tu PIN: borrar averías o adaptaciones, mover componentes, hacer ajustes de taller y codificar.
+La IA nunca puede aprobar su propia solicitud. TITÁN no graba mapas en la centralita: prepara el archivo.
 
 ## Límite de la protección
 El token y el PIN impiden aprobar desde las herramientas MCP y la API. No protegen frente a un programa con control

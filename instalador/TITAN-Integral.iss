@@ -60,6 +60,8 @@ Name: "{group}\TITAN"; Filename: "{app}\TITAN.exe"; WorkingDir: "{app}"
 Name: "{group}\Centro de control IA"; Filename: "{app}\runtime\node.exe"; Parameters: """{app}\ia\centro.cjs"""; WorkingDir: "{app}"; IconFilename: "{app}\TITAN.exe"; Flags: runminimized
 Name: "{group}\Autodiagnostico"; Filename: "{cmd}"; Parameters: "/k """"{app}\runtime\node.exe"" ""{app}\ia\autodiagnostico.cjs"""""; WorkingDir: "{app}"; IconFilename: "{app}\TITAN.exe"
 Name: "{group}\Asistente de herramientas BMW"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -NoExit -File ""{app}\asistente-bmw\asistente-bmw.ps1"""; WorkingDir: "{app}"
+Name: "{group}\Preparar el cable"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\escritorio\preparar-cable.ps1"" -Ventana"; WorkingDir: "{app}"; IconFilename: "{app}\TITAN.exe"
+Name: "{group}\Novedades y mejoras"; Filename: "{app}\docs\integral\Novedades y mejoras.pdf"
 Name: "{group}\Documentacion"; Filename: "{app}\docs\integral"
 Name: "{userdesktop}\TITAN Integral"; Filename: "{app}\TITAN.exe"; WorkingDir: "{app}"; Tasks: escritorio
 Name: "{userdesktop}\TITAN Centro de control IA"; Filename: "{app}\runtime\node.exe"; Parameters: """{app}\ia\centro.cjs"""; WorkingDir: "{app}"; IconFilename: "{app}\TITAN.exe"; Flags: runminimized; Tasks: escritorio
@@ -73,6 +75,8 @@ Name: "{group}\WinKFP"; Filename: "C:\EC-APPS\NFS\BIN\winkfpt.exe"; WorkingDir: 
 
 [Run]
 Filename: "{sys}\pnputil.exe"; Parameters: "/add-driver ""{app}\controladores\FTDI\*.inf"" /subdirs /install"; Verb: runas; Flags: shellexec waituntilterminated; Tasks: ftdi; StatusMsg: "Instalando el controlador FTDI..."
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\escritorio\preparar-cable.ps1"" -Ventana"; Description: "Preparar el cable K+DCAN (con el cable ya en el PC)"; Flags: postinstall waituntilterminated skipifsilent
+Filename: "{app}\docs\integral\Novedades y mejoras.pdf"; Description: "Ver las novedades (PDF)"; Flags: postinstall shellexec nowait skipifsilent
 Filename: "{app}\TITAN.exe"; Description: "Abrir TITAN"; WorkingDir: "{app}"; Flags: postinstall nowait skipifsilent unchecked
 
 [Code]

@@ -996,9 +996,9 @@ byId('update').addEventListener('click', async () => {
     syncHeader();
     p.textContent =
       (cablePresent === true
-        ? 'K+DCAN detectado en COM1.'
+        ? 'K+DCAN detectado en ' + puertoCable + '.'
         : cablePresent === false
-          ? 'No se detecta K+DCAN en COM1.'
+          ? 'No se detecta K+DCAN en ' + puertoCable + '.'
           : 'Cable sin comprobación concluyente.') +
       ' ' +
       (data.ok ? 'Configuración de EDIABAS comprobada.' : 'EDIABAS no está comprobado.');
@@ -1006,6 +1006,19 @@ byId('update').addEventListener('click', async () => {
     cablePresent = null;
     syncHeader();
     p.textContent = errText(e);
+  }
+});
+byId('cable-preparar').addEventListener('click', async (e) => {
+  const b = e.currentTarget,
+    p = byId('cable-resultado');
+  b.disabled = true;
+  p.textContent = 'Preparando el cable. Si Windows pide permiso, acéptalo.';
+  try {
+    p.textContent = (await post('/cable/preparar')).mensaje;
+  } catch (err) {
+    p.textContent = errText(err);
+  } finally {
+    b.disabled = false;
   }
 });
 byId('cargar-ejemplo').addEventListener('click', async () => {
@@ -1115,7 +1128,8 @@ byId('ensayo-parar').addEventListener('click', () => ensayoAccion('parar', true)
 
 let activeRead = null,
   lastRead = null,
-  cablePresent = null;
+  cablePresent = null,
+  puertoCable = 'COM1';
 const availableReads = () => [...states.values()].filter((s) => allowedInView(s, 'identificar'));
 function syncHeader() {
   const simulated = currentMode() === 'demo';
@@ -1128,7 +1142,7 @@ function syncHeader() {
     cablePresent === null
       ? 'Cable sin comprobar'
       : cablePresent
-        ? 'K+DCAN · COM1'
+        ? 'K+DCAN · ' + puertoCable
         : 'K+DCAN no detectado';
   c.className = 'chip ' + (cablePresent ? 'ok' : 'unread');
   byId('leer-todo').disabled = busy || !!activeRead || availableReads().length === 0;
@@ -1563,6 +1577,7 @@ let arranqueTimer,
 function pintarPasos(d) {
   const box = byId('asistente-pasos');
   if (!d?.asistente || !box) return;
+  puertoCable = d.puerto || d.asistente.puertoEsperado || puertoCable;
   cablePresent = typeof d.k === 'boolean' ? d.k : null;
   box.replaceChildren();
   for (const p of d.asistente.pasos) {

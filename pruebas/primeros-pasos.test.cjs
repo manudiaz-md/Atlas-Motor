@@ -7,7 +7,7 @@ test('el asistente separa cable ausente, puerto alternativo y controlador con er
   assert.match(find({ ftdi: [] }, 'cable').detalle, /No se detecta/);
   const other = find({ ftdi: [{ puerto: 'COM3', codigo: 0 }] }, 'cable');
   assert.match(other.detalle, /COM3/);
-  assert.match(other.solucion, /Configurar cable/);
+  assert.match(other.solucion, /Preparar el cable/);
   assert.match(
     find({ ftdi: [{ puerto: 'COM1', codigo: 28 }] }, 'cable').solucion,
     /controlador FTDI/,

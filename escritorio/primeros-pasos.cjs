@@ -32,7 +32,7 @@ function evaluarConexion(evidence = {}) {
       'cable',
       'error',
       'FTDI detectado en ' + others.join(', ') + ', no en ' + expected + '.',
-      'Abre «Configurar cable». No cambies un puerto ocupado.',
+      'Pulsa «Preparar el cable en este PC».',
     );
   else if (detected)
     p = step(

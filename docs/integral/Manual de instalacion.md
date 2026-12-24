@@ -19,12 +19,8 @@ Windows 10 (1809 o posterior) u 11 de 64 bits. No necesita Internet.
    `C:\NCSEXPER`. No se sobrescribe ningún archivo que ya exista.
 3. Deja marcado el controlador FTDI si aparece. Pide permiso de administrador.
 4. TITÁN se instala en `%LOCALAPPDATA%\Programs\TITAN Integral`. Tu instalación anterior no se toca.
-5. Pon el cable K+DCAN en COM1 (Administrador de dispositivos › puerto › Configuración avanzada) y la latencia en
-   1 ms. Si usas otro puerto:
-
-   ```powershell
-   & "$env:LOCALAPPDATA\Programs\TITAN Integral\asistente-bmw\asistente-bmw.ps1" -ConfigurarEdiabas -Puerto COM3
-   ```
+5. Al terminar, enchufa el cable K+DCAN al PC y deja marcado «Preparar el cable». TITÁN busca el puerto, lo
+   apunta en EDIABAS y pone la latencia en 1 ms. Puedes repetirlo en TITÁN › Revisar conexión.
 6. Ejecuta **Autodiagnóstico** desde el menú Inicio de Windows › TITAN Integral.
 
 ## Al desinstalar
@@ -41,14 +37,15 @@ instalación, copia sus carpetas `copias`, `capturas`, `informes`, `Conocimiento
 
 ## Cómo moverte por TITÁN
 
-Las pestañas están arriba y las opciones de cada una, a la izquierda. Solo se ve una pantalla cada vez.
+El inicio tiene seis iconos. Arriba está siempre el menú con las mismas zonas.
 
-| Pestaña | Para qué |
+| Zona | Para qué |
 |---|---|
-| Inicio | Leer todo el coche, averías, batería y cable |
-| Diagnóstico | Mapa del coche, cada módulo, datos en vivo e informes |
-| Codificación | Funciones, trazas y copias de los módulos |
-| Mapas | Comparar mapas, checksums y software de la DME |
-| Banco de pruebas | Virtual Dyno y grabaciones CSV |
-| IA | Agente y Centro de control IA |
-| Ajustes | Conexión, simulación, programas BMW y actualizaciones |
+| Leer el coche | Identifica todos los módulos y lee sus averías |
+| Averías y soluciones | Plan de reparación por orden |
+| Codificar | Luces, cierre y opciones; probar componentes; llaves; copias |
+| Mapas y rendimiento | Leer, ver y preparar mapas MS42 y MS43 |
+| Asistente IA | Conectar tu IA |
+| Más | Programas BMW, ayuda, ajustes y práctica sin coche |
+
+Lee también `Novedades y mejoras.pdf`: se abre al terminar la instalación.
