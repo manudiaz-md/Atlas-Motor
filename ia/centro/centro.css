@@ -5,8 +5,8 @@ header{display:flex;justify-content:space-between;align-items:center;padding:14p
 h1{margin:0;font-size:20px;letter-spacing:.06em}h1 span{color:var(--suave);font-weight:400;letter-spacing:0;margin-left:10px}
 h2{margin:0 0 10px;font-size:15px}
 main{max-width:1200px;margin:0 auto;padding:20px}
-#panel{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-section{background:var(--caja);border:1px solid var(--linea);border-radius:10px;padding:16px;min-width:0}
+#panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+section{background:var(--caja);border:1px solid var(--linea);border-radius:10px;padding:16px;min-width:0;overflow:auto}
 .ancho{grid-column:1/-1}
 input{background:var(--fondo);color:var(--texto);border:1px solid var(--linea);border-radius:6px;padding:8px;margin:4px 6px 4px 0}
 button{background:var(--azul);color:#fff;border:0;border-radius:6px;padding:8px 14px;cursor:pointer;margin:4px 6px 4px 0}
@@ -22,3 +22,5 @@ table{width:100%;border-collapse:collapse}td,th{text-align:left;border-bottom:1p
 #historial,#operaciones{max-height:320px;overflow:auto}
 #error{color:var(--rojo)}
 @media(max-width:800px){#panel{grid-template-columns:1fr}}
+[hidden]{display:none!important}
+label{white-space:nowrap;margin-right:10px}
