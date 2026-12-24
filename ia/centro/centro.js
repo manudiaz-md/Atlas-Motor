@@ -255,7 +255,13 @@ $('formRemoto').onsubmit = intentar(async () => {
   $('remotoPin').value = '';
   await refrescar();
 });
-$('formTension').onsubmit = intentar(async () => api('tension', { valor: Number($('voltios').value) }));
+$('formTension').onsubmit = intentar(async () => {
+  $('avisoTension').textContent = '';
+  const valor = Number($('voltios').value);
+  await api('tension', { valor });
+  const hasta = new Date(Date.now() + 10 * 60 * 1000).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+  $('avisoTension').textContent = 'Guardado: ' + String(valor).replace('.', ',') + ' V, válido hasta las ' + hasta + '. La IA ya puede leer.';
+});
 $('formCarpeta').onsubmit = intentar(async () => {
   await api('carpetas', { ruta: $('carpeta').value });
   await refrescar();

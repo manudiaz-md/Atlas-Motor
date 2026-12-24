@@ -1570,6 +1570,8 @@ async function readAllModules() {
   }
   const selected = availableReads();
   if (!selected.length) return;
+  const aviso = byId('dashboard-error');
+  aviso.textContent = '';
   const sequence = { stop: false };
   activeRead = sequence;
   syncHeader();
@@ -1581,9 +1583,13 @@ async function readAllModules() {
         Math.round((100 * i) / selected.length),
         true,
       );
-      if (!(await action(s, 'identificar'))) break;
-      if (!sequence.stop && allowedInView(s, 'leer-averias') && !(await action(s, 'leer-averias')))
+      const leido =
+        (await action(s, 'identificar')) &&
+        (sequence.stop || !allowedInView(s, 'leer-averias') || (await action(s, 'leer-averias')));
+      if (!leido) {
+        aviso.textContent = 'No se pudo leer ' + s.item.nombre + '. ' + s.notice.textContent;
         break;
+      }
     }
   } finally {
     activeRead = null;
