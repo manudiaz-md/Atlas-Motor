@@ -195,13 +195,26 @@ function crearServicio({ env = process.env, puerto = Number(env.TITAN_IA_PUERTO 
     let s = id ? mcpSesiones.get(id) : null;
     if (s && s.cliente !== cliente.id) fallar('La sesión pertenece a otro cliente.', 'permiso', 403);
     if (!s) {
-      if (req.method !== 'POST' || !isInitializeRequest(body))
+      // Las apps sencillas (móvil, radio) no siguen sesiones ni flujos: cada petición recibe un JSON.
+      const sencillo = req.method === 'POST' && !id && !/text\/event-stream/.test(req.headers.accept ?? '');
+      if (!sencillo && (req.method !== 'POST' || !isInitializeRequest(body)))
         fallar('Sesión MCP desconocida.', 'sesion', id ? 404 : 400);
       if (mcpSesiones.size >= 32) fallar('Demasiadas sesiones MCP abiertas.', 'sesion', 429);
-      const transport = new StreamableHTTPServerTransport({
-        sessionIdGenerator: () => randomUUID(),
-        onsessioninitialized: (sid) => mcpSesiones.set(sid, { transport, cliente: cliente.id }),
-      });
+      if (sencillo) {
+        req.headers.accept = 'application/json, text/event-stream';
+        for (let i = req.rawHeaders.length - 2; i >= 0; i -= 2)
+          if (req.rawHeaders[i].toLowerCase() === 'accept') req.rawHeaders.splice(i, 2);
+        req.rawHeaders.push('Accept', req.headers.accept);
+      }
+      const transport = new StreamableHTTPServerTransport(
+        sencillo
+          ? { sessionIdGenerator: undefined, enableJsonResponse: true }
+          : {
+              sessionIdGenerator: () => randomUUID(),
+              onsessioninitialized: (sid) => mcpSesiones.set(sid, { transport, cliente: cliente.id }),
+            },
+      );
+      if (sencillo) res.on('close', () => void transport.close());
       transport.onclose = () => transport.sessionId && mcpSesiones.delete(transport.sessionId);
       const server = crearServidorMcp({
         listar: async () => herramientas,

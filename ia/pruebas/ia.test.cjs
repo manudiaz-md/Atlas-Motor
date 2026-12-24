@@ -280,6 +280,26 @@ test('seguridad HTTP: sin token, origen ajeno, host ajeno y cliente revocado', a
   assert.equal((await rest('/api/v1/tools/list_modules', { ...conC, cuerpo: {} })).status, 401);
 });
 
+test('apps sencillas: MCP sin sesión ni flujo, con el mismo token y los mismos límites', async () => {
+  const pedir = async (method, params, auth = 'Bearer ' + token, extra = {}) => {
+    const r = await fetch(base + '/mcp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: '*/*', Authorization: auth, ...extra },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    });
+    return { estado: r.status, tipo: r.headers.get('content-type'), datos: await r.json() };
+  };
+  const ini = await pedir('initialize', { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'app', version: '1' } });
+  assert.equal(ini.estado, 200);
+  assert.match(ini.tipo, /application\/json/);
+  assert.equal(ini.datos.result.serverInfo.name, 'titan');
+  const lista = await pedir('tools/list', {});
+  assert.ok(lista.datos.result.tools.some((t) => t.name === 'get_titan_status'));
+  const estado = await pedir('tools/call', { name: 'get_titan_status', arguments: {} });
+  assert.ok(!estado.datos.result.isError);
+  assert.equal((await pedir('tools/list', {}, 'Bearer falso')).estado, 401);
+  assert.equal((await pedir('tools/list', {}, undefined, { Accept: 'application/json, text/event-stream' })).estado, 400);
+});
 test('acceso remoto: un cliente OAuth estándar se conecta solo si el propietario lo aprueba', async () => {
   const { UnauthorizedError } = require('@modelcontextprotocol/sdk/client/auth.js');
   const libre = await new Promise((ok) => {
