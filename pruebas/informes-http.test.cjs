@@ -81,7 +81,7 @@ test('informe de vehículo en HTML y PDF protege sesión y no expone bastidor ni
   const catalogo = JSON.parse(home.match(/id="rev6-catalog">([^<]+)/)[1]);
   const nombres = new Map(catalogo.map(({ id, nombre }) => [id, nombre]));
   assert.deepEqual(Object.fromEntries(nombres), {
-    motor: 'Motor M54B30 · centralita MS43',
+    motor: 'Motor M54B30 · DME Siemens MS43',
     cuadro: 'Cuadro · IKE',
     dsc: 'Frenos · DSC MK60',
     clima: 'Climatización · IHKA',
@@ -94,7 +94,10 @@ test('informe de vehículo en HTML y PDF protege sesión y no expone bastidor ni
     const mapa = home.match(new RegExp('data-map-module="' + id + '"[^>]*>(.*?)<small>'))?.[1];
     assert.equal(mapa?.replace(/<[^>]+>/g, ''), nombre, id);
   }
-  assert.match(home, /Motor M54B30<wbr><span class="rotulo-centralita"> · centralita MS43/);
+  assert.match(
+    home,
+    /Motor M54B30<span class="rotulo-centralita"><span class="separador"> · <\/span>DME Siemens MS43/,
+  );
   assert.equal((await post('/informes/vehiculo', { modo: 'fisico' })).status, 403);
   assert.equal(
     (await post('/informes/vehiculo', { modo: 'fisico', confirmado: true, tension: 12.1 })).status,
@@ -224,7 +227,7 @@ test('informe de vehículo en HTML y PDF protege sesión y no expone bastidor ni
     );
   }
   assert.equal((principal.match(/Régimen del motor/g) || []).length, 1);
-  assert.match(secciones.get('Motor M54B30 · centralita MS43'), /Régimen del motor/);
+  assert.match(secciones.get('Motor M54B30 · DME Siemens MS43'), /Régimen del motor/);
   assert.match(secciones.get('Pendiente'), /Inmovilizador · EWS: Sin respuesta/);
   assert.match(html, /Inmovilizador/);
   assert.doesNotMatch(html, /\b[A-HJ-NPR-Z0-9]{17}\b/i);

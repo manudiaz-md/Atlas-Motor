@@ -4,7 +4,7 @@
   "modulos": {
     "motor": {
       "id": "motor",
-      "nombre": "Motor M54B30 · centralita MS43",
+      "nombre": "Motor M54B30 · DME Siemens MS43",
       "banco": true,
       "variantes": [
         {

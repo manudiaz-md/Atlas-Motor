@@ -15,17 +15,37 @@ test('menú común ordenado, estilos locales y progreso inicialmente oculto', ()
     [...nav.matchAll(/href="#([^"]+)"/g)].map((m) => m[1]),
     [
       'inicio',
+      'primeros-pasos',
       'modulos',
       'datos-en-vivo',
+      'informes',
       'codificacion',
+      'copias',
       'reprogramacion',
       'banco',
-      'informes',
       'agente-ia',
-      'programas',
       'ajustes',
+      'primera-lectura',
+      'programas',
+      'simulacion',
+      'actualizaciones',
     ],
   );
+  const tabs = panel.match(/<nav class="app-tabs"[^>]*>[\s\S]*?<\/nav>/)[0];
+  const pestanas = [...tabs.matchAll(/href="#([^"]+)" data-tab="([^"]+)"/g)];
+  const grupos = [
+    ...nav.matchAll(/<div class="nav-group" data-tab="([^"]+)"[^>]*>\s*<a href="#([^"]+)"/g),
+  ];
+  assert.equal(pestanas.length, 7);
+  assert.deepEqual(
+    pestanas.map((m) => [m[2], m[1]]),
+    grupos.map((m) => [m[1], m[2]]),
+    'cada pestaña abre la primera opción de su grupo',
+  );
+  for (const [, destino] of nav.matchAll(/href="#([^"]+)"/g))
+    assert.ok(destino === 'modulos' || panel.includes('data-view="' + destino + '"'), destino);
+  for (const [, pagina] of nav.matchAll(/href="\/(paginas\/[^"]+)"/g))
+    assert.ok(fs.existsSync(path.join(root, pagina)), pagina);
   assert.match(panel, /id="tarea-global" hidden/);
   assert.match(panel, /role="progressbar"/);
   assert.match(panel, /<link rel="stylesheet" href="\/escritorio\/estilo\.css">/);

@@ -45,6 +45,42 @@ function tabla(filas, columnas) {
   return t;
 }
 const pintadas = new Map();
+// Pestañas arriba, opciones a la izquierda y una sola sección visible.
+const secciones = [...document.querySelectorAll('#contenido > section')];
+const ultima = new Map();
+let abierta = secciones[0];
+const avisos = new Map();
+function boton(texto, activo, aviso, abrir) {
+  const b = el('button', texto);
+  b.type = 'button';
+  if (activo) b.setAttribute('aria-current', 'true');
+  if (aviso) b.append(el('span', aviso, 'contador'));
+  b.onclick = abrir;
+  return b;
+}
+function abrirSeccion(s) {
+  abierta = s;
+  ultima.set(s.dataset.tab, s);
+  for (const x of secciones) x.hidden = x !== s;
+  const tabs = [...new Set(secciones.map((x) => x.dataset.tab))];
+  const suma = (lista) => lista.reduce((n, x) => n + (avisos.get(x.dataset.opcion) ?? 0), 0);
+  $('pestanas').replaceChildren(
+    ...tabs.map((t) => {
+      const suyas = secciones.filter((x) => x.dataset.tab === t);
+      return boton(t, t === s.dataset.tab, suma(suyas), () => abrirSeccion(ultima.get(t) ?? suyas[0]));
+    }),
+  );
+  $('opciones').replaceChildren(
+    ...secciones
+      .filter((x) => x.dataset.tab === s.dataset.tab)
+      .map((x) => boton(x.dataset.opcion, x === s, suma([x]), () => abrirSeccion(x))),
+  );
+}
+function avisar(opcion, n) {
+  if ((avisos.get(opcion) ?? 0) === n) return;
+  avisos.set(opcion, n);
+  abrirSeccion(abierta);
+}
 function pintarRemoto(r) {
   $('remotoEstado').textContent = r.direccion
     ? 'Activo. En la IA usa: ' + r.direccion + '/mcp · El túnel debe apuntar a http://127.0.0.1:' + r.puerto
@@ -123,6 +159,8 @@ function pintarSolicitudes(lista) {
 async function refrescar() {
   const e = await api('estado');
   pintarSolicitudes(e.solicitudes);
+  avisar('Solicitudes', e.solicitudes.filter((s) => s.estado === 'pendiente').length);
+  avisar('Desde Internet', e.remoto.pendientes.length);
   pintarRemoto(e.remoto);
   const dl = $('estado');
   dl.replaceChildren();
@@ -192,6 +230,7 @@ async function acceso() {
   const a = await (await fetch('/centro/api/acceso')).json();
   $('acceso').hidden = a.sesion;
   $('panel').hidden = !a.sesion;
+  $('pestanas').hidden = !a.sesion;
   $('accesoTexto').textContent = a.tienePin
     ? 'Introduce tu PIN para ver el centro de control.'
     : 'Primera vez: elige un PIN de 6 a 12 cifras. Se pedirá para autorizar cualquier cambio en el vehículo. No se lo des a la IA.';
@@ -242,6 +281,8 @@ $('detener').onclick = intentar(async () => {
   await api('detener');
   clearInterval(reloj);
   $('panel').hidden = true;
+  $('pestanas').hidden = true;
   $('error').textContent = 'Servicio detenido.';
 });
+abrirSeccion(abierta);
 intentar(acceso)();

@@ -420,6 +420,11 @@ function start(options = {}) {
     }
   }
 
+  // Las paginas locales se ven dentro del panel; ningun otro origen puede enmarcarlas.
+  const enmarcable = {
+    'Content-Security-Policy':
+      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; object-src 'none'; base-uri 'none'; form-action 'none'",
+  };
   function servirPagina(req, send) {
     if (req.url === '/')
       return send(
@@ -487,6 +492,7 @@ function start(options = {}) {
         webp: 'image/webp',
         mp4: 'video/mp4',
       }[m[1]],
+      name.startsWith('paginas/') && m[1] === 'html' ? enmarcable : {},
     );
   }
 

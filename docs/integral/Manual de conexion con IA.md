@@ -38,7 +38,7 @@ el MCP y el inicio de sesión. El Centro de control y la API nunca salen por él
 
 1. Crea un túnel HTTPS que apunte a `http://127.0.0.1:47847` y conserve el nombre de host público. **No lo apuntes
    a 47846** ni abras puertos en el router.
-2. En el Centro de control, apartado **Conectar ChatGPT, Claude y otras IA desde Internet**, escribe la dirección
+2. En el Centro de control, pestaña **Conectar IA › Desde Internet**, escribe la dirección
    `https://…` del túnel y tu PIN.
 3. En la IA, añade un servidor MCP personalizado con `https://…/mcp` y autenticación OAuth. En ChatGPT se añade
    desde Plugins › Add custom MCP server.

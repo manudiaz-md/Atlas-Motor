@@ -615,29 +615,8 @@ button.warning {
   gap: 16px;
   margin-block-end: 16px;
 }
-.dashboard-map-column {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.dashboard-summary-column {
-  display: grid;
-  grid-template-rows: minmax(min-content, 1fr) auto;
-  gap: 16px;
-  min-width: 0;
-}
 .dashboard-grid section {
   margin-block: 0;
-}
-.dashboard-map-status {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
-  gap: 8px;
-  margin-block-start: auto;
-  padding-block-start: 12px;
-}
-.dashboard-map-status p {
-  margin: 0;
 }
 .report-unavailable {
   display: inline-flex;
@@ -665,44 +644,105 @@ button.warning {
   min-height: 44px;
   align-items: center;
 }
-.car-map {
+.car-photo {
   position: relative;
-  isolation: isolate;
   overflow: hidden;
-  min-height: 352px;
-  display: grid;
-  grid-template-columns: 1fr minmax(28px, 30%) 1fr;
-  grid-template-areas: 'a . b' 'c . d' 'e . f' 'g . h';
-  align-content: space-evenly;
-  gap: 13px 10px;
-  padding: 14px;
   border: 1px solid var(--field-line);
   border-radius: 14px;
-  background:
-    repeating-linear-gradient(90deg, transparent 0 23px, #202c3944 23px 24px),
-    repeating-linear-gradient(0deg, #0b1119 0 23px, #202c3944 23px 24px);
+  counter-reset: modulo;
 }
-.car-outline {
+.car-photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.car-pin {
   position: absolute;
-  z-index: -1;
-  height: 94%;
-  max-width: 46%;
-  top: 3%;
-  left: 50%;
-  transform: translateX(-50%);
-  fill: #10202e;
-  fill-opacity: 0.55;
-  stroke: #527795;
-  stroke-width: 1.6;
-  stroke-linecap: round;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  transform: translate(-50%, -50%);
+  counter-increment: modulo;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #0b1722e6;
+  box-shadow: 0 2px 10px #000a;
+  color: #fff;
+  font: 700 0.85rem/1 var(--headline);
+  text-decoration: none;
+  transition: transform 0.15s;
+}
+.car-pin::before,
+.map-node::before {
+  content: counter(modulo);
+}
+.car-pin small {
+  display: none;
+}
+.car-pin:hover,
+.car-pin:focus-visible {
+  z-index: 1;
+  transform: translate(-50%, -50%) scale(1.25);
+  color: #fff;
+}
+.car-pin[data-status='ok'] {
+  background: #14794f;
+}
+.car-pin[data-status='danger'] {
+  background: #b3261e;
+}
+.car-pin[data-status='warning'],
+.car-pin[data-status='reading'] {
+  background: #8a5a00;
+}
+.pin-motor {
+  top: 47%;
+  left: 36%;
+}
+.pin-luces {
+  top: 61.5%;
+  left: 41.5%;
+}
+.pin-dsc {
+  top: 71%;
+  left: 52.5%;
+}
+.pin-cuadro {
+  top: 39%;
+  left: 57%;
+}
+.pin-ews {
+  top: 35%;
+  left: 50.5%;
+}
+.pin-clima {
+  top: 40.5%;
+  left: 44%;
+}
+.pin-airbag {
+  top: 37%;
+  left: 65.5%;
+}
+.pin-confort {
+  top: 50%;
+  left: 73%;
+}
+.map-nodes {
+  counter-reset: modulo;
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
 }
 .map-node {
+  position: relative;
   display: flex;
-  align-items: start;
   justify-content: center;
   flex-direction: column;
   min-width: 0;
-  min-height: 50px;
+  min-height: 58px;
+  counter-increment: modulo;
   border: 1px dashed var(--unread-line);
   border-radius: 11px;
   background: var(--field);
@@ -710,8 +750,20 @@ button.warning {
   text-decoration: none;
   line-height: 1.3;
   font-weight: 680;
-  padding: 6px 9px;
+  padding: 6px 9px 6px 44px;
   overflow-wrap: anywhere;
+}
+.map-node::before {
+  position: absolute;
+  left: 10px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--action-line);
+  border-radius: 50%;
+  color: var(--accent);
+  font: 700 0.8rem/1 var(--headline);
 }
 .map-node small,
 .module-nav small {
@@ -719,30 +771,6 @@ button.warning {
   color: var(--muted);
   font-size: 0.75rem;
   font-weight: 600;
-}
-.map-node[data-pos='a'] {
-  grid-area: a;
-}
-.map-node[data-pos='b'] {
-  grid-area: b;
-}
-.map-node[data-pos='c'] {
-  grid-area: c;
-}
-.map-node[data-pos='d'] {
-  grid-area: d;
-}
-.map-node[data-pos='e'] {
-  grid-area: e;
-}
-.map-node[data-pos='f'] {
-  grid-area: f;
-}
-.map-node[data-pos='g'] {
-  grid-area: g;
-}
-.map-node[data-pos='h'] {
-  grid-area: h;
 }
 .map-node[data-status='ok'] {
   border: 1px solid var(--ok-line);
@@ -843,17 +871,12 @@ button.warning {
   }
 }
 @media (max-width: 460px) {
-  .rotulo-centralita {
-    display: none;
-  }
-  .car-map {
-    grid-template-columns: minmax(0, 1fr) minmax(20px, 20%) minmax(0, 1fr);
-    gap: 8px;
-    padding: 9px;
-  }
   .map-node {
     font-size: 0.84rem;
-    padding-inline: 6px;
+    padding-inline: 38px 6px;
+  }
+  .map-node::before {
+    left: 7px;
   }
   .app-status {
     gap: 5px;
@@ -1066,4 +1089,195 @@ body:has(.agent-hero) .app-sidebar .app-nav {
 }
 #asistente-pasos .chip {
   margin-inline-start: 8px;
+}
+
+/* Panel principal: pestañas arriba, opciones a la izquierda y una sola vista. */
+.app-tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding-inline: clamp(8px, 1.6vw, 26px);
+  border-top: 1px solid var(--line);
+}
+.app-tabs a {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  min-height: 50px;
+  padding: 6px 14px;
+  border-bottom: 3px solid transparent;
+  color: var(--dim);
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.app-tabs a:hover {
+  color: var(--ink);
+}
+.app-tabs a[aria-current] {
+  border-color: var(--accent);
+  background: var(--action-secondary);
+  color: var(--accent);
+}
+.app-tabs svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.titan-app .app-bar {
+  min-height: 56px;
+  padding-block: 6px;
+}
+.titan-app .app-sidebar {
+  min-height: 0;
+}
+.titan-app .app-nav {
+  display: block;
+  min-height: 0;
+}
+.nav-group {
+  display: grid;
+  gap: 4px;
+}
+.titan-app .module-nav {
+  display: grid;
+  gap: 2px;
+  margin-top: 12px;
+  padding-top: 12px;
+}
+.titan-app .module-nav::before {
+  content: 'Módulos';
+  padding: 0 10px 4px;
+  color: var(--muted);
+  font-size: 0.79rem;
+  font-weight: 700;
+}
+.titan-app .module-nav a {
+  padding-inline: 10px;
+  font-size: 0.92rem;
+}
+#mapa {
+  max-width: 1000px;
+}
+.estado-basico + .estado-basico {
+  margin-top: 12px;
+}
+.app-main.con-pagina {
+  width: 100%;
+  padding: 0;
+}
+#pagina,
+#pagina iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+#arranque-marco {
+  min-height: 62vh;
+}
+@media (max-width: 899px) {
+  .titan-app .app-status {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    max-width: 100%;
+  }
+  .titan-app .app-status .chip {
+    flex-shrink: 0;
+  }
+  #pagina iframe {
+    height: calc(100dvh - 60px);
+  }
+}
+.rotulo-centralita {
+  display: block;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+.separador {
+  display: none;
+}
+.titan-app {
+  grid-template-columns: minmax(0, 1fr);
+}
+.app-tabs a {
+  padding-inline: 13px;
+}
+.nav-sub {
+  display: grid;
+  margin: 0 0 6px 14px;
+  border-left: 1px solid var(--field-line);
+}
+.titan-app .nav-sub a {
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: 0 8px 8px 0;
+  color: var(--dim);
+  font-size: 0.88rem;
+}
+.titan-app .nav-sub a[aria-current] {
+  color: var(--accent);
+}
+@media (max-width: 720px) {
+  .map-nodes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+#inicio .page-head {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 320px;
+  padding: clamp(18px, 3vw, 40px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background:
+    linear-gradient(90deg, #0a0e13 0 24%, #0a0e1399 44%, #0a0e1300 64%),
+    url('/media/BMW%20en%20el%20garaje.jpg') right center / auto 100% no-repeat #0a0e13;
+}
+#inicio .page-head h1 {
+  max-width: 13ch;
+}
+@media (min-width: 900px) {
+  .titan-app .app-sidebar,
+  .titan-app .app-main {
+    scrollbar-width: thin;
+    scrollbar-color: var(--field-line) transparent;
+  }
+  .titan-app .app-nav a {
+    min-height: 40px;
+  }
+  .titan-app .module-nav a {
+    min-height: 38px;
+  }
+}
+@media (max-width: 720px) {
+  .car-pin {
+    width: 24px;
+    height: 24px;
+    font-size: 0.72rem;
+  }
+  #inicio .page-head {
+    justify-content: end;
+    min-height: 400px;
+    background:
+      linear-gradient(0deg, #0a0e13 0 45%, #0a0e1300 80%),
+      url('/media/BMW%20en%20el%20garaje.jpg') 50% 0 / auto 60% no-repeat #0a0e13;
+  }
+}
+.nav-disclosure > summary {
+  gap: 5px;
+}
+@media (max-width: 899px) {
+  .app-tabs,
+  .titan-app .app-status {
+    scrollbar-width: none;
+  }
 }

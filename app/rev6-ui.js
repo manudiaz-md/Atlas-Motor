@@ -1210,9 +1210,6 @@ ensayoSelect.addEventListener('change', () => {
   for (const input of ensayoInputs) input.checked = false;
   ensayoRender();
 });
-byId('simulacion').addEventListener('toggle', () => {
-  if (ensayoActivo() && !byId('simulacion').open) byId('simulacion').open = true;
-});
 byId('ensayo-iniciar').addEventListener('click', async () => {
   if (currentMode() !== 'demo' || ensayoUI.busy || ensayoActivo()) return;
   if (await requestConfirm('Iniciar ensayo simulado', ensayoCopy[ensayoSelect.value]))
@@ -1276,7 +1273,12 @@ function dashboard() {
   const liveFaults = [];
   for (const s of states.values()) {
     const links = document.querySelectorAll(
-      '[data-map-module="' + s.item.id + '"],.module-nav a[href="#' + s.item.id + '"]',
+      '[data-map-module="' +
+        s.item.id +
+        '"],.module-nav a[href="#' +
+        s.item.id +
+        '"],.pin-' +
+        s.item.id,
     );
     const contadoEnInforme = Object.hasOwn(estadosInforme, s.estadoInforme);
     if (contadoEnInforme) estadosInforme[s.estadoInforme]++;
@@ -1415,24 +1417,144 @@ document.querySelector('.skip-link').addEventListener('click', () => {
   if (mobileLayout.matches) foldNav();
 });
 
-function openView() {
-  const hash = location.hash.slice(1) || 'inicio';
-  const selected = states.has(hash) ? 'modulos' : hash;
-  const views = [...document.querySelectorAll('[data-view]')];
-  if (!views.some((s) => s.dataset.view === selected)) return;
-  for (const v of views) v.hidden = v.dataset.view !== selected;
-  for (const s of states.values()) {
-    const el = byId(s.item.id);
-    if (el) el.hidden = states.has(hash) && hash !== s.item.id;
+// Las paginas locales se abren dentro del panel, una por marco, y conservan lo escrito.
+const paginaDe = (href) => /^\/paginas\/([a-z\d-]+)\.html(#.*)?$/.exec(href ?? '');
+const paginasMenu = new Set(
+  [...document.querySelectorAll('.app-nav a')]
+    .map((a) => paginaDe(a.getAttribute('href'))?.[1])
+    .filter(Boolean),
+);
+document.addEventListener('click', (event) => {
+  if (event.button || event.ctrlKey || event.shiftKey || event.metaKey || event.altKey) return;
+  const destino = paginaDe(event.target.closest?.('a')?.getAttribute('href'));
+  if (!destino || !paginasMenu.has(destino[1])) return;
+  event.preventDefault();
+  const hash = '#pagina/' + destino[1] + (destino[2] ? '/' + destino[2].slice(1) : '');
+  if (location.hash === hash) openView();
+  else location.hash = hash;
+});
+function prepararPagina(marco) {
+  const doc = marco.contentDocument;
+  const nombre = marco.dataset.pagina;
+  if (!doc?.body) return;
+  doc.documentElement.classList.add('en-panel');
+  doc.documentElement.style.colorScheme = 'dark';
+  doc.documentElement.style.scrollbarWidth = 'thin';
+  doc.addEventListener('click', (event) => {
+    const a = event.target.closest?.('a[href]');
+    if (!a || a.download || event.button || event.ctrlKey || event.shiftKey) return;
+    const url = new URL(a.href, doc.baseURI);
+    if (url.origin !== location.origin) return;
+    const destino = paginaDe(url.pathname + url.hash);
+    const propia = destino?.[1] === nombre;
+    if (propia && !marco.secciones?.has(url.hash.slice(1))) return;
+    if (!(destino && paginasMenu.has(destino[1])) && url.pathname !== '/') return;
+    event.preventDefault();
+    location.hash = destino
+      ? 'pagina/' + destino[1] + url.hash.replace('#', '/')
+      : url.hash || '#inicio';
+  });
+  // El menu del panel sigue a la vista: los accesos de vuelta sobran.
+  for (const a of doc.querySelectorAll('a[href]'))
+    if (/^(?:←|Volver|Panel)/.test(a.textContent.trim())) a.style.display = 'none';
+  // Las paginas largas muestran una seccion cada vez y la eligen en el lateral.
+  const enlaces = new Map();
+  for (const a of doc.querySelectorAll('a[href^="#"]')) {
+    const id = a.getAttribute('href').slice(1);
+    if (doc.getElementById(id)?.tagName === 'SECTION' && !enlaces.has(id)) enlaces.set(id, a);
   }
-  for (const a of document.querySelectorAll('.app-nav a,.module-nav a')) {
-    if (a.getAttribute('href') === '#' + (a.closest('.app-nav') ? selected : hash))
+  if (enlaces.size < 2) return;
+  marco.secciones = new Map(
+    [...doc.querySelectorAll('section[id]')].map((s) => {
+      const a = enlaces.get(s.id);
+      const texto = (a?.querySelector('strong') ?? a ?? s.querySelector('h2'))?.textContent;
+      return [s.id, texto?.trim().replace(/^\d+ · /, '') || s.id];
+    }),
+  );
+  for (const a of enlaces.values()) a.style.display = 'none';
+  const lista = node('div', null, 'nav-sub');
+  lista.dataset.pagina = nombre;
+  for (const [id, texto] of marco.secciones) {
+    const a = node('a', texto);
+    a.href = '#pagina/' + nombre + '/' + id;
+    lista.append(a);
+  }
+  document.querySelector('.app-nav a[href="/paginas/' + nombre + '.html"]').after(lista);
+}
+function mostrarSeccion(marco, ancla) {
+  const secciones = marco.secciones;
+  if (!secciones) return;
+  const elegida = secciones.has(ancla) ? ancla : secciones.keys().next().value;
+  for (const id of secciones.keys())
+    marco.contentDocument.getElementById(id).style.display = id === elegida ? '' : 'none';
+  marco.contentWindow.scrollTo(0, 0);
+  for (const a of document.querySelectorAll('.nav-sub a')) {
+    if (a.hash === '#pagina/' + marco.dataset.pagina + '/' + elegida)
       a.setAttribute('aria-current', 'location');
     else a.removeAttribute('aria-current');
   }
+}
+function abrirPagina(nombre, ancla) {
+  const caja = byId('pagina');
+  let marco = [...caja.children].find((m) => m.dataset.pagina === nombre);
+  if (!marco) {
+    marco = node('iframe');
+    marco.dataset.pagina = nombre;
+    marco.title = document.querySelector(
+      '.app-nav a[href="/paginas/' + nombre + '.html"]',
+    ).textContent;
+    marco.addEventListener('load', () => {
+      prepararPagina(marco);
+      const actual = location.hash.split('/');
+      mostrarSeccion(marco, actual[1] === nombre ? actual[2] : '');
+    });
+    marco.src = '/paginas/' + nombre + '.html' + (ancla ? '#' + ancla : '');
+    caja.append(marco);
+  } else if (marco.secciones) mostrarSeccion(marco, ancla);
+  else if (ancla) marco.contentWindow.location.hash = ancla;
+  for (const m of caja.children) m.hidden = m !== marco;
+}
+function openView() {
+  const hash = location.hash.slice(1) || 'inicio';
+  const [, pagina, ancla] = /^pagina\/([a-z\d-]+)(?:\/(.*))?$/.exec(hash) ?? [];
+  if (pagina && !paginasMenu.has(pagina)) return;
+  const selected = pagina
+    ? 'pagina'
+    : states.has(hash)
+      ? 'modulos'
+      : hash === 'modulos'
+        ? 'mapa'
+        : hash;
+  const views = [...document.querySelectorAll('[data-view]')];
+  if (!views.some((s) => s.dataset.view === selected)) return;
+  if (pagina) abrirPagina(pagina, ancla);
+  for (const v of views) v.hidden = v.dataset.view !== selected;
+  for (const s of states.values()) {
+    const el = byId(s.item.id);
+    if (el) el.hidden = hash !== s.item.id;
+  }
+  const actual = pagina
+    ? '/paginas/' + pagina + '.html'
+    : '#' + (selected === 'mapa' ? 'modulos' : hash);
+  let tab = 'diagnostico';
+  for (const a of document.querySelectorAll('.nav-group > a,.module-nav a')) {
+    if (a.getAttribute('href') === actual) {
+      a.setAttribute('aria-current', 'location');
+      tab = a.closest('.nav-group')?.dataset.tab ?? tab;
+    } else a.removeAttribute('aria-current');
+  }
+  for (const g of document.querySelectorAll('.nav-group')) g.hidden = g.dataset.tab !== tab;
+  for (const a of document.querySelectorAll('.app-tabs a')) {
+    if (a.dataset.tab === tab) {
+      a.setAttribute('aria-current', 'true');
+      byId('nav-titulo').textContent = a.textContent;
+      a.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    } else a.removeAttribute('aria-current');
+  }
+  for (const n of document.querySelectorAll('.nav-sub')) n.hidden = n.dataset.pagina !== pagina;
   foldNav();
-  document.querySelector('.module-nav').hidden = selected !== 'modulos';
-  if (selected === 'programas') byId('programas').open = true;
+  document.querySelector('.module-nav').hidden = tab !== 'diagnostico';
+  byId('contenido').classList.toggle('con-pagina', !!pagina);
   if (location.hash) {
     const content = byId('contenido');
     if (!mobileLayout.matches) content.scrollTop = 0;

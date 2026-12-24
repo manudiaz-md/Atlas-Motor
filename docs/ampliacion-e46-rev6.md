@@ -10,7 +10,7 @@ El taller distingue ocho módulos: Motor, Cuadro, Frenos DSC, Climatización, Lu
 
 | Módulo | Alcance que se debe confirmar |
 | --- | --- |
-| Motor (MS43 / MS42) | Tomar como referencia las fichas parciales de MS430DS0. Recolectar fichas específicas de MS42 antes de heredar trabajos o señales y distinguir los resultados por variante. |
+| DME del motor (MS43 / MS42) | Tomar como referencia las fichas parciales de MS430DS0. Recolectar fichas específicas de MS42 antes de heredar trabajos o señales y distinguir los resultados por variante. |
 | Cuadro | Confirmar identificación y trabajos de servicio en el cuadro exacto. Los cambios se prueban primero en el Bosch M3 de banco, no en el cuadro montado. |
 | Frenos DSC | Resolver primero si es MK60 u otra variante; no trasladar fichas de una a otra. El purgado asistido físico requiere procedimiento oficial para el DSC exacto y supervisión de un profesional cualificado. |
 | Climatización | Identificar la variante IHKA instalada y comprobar sus trabajos y unidades en su ficha propia. |

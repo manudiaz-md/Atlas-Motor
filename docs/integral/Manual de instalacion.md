@@ -25,7 +25,7 @@ Windows 10 (1809 o posterior) u 11 de 64 bits. No necesita Internet.
    ```powershell
    & "$env:LOCALAPPDATA\Programs\TITAN Integral\asistente-bmw\asistente-bmw.ps1" -ConfigurarEdiabas -Puerto COM3
    ```
-6. Ejecuta **Autodiagnóstico** desde Inicio › TITAN Integral.
+6. Ejecuta **Autodiagnóstico** desde el menú Inicio de Windows › TITAN Integral.
 
 ## Al desinstalar
 Se quita TITÁN. Los programas BMW y sus datos se conservan, porque pueden contener codificaciones y trabajos tuyos.
@@ -38,3 +38,17 @@ revisar esa versión y registrar sus huellas.
 ## Datos anteriores
 Las copias e informes de `TITAN Rev 8 Pruebas` permanecen en su carpeta. Para conservarlos en la nueva
 instalación, copia sus carpetas `copias`, `capturas`, `informes`, `Conocimiento` y `pruebas de banco`.
+
+## Cómo moverte por TITÁN
+
+Las pestañas están arriba y las opciones de cada una, a la izquierda. Solo se ve una pantalla cada vez.
+
+| Pestaña | Para qué |
+|---|---|
+| Inicio | Leer todo el coche, averías, batería y cable |
+| Diagnóstico | Mapa del coche, cada módulo, datos en vivo e informes |
+| Codificación | Funciones, trazas y copias de los módulos |
+| Mapas | Comparar mapas, checksums y software de la DME |
+| Banco de pruebas | Virtual Dyno y grabaciones CSV |
+| IA | Agente y Centro de control IA |
+| Ajustes | Conexión, simulación, programas BMW y actualizaciones |

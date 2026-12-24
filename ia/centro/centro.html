@@ -8,6 +8,7 @@
 </head>
 <body>
 <header><h1>TITÁN <span>Centro de control IA</span></h1><div id="modo"></div></header>
+<nav id="pestanas" aria-label="Secciones" hidden></nav>
 <main>
   <section id="acceso" hidden>
     <h2 id="accesoTitulo">PIN del propietario</h2>
@@ -15,33 +16,36 @@
     <form id="formAcceso"><input id="pin" type="password" inputmode="numeric" autocomplete="off" aria-label="PIN" required><button>Entrar</button></form>
   </section>
   <div id="panel" hidden>
-    <section class="ancho"><h2>Solicitudes de autorización</h2><div id="solicitudes"></div></section>
-    <section><h2>Estado</h2><dl id="estado"></dl><button id="comprobar">Comprobar vehículo y EDIABAS</button><div id="diagnostico"></div></section>
-    <section><h2>Conectar un cliente MCP</h2><pre id="conexion"></pre>
-      <form id="formCliente"><input id="nombre" placeholder="Nombre del cliente" required><label><input type="checkbox" id="lecturaReal" checked> Puede leer el coche</label><label><input type="checkbox" id="preparar" checked> Puede preparar cambios</label><button>Crear token</button></form>
-      <pre id="token" hidden></pre></section>
-    <section class="ancho">
-<h2>Conectar ChatGPT, Claude y otras IA desde Internet</h2>
-<p id="remotoEstado" class="nota"></p>
-<div id="conexiones"></div>
-<form id="formRemoto">
-<input id="remotoUrl" placeholder="https://tu-direccion (vacío para desactivar)" size="42">
-<input id="remotoPin" type="password" placeholder="PIN" autocomplete="off">
-<button>Guardar</button>
-</form>
-</section>
-<section><h2>Clientes</h2><div id="clientes"></div></section>
-    <section><h2>Tensión medida y carpetas</h2>
-      <form id="formTension"><input id="voltios" type="number" step="0.01" min="0" max="30" placeholder="Voltios medidos" required><button>Declarar</button></form>
-      <p class="nota">Solo si TITÁN no puede medirla en la DME. Caduca a los 10 minutos.</p>
-      <form id="formCarpeta"><input id="carpeta" placeholder="Carpeta de archivos de trabajo" required><button>Permitir</button></form>
-      <ul id="carpetas"></ul>
-      <form id="formPuerto"><input id="puerto" placeholder="COM1" required><button>Cambiar puerto</button></form>
-      <p class="nota" id="avisoPuerto"></p></section>
-    <section class="ancho"><h2>Operaciones</h2><div id="operaciones"></div></section>
-    <section class="ancho"><h2>Herramientas</h2><div id="herramientas"></div></section>
-    <section class="ancho"><h2>Historial</h2><div id="historial"></div></section>
-    <section class="ancho"><button id="detener" class="peligro">Detener el servicio</button></section>
+    <aside><nav id="opciones" aria-label="Opciones de la sección"></nav></aside>
+    <div id="contenido">
+      <section data-tab="Autorizaciones" data-opcion="Solicitudes"><h2>Solicitudes de autorización</h2><p class="nota">La IA prepara los cambios. Solo se ejecutan si los autorizas aquí con tu PIN.</p><div id="solicitudes"></div></section>
+
+      <section data-tab="Conectar IA" data-opcion="En este equipo"><h2>IA instalada en este equipo</h2><p class="nota">Claude Desktop, Claude Code, Codex y cualquier cliente MCP. Copia esta configuración o crea un token.</p><pre id="conexion"></pre>
+        <form id="formCliente"><input id="nombre" placeholder="Nombre del cliente" required><label><input type="checkbox" id="lecturaReal" checked> Puede leer el coche</label><label><input type="checkbox" id="preparar" checked> Puede preparar cambios</label><button>Crear token</button></form>
+        <pre id="token" hidden></pre></section>
+      <section data-tab="Conectar IA" data-opcion="Desde Internet"><h2>ChatGPT, Claude y otras IA desde Internet</h2>
+        <p id="remotoEstado" class="nota"></p>
+        <div id="conexiones"></div>
+        <form id="formRemoto"><input id="remotoUrl" placeholder="https://tu-direccion (vacío para desactivar)" size="42"><input id="remotoPin" type="password" placeholder="PIN" autocomplete="off"><button>Guardar</button></form></section>
+      <section data-tab="Conectar IA" data-opcion="Clientes conectados"><h2>Clientes conectados</h2><div id="clientes"></div></section>
+
+      <section data-tab="Vehículo" data-opcion="Comprobar conexión"><h2>Cable, EDIABAS y centralita</h2><button id="comprobar">Comprobar vehículo y EDIABAS</button><div id="diagnostico"></div></section>
+      <section data-tab="Vehículo" data-opcion="Tensión de batería"><h2>Tensión de batería medida</h2>
+        <form id="formTension"><input id="voltios" type="number" step="0.01" min="0" max="30" placeholder="Voltios medidos" required><button>Declarar</button></form>
+        <p class="nota">Solo si TITÁN no puede medirla en la DME. Caduca a los 10 minutos.</p></section>
+      <section data-tab="Vehículo" data-opcion="Puerto del cable"><h2>Puerto del cable</h2>
+        <form id="formPuerto"><input id="puerto" placeholder="COM1" required><button>Cambiar puerto</button></form>
+        <p class="nota" id="avisoPuerto"></p></section>
+
+      <section data-tab="Actividad" data-opcion="Operaciones"><h2>Operaciones</h2><div id="operaciones"></div></section>
+      <section data-tab="Actividad" data-opcion="Historial"><h2>Historial</h2><div id="historial"></div></section>
+
+      <section data-tab="Ajustes" data-opcion="Estado del servicio"><h2>Estado del servicio</h2><dl id="estado"></dl><button id="detener" class="peligro">Detener el servicio</button></section>
+      <section data-tab="Ajustes" data-opcion="Carpetas permitidas"><h2>Carpetas permitidas</h2><p class="nota">La IA solo puede abrir archivos de estas carpetas.</p>
+        <form id="formCarpeta"><input id="carpeta" placeholder="Carpeta de archivos de trabajo" required><button>Permitir</button></form>
+        <ul id="carpetas"></ul></section>
+      <section data-tab="Ajustes" data-opcion="Herramientas para la IA"><h2>Herramientas para la IA</h2><p class="nota">Las que tienen borde discontinuo no están disponibles ahora. Pasa el ratón por encima para ver el motivo.</p><div id="herramientas"></div></section>
+    </div>
   </div>
   <p id="error" role="alert"></p>
 </main>
