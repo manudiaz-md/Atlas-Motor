@@ -884,22 +884,11 @@ button.warning {
   }
 }
 
-.breadcrumbs,
 .module-tabs {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 5px 9px;
-}
-.breadcrumbs {
-  margin-bottom: 12px;
-  color: var(--muted);
-  font-size: 0.88rem;
-}
-.breadcrumbs a {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
 }
 .module-chips {
   margin: 4px 0 16px;
@@ -1406,8 +1395,10 @@ body:has(.agent-hero) .app-sidebar .app-nav {
 [href='#inicio'],
 [data-tab='diagnostico'],
 #inicio,
+#sesion,
 #modulos,
 #conexion,
+[data-tono='amarillo'],
 .app-sidebar {
   --accent: #7a5900;
   --tono: #ffd21f;
@@ -1423,6 +1414,8 @@ body:has(.agent-hero) .app-sidebar .app-nav {
 [data-tab='codificacion'],
 #codificacion,
 #personalizar,
+#componentes,
+[data-tono='verde'],
 #llaves,
 #actualizar-modulo,
 #copias {
@@ -1431,18 +1424,26 @@ body:has(.agent-hero) .app-sidebar .app-nav {
 }
 [href='#mapas'],
 [data-tab='mapas'],
+[data-tono='naranja'],
+#banco,
 #mapas {
   --accent: #b34700;
   --tono: #ff8a1f;
 }
 [href='#agente-ia'],
 [data-tab='ia'],
+[data-tono='morado'],
 #agente-ia {
   --accent: #6d3fc4;
   --tono: #c49bff;
 }
 [href='#mas'],
 [data-tab='mas'],
+[data-tono='azul'],
+#programas,
+#primeros-pasos,
+#actualizaciones,
+#simulacion,
 #mas {
   --accent: #0b65a0;
   --tono: #4cc4ff;
@@ -1673,6 +1674,113 @@ input[type='range'] {
   padding: 0;
   accent-color: var(--accent);
 }
+/* Mejoras y repositorio de MS4X: tarjeta con su explicación siempre a la vista. */
+.mejoras {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 12px;
+  margin-block: 10px;
+}
+.mejora {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--action-line);
+  border-radius: 12px;
+  background: var(--card);
+  overflow: hidden;
+}
+.titan-app .mejora-cuerpo {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  flex: 1;
+  align-content: start;
+  align-items: start;
+  gap: 12px;
+  width: 100%;
+  margin: 0;
+  padding: 14px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+}
+.titan-app button.mejora-cuerpo:hover {
+  background: var(--action-secondary);
+}
+.mejora-cuerpo > .icono {
+  box-sizing: border-box;
+  width: 48px;
+  height: 48px;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--action-secondary);
+  color: var(--accent);
+}
+.mejora-cuerpo > span {
+  display: grid;
+  gap: 4px;
+}
+.mejora-cuerpo strong {
+  font-size: 1.05rem;
+}
+.mejora-cuerpo em {
+  color: var(--dim);
+  font-style: normal;
+}
+.mejora:has([aria-pressed='true']) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.mejora [aria-pressed='true'] > .icono {
+  background: var(--accent);
+  color: var(--action-ink);
+}
+.mejora-pie {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0 14px;
+  border-top: 1px solid var(--action-line);
+  color: var(--dim);
+  font-size: 0.9rem;
+}
+.mejora-pie > span {
+  padding-block: 11px;
+}
+.enlace-ms4x {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.guias-ms4x {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 4px 16px;
+  padding: 0;
+  list-style: none;
+}
+.guias-ms4x li {
+  display: grid;
+}
+.guias-ms4x span {
+  color: var(--dim);
+}
+#mapas-panel > details,
+#mapas-mejoras > details {
+  margin-top: 14px;
+}
+#mapas-panel summary {
+  min-height: 44px;
+  padding-block: 10px;
+}
+#mapas-repositorio {
+  margin-top: 14px;
+}
 .partes-mapa {
   padding-left: 18px;
 }
@@ -1693,6 +1801,580 @@ input[type='range'] {
     max-height: 240px;
   }
 }
-#mapas:has(#mapas-taller:not([hidden])) > h1 {
+/* Cada módulo del coche tiene su color, el mismo al leerlo, al codificarlo y al probarlo. */
+[href='#motor'],
+[data-comp-modulo='motor'],
+#motor {
+  --accent: #b34700;
+  --tono: #ff8a1f;
+}
+[href='#cuadro'],
+[data-cod-modulo='cuadro'],
+[data-comp-modulo='cuadro'],
+#cuadro {
+  --accent: #6d3fc4;
+  --tono: #c49bff;
+}
+[href='#dsc'],
+[data-comp-modulo='dsc'],
+#dsc {
+  --accent: #c0301c;
+  --tono: #ff6b57;
+}
+[href='#clima'],
+[data-cod-modulo='clima'],
+[data-comp-modulo='clima'],
+#clima {
+  --accent: #0b65a0;
+  --tono: #4cc4ff;
+}
+[href='#luces'],
+[data-cod-modulo='luces'],
+[data-comp-modulo='luces'],
+#luces {
+  --accent: #7a5900;
+  --tono: #ffd21f;
+}
+[href='#confort'],
+[data-cod-modulo='confort'],
+[data-comp-modulo='confort'],
+#confort {
+  --accent: #0a7340;
+  --tono: #3ddc84;
+}
+[href='#airbag'],
+#airbag {
+  --accent: #a8245f;
+  --tono: #ff8fc0;
+}
+[href='#ews'],
+[data-cod-modulo='aparcamiento'],
+#ews {
+  --accent: #0b6e66;
+  --tono: #35d9ca;
+}
+
+/* Barra superior y menú: fondo oscuro para que destaquen sobre la página blanca. */
+.app-header {
+  --header: #15181d;
+  --line: #2f353e;
+  --ink: #ffffff;
+  --dim: #dfe2e7;
+  --muted: #b3b9c3;
+  --field: #232830;
+  --field-line: #4a525e;
+  --action-secondary: #2b313a;
+  --action-line: #59626f;
+  --unread-line: #7d8693;
+  --accent: #ff8a1f;
+  color: var(--ink);
+  box-shadow: 0 3px 14px #15181d40;
+}
+.titan-app .app-tabs {
+  gap: 6px;
+  padding-block-start: 6px;
+}
+.app-tabs a {
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+  font-size: 1.02rem;
+}
+.app-tabs a svg {
+  width: 22px;
+  height: 22px;
+  color: var(--tono);
+}
+.app-tabs [data-tab='inicio'] {
+  --tono: #ffffff;
+}
+.app-tabs a:hover {
+  background: var(--action-secondary);
+}
+.app-tabs a[aria-current] {
+  background: var(--tono);
+  color: #141414;
+}
+.app-tabs a[aria-current] svg {
+  color: inherit;
+}
+.app-tabs a:focus-visible {
+  outline-color: #ffffff;
+  outline-offset: -4px;
+}
+
+/* Inicio: mismos iconos, con más contraste. */
+#portada .franja {
+  padding: 10px 14px;
+  border: 1px solid var(--field-line);
+  border-radius: 12px;
+  background: var(--field);
+}
+#portada .franja p {
+  color: var(--ink);
+  font-weight: 600;
+}
+#portada .icono-boton {
+  border: 0;
+  box-shadow:
+    inset 0 -5px 0 #14141426,
+    0 2px 8px #14141426;
+}
+#portada .icono-boton .icono {
+  width: 84px;
+  height: 84px;
+  padding: 16px;
+  border-radius: 22px;
+  background: #15181d;
+  color: var(--tono);
+}
+#portada .icono-boton p {
+  font-weight: 500;
+}
+
+/* Cabecera de cada pantalla: volver, dibujo, título y para qué sirve. */
+.titan-app .app-main > section,
+#modulos > section {
+  --hueco: clamp(14px, 2vw, 24px);
+  padding: var(--hueco);
+}
+.cabecera-zona {
+  display: flex;
+  align-items: center;
+  gap: 12px 18px;
+  margin: calc(-1 * var(--hueco, 0px)) calc(-1 * var(--hueco, 0px)) 18px;
+  padding: 16px clamp(14px, 2vw, 24px);
+  border-radius: 15px 15px 0 0;
+  background: var(--tono);
+  color: #141414;
+}
+.cabecera-zona > .icono {
+  flex-shrink: 0;
+  width: 60px;
+  height: 60px;
+  padding: 12px;
+  border-radius: 16px;
+  background: #15181d;
+  color: var(--tono);
+}
+.cabecera-zona h1,
+.cabecera-zona h2 {
+  margin: 0;
+  font-size: clamp(1.45rem, 2.6vw, 2.1rem);
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+.cabecera-zona p {
+  margin: 4px 0 0;
+  color: #141414;
+}
+.volver {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 4px;
+  min-height: 44px;
+  padding: 6px 14px 6px 8px;
+  border: 2px solid #15181d;
+  border-radius: 12px;
+  color: #141414;
+  font-weight: 700;
+  text-decoration: none;
+}
+.volver .icono {
+  width: 22px;
+  height: 22px;
+  stroke-width: 2.4;
+}
+.volver:hover {
+  background: #15181d;
+  color: #ffffff;
+}
+#pagina-cabecera .cabecera-zona {
+  margin: 0;
+  border-radius: 0;
+}
+@media (min-width: 900px) {
+  .app-main.con-pagina {
+    display: flex;
+    flex-direction: column;
+  }
+  .con-pagina #pagina {
+    flex: 1;
+    min-height: 0;
+  }
+}
+
+/* Submenús: tarjeta con franja de color, qué hace y qué necesita. */
+.icono-boton {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow: hidden;
+  padding: 0 0 14px;
+  border: 1px solid var(--field-line);
+  background: var(--card);
+  box-shadow: 0 2px 6px #1414141a;
+  text-align: left;
+}
+.icono-boton > :is(h2, h3, p, .marca) {
+  margin-inline: 16px;
+}
+.icono-boton .icono {
+  flex-shrink: 0;
+  width: 100%;
+  height: 92px;
+  margin: 0 0 8px;
+  padding: 20px;
+  background: var(--tono);
+  color: #141414;
+}
+.icono-boton h2 {
+  margin-block: 2px 0;
+  font-size: 1.12rem;
+}
+.icono-boton:hover:not(:disabled) {
+  filter: none;
+  border-color: var(--accent);
+  box-shadow: 0 6px 18px #14141433;
+  color: var(--ink);
+}
+#portada .iconos-rejilla .icono-boton {
+  display: grid;
+  gap: 6px;
+  padding: 26px 14px;
+  text-align: center;
+}
+#portada .icono-boton .icono {
+  margin: 0;
+}
+#portada .icono-boton h2 {
+  font-size: 1.35rem;
+}
+.grande .icono-boton {
+  padding-block: 0 16px;
+}
+#mapas-nube {
+  margin-top: 14px;
+}
+.grande .icono-boton .icono {
+  height: 120px;
+  padding: 26px;
+}
+.iconos-rejilla {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+}
+.iconos-rejilla.ancha {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+}
+.ficha-mapa .icono {
+  height: 64px;
+  padding: 14px;
+}
+.icono-boton > .marca {
+  margin-top: auto;
+}
+.marca {
+  align-self: flex-start;
+  padding: 3px 10px;
+  border: 1px solid var(--field-line);
+  border-radius: 999px;
+  background: var(--field);
+  color: var(--dim);
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+.marca.lee {
+  border-color: var(--ok-line);
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+.marca.permiso {
+  border-color: var(--warn-line);
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+h2.grupo {
+  margin: 28px 0 12px;
+  padding-inline-start: 12px;
+  border-inline-start: 6px solid var(--tono);
+  font-size: 1.25rem;
+}
+#comp-estado,
+#cod-estado {
+  margin-block: 14px 6px;
+}
+.cabecera-zona + h2.grupo {
+  margin-top: 0;
+}
+.actions.siguiente {
+  margin-bottom: 14px;
+}
+.actions.siguiente:not(:has(> :not([hidden]))) {
   display: none;
+}
+
+/* Al elegir un módulo, los iconos se recogen en una fila y deja sitio a lo que se ha pedido. */
+.iconos-rejilla:has(> [aria-pressed='true']),
+.titan-app .module-nav.en-fila {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.iconos-rejilla > .icono-boton[aria-pressed='true'],
+.iconos-rejilla:has(> [aria-pressed='true']) > .icono-boton {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px 0 0;
+}
+.iconos-rejilla:has(> [aria-pressed='true']) > .icono-boton > :is(h2, .icono) {
+  margin: 0;
+}
+.iconos-rejilla:has(> [aria-pressed='true']) > .icono-boton > p,
+.iconos-rejilla:has(> [aria-pressed='true']) > .icono-boton > .marca {
+  display: none;
+}
+.iconos-rejilla:has(> [aria-pressed='true']) > .icono-boton .icono {
+  width: 48px;
+  height: 48px;
+  padding: 10px;
+}
+.iconos-rejilla:has(> [aria-pressed='true']) > .icono-boton h2 {
+  font-size: 1rem;
+}
+
+/* Módulos del coche con su estado. */
+.titan-app .module-nav {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+.titan-app .module-nav::before {
+  grid-column: 1 / -1;
+  padding: 0 0 0 12px;
+  border-inline-start: 6px solid #ffd21f;
+  color: var(--ink);
+  content: 'O entra en un módulo';
+  font: 700 1.25rem/1.35 var(--headline);
+}
+.titan-app .module-nav a {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  gap: 1px 14px;
+  min-height: 92px;
+  overflow: hidden;
+  padding: 10px 12px 10px 0;
+  border: 1px solid var(--field-line);
+  border-radius: 14px;
+  background: linear-gradient(90deg, var(--tono) 64px, var(--card) 64px);
+  box-shadow: 0 2px 6px #1414141a;
+}
+.titan-app .module-nav a:hover {
+  border-color: var(--accent);
+  box-shadow: 0 6px 18px #14141433;
+}
+.titan-app .module-nav .icono {
+  grid-row: 1 / 4;
+  justify-self: center;
+  width: 36px;
+  height: 36px;
+  color: #141414;
+}
+.titan-app .module-nav strong {
+  font: 700 1.02rem/1.25 var(--headline);
+}
+.titan-app .module-nav .que-es {
+  color: var(--dim);
+  font-size: 0.86rem;
+}
+.titan-app .module-nav small {
+  justify-self: start;
+  margin-top: 4px;
+  padding: 1px 9px;
+  border: 1px solid var(--field-line);
+  border-radius: 999px;
+  background: var(--field);
+}
+.titan-app .module-nav small:empty::before {
+  content: 'Sin leer';
+}
+.titan-app .module-nav [data-status='ok'] small {
+  border-color: var(--ok-line);
+  background: var(--ok-bg);
+}
+.titan-app .module-nav [data-status='danger'] small {
+  border-color: var(--danger-line);
+  background: var(--danger-bg);
+}
+.titan-app .module-nav [data-status='warning'] small,
+.titan-app .module-nav [data-status='reading'] small {
+  border-color: var(--warn-line);
+  background: var(--warn-bg);
+}
+.titan-app .module-nav.en-fila::before,
+.titan-app .module-nav.en-fila .que-es,
+.titan-app .module-nav.en-fila small {
+  display: none;
+}
+.titan-app .module-nav.en-fila a {
+  flex: 0 1 auto;
+  grid-template-columns: 40px auto;
+  gap: 0 10px;
+  min-height: 44px;
+  padding-block: 4px;
+  background: linear-gradient(90deg, var(--tono) 40px, var(--card) 40px);
+}
+.titan-app .module-nav.en-fila a[aria-current] {
+  border-color: var(--tono);
+  background: var(--tono);
+  color: #141414;
+}
+.titan-app .module-nav.en-fila .icono {
+  grid-row: 1;
+  width: 24px;
+  height: 24px;
+}
+.titan-app .module-nav.en-fila strong {
+  font-size: 0.9rem;
+}
+
+/* Dentro de cada submenú: cajas blancas con título marcado y filas claras. */
+.titan-app .app-main .sub,
+.titan-app .job-group {
+  border-color: var(--field-line);
+  background: var(--card);
+  box-shadow: 0 1px 4px #14141414;
+}
+.titan-app .app-main .sub > h2,
+.titan-app .app-main .sub > h3,
+.titan-app .job-group > h3 {
+  margin: -14px -14px 12px;
+  padding: 9px 14px;
+  border-bottom: 3px solid var(--tono);
+  border-radius: 11px 11px 0 0;
+  background: var(--field);
+  color: var(--ink);
+  font-size: 1.08rem;
+}
+.titan-app .module-tabs {
+  gap: 0 6px;
+  padding: 0;
+  border-bottom: 3px solid var(--tono);
+}
+.titan-app .module-tabs button {
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+}
+.titan-app .module-tabs [aria-selected='true'] {
+  border-color: var(--tono);
+  background: var(--tono);
+  color: #141414;
+}
+.opcion-coche:hover,
+.prueba-coche:hover {
+  background: var(--field);
+}
+.titan-app .sub > h2 + .opcion-coche,
+.titan-app .sub > h2 + .prueba-coche {
+  border-top: 0;
+}
+.prueba-coche button.alt {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+#plan-pasos {
+  counter-reset: paso;
+}
+.titan-app .app-main .paso-plan > h2 {
+  counter-increment: paso;
+}
+.paso-plan > h2::before {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-inline-end: 10px;
+  border-radius: 50%;
+  background: #15181d;
+  color: #ffffff;
+  content: counter(paso);
+  font-size: 0.9rem;
+}
+.titan-app section > ol:not([id]) {
+  display: grid;
+  gap: 10px;
+  max-width: 900px;
+  margin-block: 14px;
+  padding: 0;
+  counter-reset: orden;
+  list-style: none;
+}
+.titan-app section > ol:not([id]) > li {
+  position: relative;
+  min-height: 52px;
+  padding: 13px 14px 13px 58px;
+  border: 1px solid var(--field-line);
+  border-radius: 12px;
+  counter-increment: orden;
+}
+.titan-app section > ol:not([id]) > li::before {
+  position: absolute;
+  inset-block-start: 10px;
+  inset-inline-start: 14px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--tono);
+  color: #141414;
+  content: counter(orden);
+  font-weight: 700;
+}
+@media (max-width: 720px) {
+  .cabecera-zona {
+    flex-wrap: wrap;
+  }
+  .cabecera-zona > .icono {
+    width: 48px;
+    height: 48px;
+    padding: 9px;
+  }
+  .cabecera-zona > div {
+    flex: 1 1 60%;
+    min-width: 0;
+  }
+  .volver {
+    order: -1;
+  }
+  .cabecera-zona > .volver {
+    margin-inline-end: 60%;
+  }
+  .iconos-rejilla:not(.grande):not(:has(> [aria-pressed='true'])) .icono-boton {
+    position: relative;
+    min-height: 96px;
+    padding: 12px 0 12px 76px;
+  }
+  .iconos-rejilla:not(.grande):not(:has(> [aria-pressed='true'])) .icono-boton .icono {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: 76px;
+    height: 100%;
+    margin: 0;
+    padding: 18px;
+  }
+  .titan-app .module-nav.en-fila {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .titan-app .module-nav.en-fila a {
+    flex-shrink: 0;
+  }
 }

@@ -10,11 +10,8 @@ const root = path.join(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 test('menú común ordenado, estilos locales y progreso inicialmente oculto', () => {
   const panel = read('app/panel.html');
-  const nav = panel.match(/<nav class="app-nav"[^>]*>[\s\S]*?<\/nav>/)[0];
-  assert.deepEqual(
-    [...nav.matchAll(/href="#([^"]+)"/g)].map((m) => m[1]),
-    ['inicio'],
-  );
+  // Sin menú lateral en árbol: los módulos son iconos dentro de «Leer el coche».
+  assert.doesNotMatch(panel, /<aside|class="app-nav"|nav-disclosure/);
   const tabs = panel.match(/<nav class="app-tabs"[^>]*>[\s\S]*?<\/nav>/)[0];
   const pestanas = [...tabs.matchAll(/href="#([^"]+)" data-tab="([^"]+)"/g)];
   assert.deepEqual(
@@ -32,10 +29,6 @@ test('menú común ordenado, estilos locales y progreso inicialmente oculto', ()
   for (const [, destino] of panel.matchAll(/class="icono-boton" href="#([^"]+)"/g))
     assert.ok(panel.includes('id="' + destino + '"'), 'icono sin pantalla: ' + destino);
   for (const [, pagina] of panel.matchAll(/class="icono-boton" href="\/(paginas\/[^"#]+)/g))
-    assert.ok(fs.existsSync(path.join(root, pagina)), pagina);
-  for (const [, destino] of nav.matchAll(/href="#([^"]+)"/g))
-    assert.ok(destino === 'modulos' || panel.includes('data-view="' + destino + '"'), destino);
-  for (const [, pagina] of nav.matchAll(/href="\/(paginas\/[^"]+)"/g))
     assert.ok(fs.existsSync(path.join(root, pagina)), pagina);
   assert.match(panel, /id="tarea-global" hidden/);
   assert.match(panel, /role="progressbar"/);

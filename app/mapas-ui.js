@@ -34,6 +34,7 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
   };
   const vacio = () => ({
     rendimiento: [],
+    mejoras: [],
     petardeo: null,
     salida: null,
     opciones: [],
@@ -42,6 +43,7 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
 
   let sesion = null,
     menu = null,
+    mejoras = null,
     zona = 'ver',
     pedido = vacio(),
     prueba = null,
@@ -202,6 +204,7 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
     }
     sesion = r.s;
     menu = r.m;
+    mejoras = null;
     tablas = r.t.tablas;
     grupos = r.t.grupos;
     pedido = vacio();
@@ -235,6 +238,7 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
   function limpio() {
     const p = {};
     if (pedido.rendimiento.length) p.rendimiento = pedido.rendimiento;
+    if (pedido.mejoras.length) p.mejoras = pedido.mejoras;
     if (pedido.petardeo) p.petardeo = pedido.petardeo;
     if (pedido.salida) p.salida = pedido.salida;
     if (pedido.opciones.length) p.opciones = pedido.opciones;
@@ -749,10 +753,188 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
     );
     caja.append(fila);
   }
+  /* ---------- MS4X: mejoras para este mapa, opciones y repositorio ---------- */
+  const DIBUJO_USO = { calle: 'coche', circuito: 'potencia', medir: 'grafica' };
+  const USO = { calle: 'Calle', circuito: 'Solo circuito', medir: 'Para medir' };
+  const enlace = (texto, url) => {
+    const a = node('a', texto, 'enlace-ms4x');
+    a.href = url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    return a;
+  };
+  const pedida = (m) =>
+    Object.entries(m.pedir).every(([k, ids]) => ids.every((id) => pedido[k].includes(id)));
+  function sumar(p, m, poner) {
+    for (const [k, ids] of Object.entries(m.pedir)) {
+      p[k] = p[k].filter((id) => !ids.includes(id));
+      if (poner) p[k].push(...ids);
+    }
+  }
+  function mejora(m) {
+    const caja = node('article', null, 'mejora'),
+      elegible = m.estado === 'recomendada' || m.estado === 'opcional',
+      cuerpo = node(elegible ? 'button' : 'div', null, 'mejora-cuerpo'),
+      texto = node('span');
+    if (elegible) {
+      cuerpo.type = 'button';
+      cuerpo.setAttribute('aria-pressed', String(pedida(m)));
+      cuerpo.addEventListener('click', () => cambiar((p) => sumar(p, m, !pedida(m))));
+    }
+    texto.append(node('strong', m.titulo), node('span', m.resumen));
+    if (m.motivo) texto.append(node('em', m.motivo));
+    cuerpo.append(icono(elegible && pedida(m) ? 'bien' : DIBUJO_USO[m.uso]), texto);
+    const pie = node('p', null, 'mejora-pie');
+    const toca = !elegible ? '' : pedida(m) ? ' · en tu propuesta' : ' · toca para añadir';
+    pie.append(node('span', USO[m.uso] + toca), enlace('Lo que dice MS4X', m.fuente));
+    caja.append(cuerpo, pie);
+    return caja;
+  }
+  function grupoMejoras(titulo, lista) {
+    const d = node('div', null, 'mejoras');
+    d.append(...lista.map(mejora));
+    return [node('h2', titulo), d];
+  }
+  function pintarMejoras(caja) {
+    const de = (estado) => mejoras.mejoras.filter((m) => m.estado === estado),
+      buenas = de('recomendada'),
+      faltan = buenas.filter((m) => !pedida(m));
+    caja.replaceChildren(
+      node(
+        'p',
+        (mejoras.motor
+          ? 'Tu mapa es de un ' + mejoras.motor.titulo + '. '
+          : 'TITÁN no reconoce el motor de este mapa. ') + mejoras.version.texto,
+      ),
+    );
+    if (buenas.length) {
+      caja.append(...grupoMejoras('Lo que MS4X mejora en tu mapa', buenas));
+      const fila = node('div', null, 'actions');
+      fila.append(
+        faltan.length
+          ? button(
+              buenas.length === 1 ? 'Añadirla a mi propuesta' : 'Añadir todas a mi propuesta',
+              () => cambiar((p) => faltan.forEach((m) => sumar(p, m, true))),
+            )
+          : button(
+              'Quitar de mi propuesta',
+              () => cambiar((p) => buenas.forEach((m) => sumar(p, m, false))),
+              true,
+            ),
+      );
+      caja.append(fila);
+    }
+    for (const [estado, titulo] of [
+      ['opcional', 'Si las quieres'],
+      ['puesta', 'Tu mapa ya las lleva'],
+    ])
+      if (de(estado).length) caja.append(...grupoMejoras(titulo, de(estado)));
+    const no = de('no');
+    if (no.length) {
+      const d = node('details'),
+        l = node('div', null, 'mejoras');
+      l.append(...no.map(mejora));
+      d.append(node('summary', 'Ahora no valen para este mapa (' + no.length + ')'), l);
+      caja.append(d);
+    }
+    caja.append(node('p', mejoras.fuera, 'muted'));
+  }
+  async function verMejoras(caja) {
+    if (mejoras) return pintarMejoras(caja);
+    const mia = sesion.sesion;
+    caja.append(node('p', 'Mirando tu mapa…'));
+    try {
+      const r = await post('/mapas/mejoras', { sesion: mia });
+      if (sesion?.sesion !== mia) return;
+      mejoras = r;
+      const ahora = $('mejoras');
+      if (ahora) pintarMejoras(ahora);
+    } catch (e) {
+      caja.replaceChildren(node('p', errText(e), 'note'));
+    }
+  }
+  const ESTADO_REPO = {
+    dentro: 'Dentro de TITÁN',
+    aparte: 'Programa aparte',
+    fuera: 'No se usa',
+    nuevo: 'Nuevo',
+  };
+  async function verRepositorio(caja, renovar = false) {
+    caja.replaceChildren(node('h2', 'Repositorio de MS4X'), node('p', 'Mirando en MS4X…'));
+    try {
+      const r = await post('/mapas/repositorio', { renovar });
+      const rejas = node('div', null, 'mejoras'),
+        guias = node('ul', null, 'guias-ms4x');
+      for (const x of r.repositorios) {
+        const a = node('article', null, 'mejora repositorio'),
+          c = node('div', null, 'mejora-cuerpo'),
+          t = node('span'),
+          pie = node('p', null, 'mejora-pie');
+        t.append(node('strong', x.titulo), node('span', x.trae), node('em', x.titan));
+        c.append(icono(x.uso === 'dentro' ? 'bien' : 'abrir'), t);
+        pie.append(
+          node(
+            'span',
+            ESTADO_REPO[x.uso] +
+              (x.actualizado
+                ? ' · actualizado el ' + new Date(x.actualizado).toLocaleDateString('es-ES')
+                : ''),
+          ),
+          enlace('Abrir en GitHub', x.enlace),
+        );
+        a.append(c, pie);
+        rejas.append(a);
+      }
+      for (const g of r.guias) {
+        const li = node('li');
+        li.append(enlace(g.titulo, g.enlace), node('span', g.resumen));
+        guias.append(li);
+      }
+      const fila = node('div', null, 'actions');
+      fila.append(button('Volver a mirar', () => void verRepositorio(caja, true), true));
+      caja.replaceChildren(
+        node('h2', 'Repositorio de MS4X'),
+        node(
+          'p',
+          r.conexion
+            ? 'Mirado el ' +
+                fecha(r.consultado) +
+                '. Todo es de MS4X, con licencia ' +
+                r.licencia +
+                '.'
+            : 'Ahora no hay conexión con MS4X. Esto es lo último que TITÁN sabe.',
+        ),
+        rejas,
+        node('h3', 'Sus guías'),
+        guias,
+        fila,
+      );
+    } catch (e) {
+      caja.replaceChildren(node('h2', 'Repositorio de MS4X'), node('p', errText(e), 'note'));
+    }
+  }
   function opciones(caja) {
-    const lista = menu.opciones;
-    if (lista.length) {
-      caja.append(
+    const propias = node('div');
+    propias.id = 'mapas-mejoras';
+    caja.append(propias);
+    void verMejoras(propias);
+    // Las de medir ya salen arriba, propuestas o con el motivo por el que no valen.
+    const lista = menu.opciones,
+      todas = node('details'),
+      elegidas = lista.filter((o) => pedido.opciones.includes(o.id)).length;
+    todas.open = opcionesAbiertas;
+    todas.addEventListener('toggle', () => (opcionesAbiertas = todas.open));
+    todas.append(
+      node(
+        'summary',
+        'Todas las opciones de programa de MS4X (' +
+          lista.length +
+          (elegidas ? ', ' + elegidas + ' en tu propuesta' : '') +
+          ')',
+      ),
+    );
+    if (lista.length)
+      todas.append(
         rejilla(
           ...lista.map((o) =>
             ficha(o.titulo, o.puesta ? 'Tu centralita ya la lleva.' : o.explicacion, {
@@ -767,17 +949,29 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
           ),
         ),
       );
-    } else
-      caja.append(
+    else
+      todas.append(
         node('p', 'MS4X no tiene opciones para esta versión, o no hay internet para traerlas.'),
       );
-    const n = node('div', null, 'sub');
+    const n = node('div', null, 'sub'),
+      repo = node('details');
+    repo.append(node('summary', 'Repositorio de MS4X'));
+    repo.addEventListener(
+      'toggle',
+      () => {
+        const d = node('div');
+        repo.append(d);
+        void verRepositorio(d);
+      },
+      { once: true },
+    );
     n.id = 'mapas-novedades';
-    caja.append(n);
+    caja.append(todas, repo, n);
     pintarNovedades(null);
     const consultado = Date.parse(menu.ms4x.consultado ?? '');
     if (!(Date.now() - consultado < 86400000)) void buscarNovedades(true);
   }
+  let opcionesAbiertas = false;
   function pintarNovedades(r, texto = '') {
     const caja = $('novedades');
     if (!caja) return;
@@ -837,6 +1031,7 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
     try {
       const r = await post('/mapas/actualizar', {});
       menu = await post('/mapas/menu', { sesion: sesion.sesion });
+      mejoras = null;
       const nuevas = r.aplicadas.flatMap((a) => a.cambios?.nuevas ?? []);
       if (zona === 'opciones') pintar();
       pintarNovedades(
@@ -903,7 +1098,7 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
         'p',
         sesion.propuestas.length
           ? 'TITÁN prepara el archivo, no lo graba en la centralita. Grábalo con MS4X Flasher, con el cargador puesto y el original a mano.'
-          : 'Todavía no hay propuestas. Elige algo en Potencia, Petardeo, Salida u Opciones y guárdalo.',
+          : 'Todavía no hay propuestas. Elige algo en Potencia, Petardeo, Salida o Mejoras MS4X y guárdalo.',
       ),
     );
   }
@@ -916,6 +1111,14 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
   });
   $('empezar').addEventListener('click', () => void leer());
   $('cancelar').addEventListener('click', () => void enviar('/mapas/cancelar', {}).catch(() => {}));
+  $('ver-repositorio').addEventListener('click', () => {
+    const caja = $('repositorio');
+    caja.hidden = !caja.hidden;
+    $('ver-repositorio').setAttribute('aria-expanded', String(!caja.hidden));
+    if (!caja.hidden) {
+      void verRepositorio(caja).then(() => caja.scrollIntoView({ block: 'nearest' }));
+    }
+  });
   $('abrir').addEventListener('click', () => $('archivo').click());
   $('archivo').addEventListener('change', () => {
     const f = $('archivo').files[0];

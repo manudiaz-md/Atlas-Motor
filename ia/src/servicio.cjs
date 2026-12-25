@@ -344,7 +344,7 @@ function crearServicio({ env = process.env, puerto = Number(env.TITAN_IA_PUERTO 
         req.on('close', () => operaciones.eventos.off('operacion', emitir));
         return;
       }
-      const m = /^\/api\/v1\/tools\/([a-z_]+)$/.exec(url);
+      const m = /^\/api\/v1\/tools\/([a-z0-9_]+)$/.exec(url);
       if (req.method === 'POST' && m) {
         if (!/^application\/json\b/.test(req.headers['content-type'] ?? ''))
           return send(415, { error: 'Usa Content-Type: application/json.' });

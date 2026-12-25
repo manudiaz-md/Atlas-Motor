@@ -7,6 +7,7 @@ const analisis = require('./analisis.cjs');
 const diagnostico = require('./diagnostico.cjs');
 const config = require('../../escritorio/config.cjs');
 const { planReparacion } = require('../../app/plan-reparacion.js');
+const { MEJORAS } = require('../../escritorio/mejoras-ms4x.cjs');
 
 const txt = (description, extra = {}) => ({ type: 'string', description, ...extra });
 const num = (description, extra = {}) => ({ type: 'number', description, ...extra });
@@ -458,6 +459,7 @@ function crearHerramientas({ motor, sesiones, biblioteca, operaciones, seguridad
     description: 'Lo que se quiere cambiar. Los valores admitidos y su explicación están en get_map_options.',
     properties: {
       rendimiento: { type: 'array', items: { type: 'string', enum: ['bajos', 'medios', 'altos', 'consumo', 'vanos', 'respuesta'] } },
+      mejoras: { type: 'array', items: { type: 'string', enum: Object.keys(MEJORAS) }, description: 'Mejoras de MS4X. suggest_ms4x_improvements dice cuáles le sirven a este mapa' },
       petardeo: obj({ nivel: num('1 (suave) a 5 (llamas)', { minimum: 1, maximum: 5 }), boton: txt('Cuándo actúa: siempre, botón del aire o control de velocidad del volante', { enum: ['siempre', 'aire', 'volante'] }) }, ['nivel']),
       salida: obj({ rpm: num('2000 a 5000', { minimum: 2000, maximum: 5000 }), boton: txt('embrague o volante', { enum: ['embrague', 'volante'] }), antilag: { type: 'boolean' }, velocidad: num('Hasta qué km/h actúa, 5 a 60', { minimum: 5, maximum: 60 }) }, ['rpm']),
       opciones: { type: 'array', items: txt('Identificador de una opción de MS4X') },
@@ -485,6 +487,8 @@ function crearHerramientas({ motor, sesiones, biblioteca, operaciones, seguridad
     preparar(c);
     return mapas.proponer(a);
   });
+  deMapa('suggest_ms4x_improvements', 'Mira el mapa de una sesión y propone las mejoras de MS4X que le sirven: recomendadas, opcionales, las que ya lleva y las que no son para ese motor, con el porqué, la página de origen y el «pedir» exacto para preview_map_changes o propose_map. No cambia nada.', obj({ sesion: SESION }, ['sesion']), (a) => mapas.mejoras(a));
+  deMapa('get_ms4x_repository', 'Qué publica MS4X en su repositorio (definiciones, MS43X, MS4X Flasher…), cuándo lo actualizó, para qué sirve, qué usa TITÁN y sus guías.', obj({ renovar: { type: 'boolean', description: 'true vuelve a preguntar a MS4X aunque se haya mirado hoy' } }), (a) => mapas.repositorio(a));
   deMapa('check_ms4x_updates', 'Mira en internet si MS4X ha publicado definiciones u opciones nuevas.', obj(), async () => ({ novedades: await mapas.novedades() }));
   deMapa('update_ms4x', 'Trae las definiciones y opciones nuevas de MS4X y las usa desde ahora. No cambia los mapas guardados.', obj(), async (a, c) => {
     preparar(c);

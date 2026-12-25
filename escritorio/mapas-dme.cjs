@@ -4,6 +4,7 @@
 const { createHash } = require('node:crypto');
 const Checksums = require('../paginas/checksums-ms43.js');
 const { MapaError } = require('./ms4x.cjs');
+const { MEJORAS, aplicarMejora, motorDe } = require('./mejoras-ms4x.cjs');
 
 const sha256 = (b) => createHash('sha256').update(b).digest('hex');
 const CAL = Object.freeze({
@@ -216,6 +217,7 @@ const GRUPOS = Object.freeze({
   par: 'Par y carga',
   retencion: 'Retención y petardeo',
   limites: 'Límites',
+  temperatura: 'Temperatura',
   otras: 'Otras',
 });
 const FICHAS = [
@@ -391,6 +393,79 @@ const FICHAS = [
   ],
   [/^c_vs_max_mt_1$/, 'limites', 'Velocidad máxima (manual)', 'Limitador de velocidad.'],
   [/^c_vs_max_at_1$/, 'limites', 'Velocidad máxima (automático)', 'Limitador de velocidad.'],
+  [
+    /^c_n_min_vs_max$/,
+    'limites',
+    'Desde qué vueltas limita la velocidad',
+    'Por debajo de estas vueltas no actúa el límite de velocidad.',
+  ],
+  [
+    /^c_n_max_hys$/,
+    'limites',
+    'Margen del corte suave',
+    'Cuánto tienen que bajar las vueltas para volver a dar gasolina.',
+  ],
+  [/^c_n_max_hys_max$/, 'limites', 'Margen del corte duro', 'Lo mismo, en el límite duro.'],
+  [
+    /^id_vim_fl__n_vim$/,
+    'par',
+    'DISA a fondo',
+    'Posición de la válvula del colector de admisión con el pedal a fondo. 1 es conducto largo, 0 es corto.',
+  ],
+  [
+    /^id_vim_pl__n_vim__maf$/,
+    'par',
+    'DISA a medio gas',
+    'La misma válvula, según las vueltas y el aire.',
+  ],
+  [
+    /^c_pvs_cor_max_rpl$/,
+    'acelerador',
+    'Filtro del pedal',
+    'Por debajo de este recorrido, la centralita frena lo rápido que sube el pedal. A cero, no filtra.',
+  ],
+  [
+    /^id_tps_req_ltc_gear_mt__gear$/,
+    'acelerador',
+    'Cierre suave de la mariposa (manual)',
+    'En qué marchas cierra la mariposa despacio al soltar. A cero, cierra al momento.',
+  ],
+  [
+    /^id_tps_req_ltc_gear_at__gear$/,
+    'acelerador',
+    'Cierre suave de la mariposa (automático)',
+    'Lo mismo con cambio automático.',
+  ],
+  [
+    /^lc_dhp_ltc$/,
+    'acelerador',
+    'Soltar gas al pisar el embrague',
+    'A 1, las vueltas caen antes al pisar el embrague.',
+  ],
+  [
+    /^c_tco_min_aj$/,
+    'encendido',
+    'Suavizado del encendido al dar gas',
+    'Temperatura del motor desde la que suaviza los tirones. Muy alta, no actúa.',
+  ],
+  [
+    /^c_conf_n_hys_puc(_dri)?$/,
+    'retencion',
+    'Modo del corte al soltar',
+    'A 0, corte tranquilo; a 1, corte rápido.',
+  ],
+  [
+    /^id_tco_sp_ect(_acin)?__n__maf_sub$/,
+    'temperatura',
+    'Temperatura que busca el termostato',
+    'A cuántos grados quiere la centralita el motor según las vueltas y el aire.',
+  ],
+  [
+    /^c_tco_sp_toil_min$/,
+    'temperatura',
+    'Temperatura con el aceite frío',
+    'Lo que busca el termostato hasta que el aceite se calienta.',
+  ],
 ];
 const ORDEN_MARCHA = /_deacc_(\d)__/;
 /* Traducción orientativa de las abreviaturas de Siemens, para buscar en español entre todas. */
@@ -643,6 +718,13 @@ function crearTrabajo(m, def) {
 function ajusteVanos(m, trabajo, ajuste) {
   if (m.familia !== 'MS43')
     throw new MapaError('El ajuste de VANOS de MS4X es solo para el M54B30 con MS43.');
+  const motor = motorDe(trabajo.vista);
+  if (motor && motor.codigo !== 'M54B30')
+    throw new MapaError(
+      'Este mapa es de un ' +
+        motor.titulo +
+        '. El ajuste de VANOS de MS4X es solo para el 3.0 M54.',
+    );
   if (!ajuste) throw new MapaError('Falta traer el ajuste de VANOS de MS4X.', 503);
   let casillas = 0;
   for (const [nombre, tabla] of [
@@ -1170,7 +1252,7 @@ function construir(m, def, ops, pedido = {}, extras = {}) {
   if (!pedido || typeof pedido !== 'object' || Array.isArray(pedido))
     throw new MapaError('Pedido no válido.');
   const sobra = Object.keys(pedido).find(
-    (k) => !['rendimiento', 'petardeo', 'salida', 'opciones', 'casillas'].includes(k),
+    (k) => !['rendimiento', 'mejoras', 'petardeo', 'salida', 'opciones', 'casillas'].includes(k),
   );
   if (sobra) throw new MapaError('No entiendo «' + sobra + '» en el pedido.');
   const lista = catalogo(m, ops);
@@ -1201,6 +1283,10 @@ function construir(m, def, ops, pedido = {}, extras = {}) {
   }
   for (const o of Object.keys(OBJETIVOS))
     if (objetivos.includes(o)) partes.push(rendimiento(m, def, trabajo, o, extras));
+  const mejoras = pedido.mejoras ?? [];
+  if (!Array.isArray(mejoras) || new Set(mejoras).size !== mejoras.length)
+    throw new MapaError('Lista de mejoras de MS4X no válida.');
+  for (const id of mejoras) partes.push(aplicarMejora(m, trabajo, String(id)));
   if (pedido.petardeo) {
     if (pedido.petardeo.boton === 'volante') aplicarParche(m, trabajo, lista, 'volante', puestos);
     partes.push(petardeo(m, def, trabajo, pedido.petardeo));
@@ -1296,9 +1382,11 @@ module.exports = {
   mostrar,
   comparar,
   construir,
+  crearTrabajo,
   opciones,
   verificar,
   OBJETIVOS,
+  MEJORAS,
   NIVELES,
   BOTONES,
   GRUPOS,

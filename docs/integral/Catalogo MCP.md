@@ -111,6 +111,8 @@ Generado desde el registro de TITÁN. Esquemas completos en `/openapi.json`.
 | `get_map_options` | **sesion** | Qué se puede pedir para este mapa: objetivos de rendimiento, niveles de petardeo, salida lanzada y opciones de MS4X, con el motivo de lo que no está disponible. |
 | `preview_map_changes` | **sesion**, **pedido**, tabla | Calcula un pedido sin guardar nada: qué tablas cambian, por qué, avisos y una tabla comparada. |
 | `propose_map` | **sesion**, **pedido**, notas | Guarda el pedido como propuesta numerada, con su BIN nuevo junto al original. No graba nada en el coche. |
+| `suggest_ms4x_improvements` | **sesion** | Mira el mapa de una sesión y propone las mejoras de MS4X que le sirven: recomendadas, opcionales, las que ya lleva y las que no son para ese motor, con el porqué, la página de origen y el «pedir» exacto para preview_map_changes o propose_map. No cambia nada. |
+| `get_ms4x_repository` | renovar | Qué publica MS4X en su repositorio (definiciones, MS43X, MS4X Flasher…), cuándo lo actualizó, para qué sirve, qué usa TITÁN y sus guías. |
 | `check_ms4x_updates` | — | Mira en internet si MS4X ha publicado definiciones u opciones nuevas. |
 | `update_ms4x` | — | Trae las definiciones y opciones nuevas de MS4X y las usa desde ahora. No cambia los mapas guardados. |
 | `sync_drive` | — | Copia ahora las sesiones en la carpeta de Google Drive del PC. |

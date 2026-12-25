@@ -37,7 +37,7 @@ test('las dos páginas muestran Panel Rev 5 solo en HTTP 127.0.0.1',()=>{
 
 test('módulos en orden; codificar y mapas se hacen en TITÁN, sin mandar a otro programa',()=>{
  const nav=panel.match(/<nav class="module-nav"[^>]*>[\s\S]*?<\/nav>/)[0];
- a.deepEqual([...nav.matchAll(/<a href="([^"]+)">(.*?)<\/a>/g)].map(m=>[m[1],m[2].replace(/<[^>]+>/g, "")]),[
+ a.deepEqual([...nav.matchAll(/<a href="([^"]+)">.*?<strong[^>]*>(.*?)<\/strong>/g)].map(m=>[m[1],m[2]]),[
   ['#motor','Motor · DME Siemens'],
   ['#cuadro','Cuadro · IKE'],
   ['#dsc','Frenos · ABS/ASC/DSC'],
