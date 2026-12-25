@@ -116,7 +116,7 @@ test('servidor Rev 6: panel, módulos, banco, idioma, sesión y límites de ruta
  t.after(()=>s.close());if(!s.listening)await require('node:events').once(s,'listening');
  const url='http://127.0.0.1:'+s.address().port,page=await (await fetch(url)).text();
  const key=page.match(/id="rev6-session">"([a-f0-9]{64})"/)[1];
- a.match(page,/Leer todo el coche/);a.match(page,/Programas BMW/);a.match(page,/value="fisico" selected/);a.doesNotMatch(page,/__REV6_CATALOG__/);
+ a.match(page,/id="leer-todo">.*<h2>Leer averías<\/h2>/);a.match(page,/Programas BMW/);a.match(page,/value="fisico" selected/);a.doesNotMatch(page,/__REV6_CATALOG__/);
  a.equal((await fetch(url+'/rev6-ui.js')).status,200);
  const post=(path,body,skey=key)=>fetch(url+path,{method:'POST',headers:{origin:url,'X-Session':skey,'Content-Type':'application/json'},body:JSON.stringify(body)});
  a.equal((await post('/taller/accion',request('identificar'),'bad')).status,403);

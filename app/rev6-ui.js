@@ -677,17 +677,6 @@ function moduleTabs(section, s, groups, grid, line, evidence, evidenceAvailable)
     ['averias', 'Averías'],
     ...(evidenceAvailable ? [['vivo', 'Datos en vivo']] : []),
   ];
-  const breadcrumb = node('nav', null, 'breadcrumbs');
-  breadcrumb.setAttribute('aria-label', 'Ruta del módulo');
-  for (const [id, label] of [['inicio', 'Leer el coche']]) {
-    const link = node('a', label);
-    link.href = '#' + id;
-    breadcrumb.append(link, node('span', '/'));
-  }
-  breadcrumb.append(
-    node('span', s.item.nombre, s.item.id === 'motor' ? 'nombre-motor' : undefined),
-  );
-  section.prepend(breadcrumb);
   const chips = node('div', null, 'actions module-chips');
   const copy = node('span', 'Sin copia de la sesión', 'chip unread');
   const variant = node('span', 'Referencia de diagnóstico: Sin dato', 'chip unread');
@@ -1376,17 +1365,36 @@ async function borrarDesdePlan(s) {
     (r ? etiquetaPublica(r.mensaje) || 'Hecho.' : s.notice.textContent || 'No se ha borrado nada.');
 }
 const mobileLayout = matchMedia('(max-width: 899px)');
-const foldNav = () => {
-  document.querySelector('.nav-disclosure').open = !mobileLayout.matches;
-};
-mobileLayout.addEventListener?.('change', foldNav);
-document.querySelector('.nav-disclosure .app-nav').addEventListener('click', (event) => {
-  const link = event.target.closest('a[href^="#"]');
-  if (link && mobileLayout.matches && link.hash === (location.hash || '#portada')) openView();
-});
-document.querySelector('.skip-link').addEventListener('click', () => {
-  if (mobileLayout.matches) foldNav();
-});
+
+// Cada pantalla lleva el dibujo, el color y la explicación del icono que la abre, y un solo camino de vuelta.
+function dibujo(id) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'),
+    uso = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  svg.setAttribute('class', 'icono');
+  svg.setAttribute('aria-hidden', 'true');
+  uso.setAttribute('href', id);
+  svg.append(uso);
+  return svg;
+}
+function cabecera(icono, titulo) {
+  const caja = node('div', null, 'cabecera-zona'),
+    texto = node('div'),
+    padre = icono.closest('[data-view]')?.id ?? 'inicio',
+    volver = node('a', null, 'volver');
+  volver.href = '#' + padre;
+  const nombre = document.querySelector('.app-tabs a[href="#' + padre + '"]').textContent.trim();
+  volver.append(dibujo('#i-volver'), node('span', nombre));
+  volver.setAttribute('aria-label', 'Volver a ' + nombre);
+  texto.append(titulo, node('p', icono.querySelector('p,.que-es').textContent));
+  caja.append(volver, dibujo(icono.querySelector('use').getAttribute('href')), texto);
+  return caja;
+}
+for (const s of document.querySelectorAll('section[data-view],#modulos > section')) {
+  const icono = document.querySelector(
+    '.icono-boton[href="#' + s.id + '"],.module-nav a[href="#' + s.id + '"]',
+  );
+  if (icono) s.prepend(cabecera(icono, s.querySelector('h1,h2')));
+}
 
 // Las paginas locales se abren dentro del panel, una por marco, y conservan lo escrito.
 const paginaDe = (href) => /^\/paginas\/([a-z\d-]+)\.html(#.*)?$/.exec(href ?? '');
@@ -1452,6 +1460,14 @@ function mostrarSeccion(marco, ancla) {
 }
 function abrirPagina(nombre, ancla) {
   const caja = byId('pagina');
+  const ruta = '[data-hub] a[href^="/paginas/' + nombre + '.html';
+  const icono =
+    document.querySelector(ruta + '#' + CSS.escape(ancla || '-') + '"]') ??
+    document.querySelector(ruta + '"]');
+  const zona = byId('pagina-cabecera');
+  zona.replaceChildren(cabecera(icono, node('h1', icono.querySelector('h2').textContent)));
+  zona.dataset.tono =
+    icono.dataset.tono ?? (icono.closest('[data-hub]').id === 'mapas' ? 'naranja' : 'azul');
   let marco = [...caja.children].find((m) => m.dataset.pagina === nombre);
   if (!marco) {
     marco = node('iframe');
@@ -1479,10 +1495,10 @@ const alias = {
   'primera-lectura': 'conexion',
 };
 function seccionDe(hash, pagina) {
-  if (states.has(hash) || hash === 'inicio' || hash === 'sesion') return 'diagnostico';
+  if (states.has(hash) || ['inicio', 'sesion', 'conexion'].includes(hash)) return 'diagnostico';
   if (hash === 'resultados') return 'resultados';
   if (hash === 'agente-ia') return 'ia';
-  if (hash === 'portada' || hash === 'conexion') return 'inicio';
+  if (hash === 'portada') return 'inicio';
   const href = pagina ? '/paginas/' + pagina + '.html' : '#' + hash;
   return (
     document.querySelector('[data-hub="' + hash + '"]')?.dataset.hub ??
@@ -1505,7 +1521,7 @@ function openView() {
     const el = byId(s.item.id);
     if (el) el.hidden = hash !== s.item.id;
   }
-  for (const a of document.querySelectorAll('.app-nav a,.module-nav a')) {
+  for (const a of document.querySelectorAll('.module-nav a')) {
     if (a.getAttribute('href') === '#' + hash) a.setAttribute('aria-current', 'location');
     else a.removeAttribute('aria-current');
   }
@@ -1517,13 +1533,15 @@ function openView() {
     } else a.removeAttribute('aria-current');
   }
   document.querySelector('.app-tabs').hidden = hash === 'portada';
-  foldNav();
-  // El lateral solo aparece donde hay que elegir módulo.
-  document.querySelector('.app-layout').classList.toggle('sin-lateral', tab !== 'diagnostico');
+  // Los módulos se eligen con iconos; dentro de uno quedan en una fila para cambiar a otro.
+  const elegir = document.querySelector('.module-nav');
+  elegir.hidden = hash !== 'inicio' && !states.has(hash);
+  elegir.classList.toggle('en-fila', states.has(hash));
   byId('contenido').classList.toggle('con-pagina', !!pagina);
   if (location.hash) {
     const content = byId('contenido');
-    if (!mobileLayout.matches) content.scrollTop = 0;
+    if (mobileLayout.matches) scrollTo(0, 0);
+    else content.scrollTop = 0;
     content.focus({ preventScroll: true });
   }
 }

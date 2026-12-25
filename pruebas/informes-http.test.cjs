@@ -91,8 +91,10 @@ test('informe de vehículo en HTML y PDF protege sesión y no expone bastidor ni
     ews: 'Inmovilizador · EWS',
   });
   for (const [id, nombre] of nombres) {
-    const mapa = home.match(new RegExp('<a href="#' + id + '">(.*?)</a>'))?.[1];
-    assert.equal(mapa?.replace(/<[^>]+>/g, ''), nombre, id);
+    const mapa = home.match(
+      new RegExp('<a href="#' + id + '">.*?<strong[^>]*>(.*?)</strong>.*?</a>'),
+    )?.[1];
+    assert.equal(mapa, nombre, id);
   }
   assert.equal((await post('/informes/vehiculo', { modo: 'fisico' })).status, 403);
   assert.equal(

@@ -75,5 +75,5 @@ test('menú de ocho módulos, candidatos con huella y lectura real de todos',()=
  }
  const html=fs.readFileSync(path.join(__dirname,'..','app','panel.html'),'utf8');
  a.deepEqual([...html.match(/<nav class="module-nav"[^>]*>[\s\S]*?<\/nav>/)[0].matchAll(/<a href="#([^"]+)">/g)].map(m=>m[1]),expected);
- a.ok(html.includes('<a href="#ews">Inmovilizador · EWS</a>'));
+ a.match(html,/<a href="#ews">.*<strong>Inmovilizador · EWS<\/strong>/);
 });
