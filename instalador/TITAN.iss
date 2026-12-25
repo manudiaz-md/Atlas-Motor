@@ -136,6 +136,7 @@ Source: "{#Staging}\escritorio\daten-ncs.cjs"; DestDir: "{app}\escritorio"; Flag
 Source: "{#Staging}\app\mapas-ui.js"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "{#Staging}\app\mapas-grafica.js"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\ms4x.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
+Source: "{#Staging}\escritorio\mejoras-ms4x.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\mapas-dme.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\nube.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\sesiones-mapas.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion

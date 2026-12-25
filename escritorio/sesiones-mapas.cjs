@@ -6,6 +6,7 @@ const path = require('node:path');
 const { createHash } = require('node:crypto');
 const M = require('./mapas-dme.cjs');
 const { crearMs4x, MapaError } = require('./ms4x.cjs');
+const { proponerMejoras } = require('./mejoras-ms4x.cjs');
 const { crearNube } = require('./nube.cjs');
 
 const sha256 = (b) => createHash('sha256').update(b).digest('hex');
@@ -331,6 +332,25 @@ function crearMapas({ root, runMemoria, descargar, clock = Date.now, buscarDrive
   }
   const archivo = ({ sesion, propuesta }) =>
     propuesta ? bytesPropuesta(sesion, propuesta) : mapaDe(sesion).bytes;
+  /* Qué mejoras de MS4X le sirven a este mapa. No cambia nada: cada una dice qué hay que pedir. */
+  async function mejoras({ sesion }) {
+    const { m, def } = await contexto(sesion);
+    const ops = await opcionesDe(m).catch(() => null);
+    // Sin internet y sin haberlo traído antes queda en null; si no, dice si cambiaría algo.
+    const vanos = await ms4x
+      .vanos()
+      .then((v) => !M.construir(m, def, null, { rendimiento: ['vanos'] }, { vanos: v }).iguales)
+      .catch(() => null);
+    return {
+      sesion,
+      ...proponerMejoras({
+        m,
+        crearTrabajo: () => M.crearTrabajo(m, def),
+        opciones: ops ? M.opciones(m, ops) : [],
+        vanos,
+      }),
+    };
+  }
   async function menu({ sesion }) {
     const m = mapaDe(sesion);
     const ops = await opcionesDe(m).catch(() => null);
@@ -375,6 +395,7 @@ function crearMapas({ root, runMemoria, descargar, clock = Date.now, buscarDrive
     return [...vistas.values()];
   }
   const novedades = () => ms4x.novedades(familias());
+  const repositorio = ({ renovar = false } = {}) => ms4x.repositorio(renovar === true);
   async function actualizar() {
     const r = await ms4x.actualizar(familias());
     if (familias().some((f) => f.familia === 'MS43')) await ms4x.vanos(true).catch(() => null);
@@ -391,11 +412,13 @@ function crearMapas({ root, runMemoria, descargar, clock = Date.now, buscarDrive
     tablas,
     tabla,
     menu,
+    mejoras,
     probar,
     proponer,
     archivo,
     novedades,
     actualizar,
+    repositorio,
     nube,
   };
 }

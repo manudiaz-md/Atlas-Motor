@@ -47,6 +47,61 @@ const FAMILIAS = Object.freeze({
     },
   },
 });
+/* Lo que hay en el repositorio de MS4X, explicado. Las fechas se piden a GitHub. */
+const PUBLICO = 'https://github.com/ms4x-net/';
+const REPOSITORIOS = Object.freeze({
+  ms43: {
+    titulo: 'MS43 · M54 (320, 325 y 330)',
+    trae: 'Las definiciones de todas las versiones, los mapas de serie de cada motor y cómo se comporta el cambio SMG.',
+    titan: 'De aquí salen los nombres y valores de tus mapas MS43.',
+    uso: 'dentro',
+  },
+  ms42: {
+    titulo: 'MS42 · M52TU (320, 323 y 328)',
+    trae: 'Las definiciones de la versión 0110C6 y sus mapas de serie.',
+    titan: 'De aquí salen los nombres y valores de tus mapas MS42.',
+    uso: 'dentro',
+  },
+  'MS43X-Custom-Firmware': {
+    titulo: 'MS43X · programa propio',
+    trae: 'Un programa nuevo para la MS43: soplado de turbo, etanol, salida lanzada, cambio sin soltar gas y anti-lag.',
+    titan:
+      'TITÁN no lo prepara: quita el inmovilizador, obliga a calibrar el motor entero y MS4X lo da solo para circuito.',
+    uso: 'fuera',
+  },
+  ms4x_flasher: {
+    titulo: 'MS4X Flasher',
+    trae: 'El programa que lee y graba la centralita y algunos cambios automáticos.',
+    titan: 'Con él se graba el archivo que prepara TITÁN.',
+    uso: 'aparte',
+  },
+  ms41: {
+    titulo: 'MS41 · M52 (E36 y E39)',
+    trae: 'Las definiciones de la MS41.',
+    titan: 'Es de coches más antiguos. TITÁN no la abre.',
+    uso: 'fuera',
+  },
+  alpina: {
+    titulo: 'Archivo Alpina',
+    trae: 'Programas originales de motores y cambios Alpina, guardados para que no se pierdan.',
+    titan: 'Es un archivo histórico. TITÁN no lo usa.',
+    uso: 'fuera',
+  },
+});
+const GUIAS = Object.freeze(
+  [
+    ['MS43 explicada', 'Qué hace cada tabla de la 330', 'Siemens_MS43'],
+    ['MS42 explicada', 'Qué hace cada tabla de la 323', 'Siemens_MS42'],
+    ['Opciones de la MS43', 'La lista completa, una a una', 'TunerPro_MS43_Community_Patchlist'],
+    ['Opciones de la MS42', 'La lista completa, una a una', 'TunerPro_MS42_Community_Patchlist'],
+    ['Del 2.5 M52TU al M54', 'Por qué el 323 da menos que el 325', 'M52TUB25_Tuning'],
+    ['Sin válvula de ralentí', 'Pieza y valores para quitarla', 'ICV_Delete_Values'],
+  ].map(([titulo, resumen, pagina]) => ({
+    titulo,
+    resumen,
+    enlace: 'https://www.ms4x.net/index.php?title=' + pagina,
+  })),
+);
 const DOMINIOS = new Set(['api.github.com', 'raw.githubusercontent.com', 'www.ms4x.net']);
 const LIMITE = 12 * 1024 * 1024;
 
@@ -449,6 +504,60 @@ function crearMs4x({ carpeta, descargar = descargarOficial, clock = Date.now }) 
     }
     return { consultado, aplicadas, alDia: !aplicadas.length };
   }
+  /* Qué tiene publicado MS4X y cuándo lo tocó. Se pregunta una vez al día; sin internet, lo último. */
+  async function repositorio(renovar = false) {
+    const guardado = leerIndice().repositorio;
+    let r = guardado,
+      conexion = true;
+    if (renovar || !guardado || !(clock() - Date.parse(guardado.consultado) < 86400000)) {
+      try {
+        const lista = JSON.parse(
+          (await descargar('https://api.github.com/users/ms4x-net/repos?per_page=100')).toString(
+            'utf8',
+          ),
+        );
+        if (!Array.isArray(lista)) throw Error();
+        r = {
+          consultado: new Date(clock()).toISOString(),
+          repos: lista
+            .filter((x) => /^[\w.-]{1,80}$/.test(x?.name || '') && x.name !== 'ms4x-net')
+            .map((x) => ({
+              nombre: x.name,
+              descripcion: String(x.description || '').slice(0, 200),
+              actualizado: Number.isNaN(Date.parse(x.pushed_at)) ? null : x.pushed_at,
+            })),
+        };
+        guardarIndice({ ...leerIndice(), repositorio: r });
+      } catch {
+        conexion = false;
+      }
+    }
+    const vistos = r?.repos ?? Object.keys(REPOSITORIOS).map((nombre) => ({ nombre }));
+    const orden = Object.keys(REPOSITORIOS);
+    const puesto = (n) => (orden.includes(n) ? orden.indexOf(n) : orden.length);
+    return {
+      enlace: PUBLICO.slice(0, -1),
+      licencia: 'GPL-3.0',
+      consultado: r?.consultado ?? null,
+      conexion,
+      repositorios: vistos
+        .map((x) => {
+          const f = REPOSITORIOS[x.nombre];
+          return {
+            nombre: x.nombre,
+            titulo: f?.titulo ?? x.nombre,
+            trae: f?.trae ?? x.descripcion ?? '',
+            titan: f?.titan ?? 'Es nuevo: TITÁN todavía no lo conoce.',
+            uso: f?.uso ?? 'nuevo',
+            actualizado: x.actualizado ?? null,
+            enlace: PUBLICO + x.nombre,
+          };
+        })
+        .sort((a, b) => puesto(a.nombre) - puesto(b.nombre)),
+      guias: GUIAS,
+      instalado: estado().activos,
+    };
+  }
   /* Tablas de VANOS que MS4X publica en su página para el M54B30, escape y admisión. */
   const ficheroVanos = path.join(carpeta, 'vanos-m54b30.json');
   function vanosGuardado() {
@@ -478,7 +587,7 @@ function crearMs4x({ carpeta, descargar = descargarOficial, clock = Date.now }) 
     const i = leerIndice();
     return { consultado: i.consultado ?? null, activos: i.activos };
   };
-  return { obtener, novedades, actualizar, vanos, estado };
+  return { obtener, novedades, actualizar, vanos, repositorio, estado };
 }
 
 module.exports = {

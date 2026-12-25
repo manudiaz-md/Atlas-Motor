@@ -483,6 +483,12 @@ test('mapas y codificación del coche: sin una lectura buena no se guarda ni se 
   assert.match((await usar('open_map_file', { archivo: (await bien('import_file', { ruta: 'otro.bin' })).id })).texto, /No reconozco/);
   assert.match((await usar('propose_map', { sesion: '..', pedido: { rendimiento: ['medios'] } })).texto, /Sesión no válida/);
   assert.equal((await usar('propose_map', { sesion: 'x', pedido: { quitarInmovilizador: true } })).error, true);
+  assert.match((await usar('suggest_ms4x_improvements', { sesion: '..' })).texto, /Sesión no válida/);
+  assert.equal((await usar('propose_map', { sesion: 'x', pedido: { mejoras: ['quitar-catalizador'] } })).error, true);
+  // Sin internet el repositorio se explica igual, y dice que no hay conexión.
+  const repo = await bien('get_ms4x_repository');
+  assert.equal(repo.conexion, false);
+  assert.ok(repo.repositorios.some((x) => x.nombre === 'ms43' && x.uso === 'dentro'));
   assert.match((await usar('read_car_coding', { modulo: 'luces' })).texto, /cable|datos de BMW/);
   assert.match((await usar('prepare_car_coding', { modulo: 'luces', cambios: [{ nombre: 'X', valor: '1' }] })).texto, /Lee otra vez/);
 });

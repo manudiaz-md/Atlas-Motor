@@ -1674,6 +1674,113 @@ input[type='range'] {
   padding: 0;
   accent-color: var(--accent);
 }
+/* Mejoras y repositorio de MS4X: tarjeta con su explicación siempre a la vista. */
+.mejoras {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 12px;
+  margin-block: 10px;
+}
+.mejora {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--action-line);
+  border-radius: 12px;
+  background: var(--card);
+  overflow: hidden;
+}
+.titan-app .mejora-cuerpo {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  flex: 1;
+  align-content: start;
+  align-items: start;
+  gap: 12px;
+  width: 100%;
+  margin: 0;
+  padding: 14px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+}
+.titan-app button.mejora-cuerpo:hover {
+  background: var(--action-secondary);
+}
+.mejora-cuerpo > .icono {
+  box-sizing: border-box;
+  width: 48px;
+  height: 48px;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--action-secondary);
+  color: var(--accent);
+}
+.mejora-cuerpo > span {
+  display: grid;
+  gap: 4px;
+}
+.mejora-cuerpo strong {
+  font-size: 1.05rem;
+}
+.mejora-cuerpo em {
+  color: var(--dim);
+  font-style: normal;
+}
+.mejora:has([aria-pressed='true']) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.mejora [aria-pressed='true'] > .icono {
+  background: var(--accent);
+  color: var(--action-ink);
+}
+.mejora-pie {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0 14px;
+  border-top: 1px solid var(--action-line);
+  color: var(--dim);
+  font-size: 0.9rem;
+}
+.mejora-pie > span {
+  padding-block: 11px;
+}
+.enlace-ms4x {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.guias-ms4x {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 4px 16px;
+  padding: 0;
+  list-style: none;
+}
+.guias-ms4x li {
+  display: grid;
+}
+.guias-ms4x span {
+  color: var(--dim);
+}
+#mapas-panel > details,
+#mapas-mejoras > details {
+  margin-top: 14px;
+}
+#mapas-panel summary {
+  min-height: 44px;
+  padding-block: 10px;
+}
+#mapas-repositorio {
+  margin-top: 14px;
+}
 .partes-mapa {
   padding-left: 18px;
 }

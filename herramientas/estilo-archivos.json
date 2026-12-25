@@ -92,6 +92,7 @@
   "app/mapas-ui.js",
   "app/mapas-grafica.js",
   "escritorio/ms4x.cjs",
+  "escritorio/mejoras-ms4x.cjs",
   "escritorio/mapas-dme.cjs",
   "escritorio/nube.cjs",
   "escritorio/sesiones-mapas.cjs",
