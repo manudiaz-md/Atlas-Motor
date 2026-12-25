@@ -498,7 +498,12 @@ test('stdio: un cliente MCP externo usa el motor sin interfaz gráfica', async (
     new StdioClientTransport({ command: process.execPath, args: [path.join(__dirname, '..', 'stdio.cjs')], env: { ...env, TITAN_TOKEN: token } }),
   );
   try {
-    assert.ok((await cliente.listTools()).tools.length >= 55);
+    const { tools } = await cliente.listTools();
+    assert.ok(tools.length >= 55);
+    // El puente pasa por una ruta con el nombre: todos tienen que caber, también los que llevan números.
+    assert.ok(tools.every((x) => /^[a-z0-9_]+$/.test(x.name)));
+    const repo = await cliente.callTool({ name: 'get_ms4x_repository', arguments: {} });
+    assert.ok(!repo.isError, JSON.stringify(repo.content));
     assert.equal((await bien('identify_vehicle', { modo: 'simulacion' }, cliente)).origen, 'SIMULADO');
     assert.equal((await cliente.listResources()).resources.length, 3);
   } finally {
