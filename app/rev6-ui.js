@@ -1891,6 +1891,19 @@ crearControlMapas({
   tarea: showTask,
   clave: key,
 });
+crearControlAprendizaje({
+  byId,
+  post,
+  enviar,
+  node,
+  button,
+  errText,
+  tarea: showTask,
+  modo: currentMode,
+  ocupar: lock,
+  clave: key,
+});
+crearControlMods({ byId, enviar, node, button, errText });
 crearControlSesion({
   byId,
   post,

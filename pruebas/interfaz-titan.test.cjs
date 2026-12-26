@@ -22,6 +22,7 @@ test('menú común ordenado, estilos locales y progreso inicialmente oculto', ()
       ['resultados', 'resultados'],
       ['codificacion', 'codificacion'],
       ['mapas', 'mapas'],
+      ['mods', 'mods'],
       ['ia', 'agente-ia'],
       ['mas', 'mas'],
     ],

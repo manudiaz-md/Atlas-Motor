@@ -96,5 +96,17 @@
   "escritorio/mapas-dme.cjs",
   "escritorio/nube.cjs",
   "escritorio/sesiones-mapas.cjs",
+  "escritorio/aprendizaje-mapas.cjs",
+  "escritorio/analisis-tiradas.cjs",
+  "escritorio/siguiente-paso.cjs",
+  "escritorio/registro-marcha.cjs",
+  "escritorio/aprendizaje-servicio.cjs",
+  "app/aprendizaje-ui.js",
+  "app/mods-ui.js",
+  "escritorio/mods-e46.cjs",
+  "escritorio/mods-e46.json",
+  "pruebas/mods-e46.test.cjs",
+  "pruebas/aprendizaje-mapas.test.cjs",
+  "pruebas/registro-marcha.test.cjs",
   "escritorio/trabajos-prg.cjs"
 ]

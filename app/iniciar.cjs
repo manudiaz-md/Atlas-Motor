@@ -28,7 +28,12 @@ const {
 const { crearComponentes } = require('../escritorio/componentes-coche.cjs');
 const { TrabajoError } = require('../escritorio/trabajos-prg.cjs');
 const { crearMapas, MapaError } = require('../escritorio/sesiones-mapas.cjs');
+const {
+  crearServicioAprendizaje,
+  rutasAprendizaje,
+} = require('../escritorio/aprendizaje-servicio.cjs');
 const { crearSesionCompleta, SesionError } = require('../escritorio/sesion-completa.cjs');
+const { catalogoMods } = require('../escritorio/mods-e46.cjs');
 const { crearActualizador } = require('../escritorio/actualizador.cjs');
 const { crearPlataformaWindows } = require('../escritorio/actualizador-win.cjs');
 const { cargarCredencial } = require('../escritorio/credencial-actualizador.cjs');
@@ -42,6 +47,8 @@ const uiAssets = Object.freeze({
   'app/componentes-ui.js': 'text/javascript; charset=utf-8',
   'app/mapas-ui.js': 'text/javascript; charset=utf-8',
   'app/sesion-ui.js': 'text/javascript; charset=utf-8',
+  'app/aprendizaje-ui.js': 'text/javascript; charset=utf-8',
+  'app/mods-ui.js': 'text/javascript; charset=utf-8',
   'app/mapas-grafica.js': 'text/javascript; charset=utf-8',
   'app/banco-dme.js': 'text/javascript; charset=utf-8',
   'app/averias-taller.js': 'text/javascript; charset=utf-8',
@@ -172,6 +179,13 @@ function start(options = {}) {
     ...(options.descargarMs4x ? { descargar: options.descargarMs4x } : {}),
     // Con otra carpeta de datos (pruebas) no se busca el Drive del propietario.
     ...(options.root ? { buscarDrive: options.buscarDrive || (() => null) } : {}),
+  });
+  const aprendizaje = crearServicioAprendizaje({
+    root: options.root || projectRoot,
+    clock: options.clock,
+    mapas,
+    runRegistro: options.runRegistro,
+    runGrupo: options.runGrupo,
   });
   // Las trazas de NCS son del coche: no completan la cobertura de una simulación ni del banco.
   const estadoCopias = ({ modo, destino }) => {
@@ -682,7 +696,7 @@ function start(options = {}) {
     if (busy) return send(409, { error: 'Operación en curso.' });
     busy = true;
     try {
-      const body = await parseBody(req, len);
+      const body = await parseBody(req, len, 65536);
       if (!body || typeof body !== 'object' || Array.isArray(body))
         return send(400, { error: 'Solicitud no válida.' });
       return send(200, await rutasCodificacion[req.url](codificacion, body));
@@ -750,6 +764,70 @@ function start(options = {}) {
       return e instanceof MapaError
         ? send(e.status, { error: e.message })
         : send(500, { error: 'No se completó el trabajo con el mapa.' });
+    }
+  }
+  /* Aprendizaje: lo que mide el propietario en su coche. Grabar usa el cable y tarda. */
+  async function grabarMarcha(body, send) {
+    await esperarTurno();
+    if (busy) return send(409, { error: 'Operación en curso.' });
+    busy = true;
+    let fin;
+    try {
+      // Un coche que no existe falla aquí mismo; lo demás se ve en el avance.
+      fin = aprendizaje.grabar(body);
+    } catch (e) {
+      busy = false;
+      throw e;
+    }
+    const acaba = fin.finally(() => {
+      busy = false;
+    });
+    acaba.catch(() => {});
+    await Promise.race([acaba, new Promise((ok) => setTimeout(ok, 50))]);
+    return send(202, aprendizaje.registro.progreso());
+  }
+  async function gestionarAprendizaje(req, send, len) {
+    if (agent) return send(403, { error: 'El aprendizaje usa el coche real.' });
+    try {
+      const body = await parseBody(req, len, 65536);
+      if (!body || typeof body !== 'object' || Array.isArray(body))
+        return send(400, { error: 'Solicitud no válida.' });
+      if (req.url === '/aprendizaje/grabar') return await grabarMarcha(body, send);
+      return send(200, await rutasAprendizaje[req.url](aprendizaje, body));
+    } catch (e) {
+      return e instanceof MapaError
+        ? send(e.status, { error: e.message })
+        : send(500, { error: 'No se completó el trabajo de aprendizaje.' });
+    }
+  }
+  async function importarRegistro(req, send) {
+    const len = Number(req.headers['content-length']);
+    if (
+      agent ||
+      req.headers['content-type'] !== 'text/csv' ||
+      !Number.isSafeInteger(len) ||
+      len < 2 ||
+      len > 8 * 1024 * 1024
+    )
+      return send(422, { error: 'El registro tiene que ser un CSV de 8 MB como mucho.' });
+    try {
+      const partes = [];
+      let size = 0;
+      for await (const p of req) {
+        size += p.length;
+        if (size > len) return send(400, { error: 'Tamaño no válido.' });
+        partes.push(p);
+      }
+      let nombre = '';
+      try {
+        nombre = decodeURIComponent(String(req.headers['x-nombre'] ?? ''));
+      } catch {}
+      const texto = Buffer.concat(partes).toString('utf8');
+      return send(200, aprendizaje.registro.importar({ nombre, texto }));
+    } catch (e) {
+      return e instanceof MapaError
+        ? send(e.status, { error: e.message })
+        : send(500, { error: 'No se pudo abrir el registro.' });
     }
   }
   /* Sesión completa: tarda minutos, así que contesta al momento y se pregunta por el avance. */
@@ -993,6 +1071,10 @@ function start(options = {}) {
   });
   // Comprueban por su cuenta si hay otro trabajo en curso.
   const rutasPropias = Object.freeze({
+    '/mods/lista': (req, send) => {
+      req.resume();
+      return send(200, catalogoMods());
+    },
     '/banco/casos': historialBanco,
     '/banco/casos/guardar': historialBanco,
     ...Object.fromEntries(Object.keys(rutasCopias).map((ruta) => [ruta, gestionarCopias])),
@@ -1004,6 +1086,12 @@ function start(options = {}) {
     '/sesion/progreso': gestionarSesion,
     '/sesion/cancelar': gestionarSesion,
     '/componentes/probar': gestionarComponentes,
+    ...Object.fromEntries(
+      [...Object.keys(rutasAprendizaje), '/aprendizaje/grabar'].map((ruta) => [
+        ruta,
+        gestionarAprendizaje,
+      ]),
+    ),
     ...Object.fromEntries(
       [...Object.keys(rutasMapas), '/mapas/archivo'].map((ruta) => [ruta, gestionarMapas]),
     ),
@@ -1043,6 +1131,7 @@ function start(options = {}) {
       return send(409, { error: 'Hay una actualización pendiente. Cierra TITÁN.' });
     if (req.url === '/banco/original-ms43') return conservarOriginal(req, send);
     if (req.url === '/mapas/abrir') return abrirMapa(req, send);
+    if (req.url === '/aprendizaje/importar') return importarRegistro(req, send);
     const conDatos = Object.hasOwn(rutasConDatos, req.url),
       propia = Object.hasOwn(rutasPropias, req.url);
     const len = Number(req.headers['content-length']);
@@ -1050,7 +1139,7 @@ function start(options = {}) {
       if (
         !Number.isSafeInteger(len) ||
         len < 2 ||
-        len > (req.url.startsWith('/mapas/') ? 65536 : 4096) ||
+        len > (/^\/(?:mapas|aprendizaje|codificacion)\//.test(req.url) ? 65536 : 4096) ||
         req.headers['content-type'] !== 'application/json'
       )
         return send(403, { error: 'Formato de solicitud no permitido.' });

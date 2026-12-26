@@ -4,7 +4,15 @@ Estas normas valen para cualquier IA. Cada papel tiene sus instrucciones en `doc
 
 ## Coordinación
 
-La sesión principal coordina los encargos. Delega cuando el entorno lo permita y el usuario lo haya autorizado. Resuelve directamente las tareas pequeñas. Divide el trabajo por zonas independientes y evita ediciones simultáneas del mismo archivo.
+La sesión principal coordina los encargos. El propietario autoriza a usar siempre los cuatro papeles al trabajar en TITÁN, sin volver a preguntar: delega cuando el entorno lo permita.
+
+- **Cambio en el programa:** implementador, tester y revisor. Si toca datos del coche, mapas o valores técnicos, también el revisor técnico.
+- **Consulta, diagnóstico o propuesta de mapa:** el revisor técnico contrasta la conclusión y el revisor busca errores antes de entregarla.
+- **Pregunta corta o arreglo de una línea:** se resuelve directamente.
+
+Esta autorización no incluye subir a GitHub ni borrar, mover actuadores, codificar o grabar en el coche: eso lo aprueba el propietario cada vez.
+
+Divide el trabajo por zonas independientes y evita ediciones simultáneas del mismo archivo.
 
 Cada encargo debe indicar objetivo, contexto, archivos permitidos, resultado esperado y criterio de finalización. Revisa los cambios y las pruebas antes de cerrar. La revisión técnica debe contrastar las fuentes aplicables.
 
