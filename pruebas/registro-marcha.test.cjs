@@ -20,7 +20,13 @@ const carpeta = (t) => {
   t.after(() => fs.rmSync(d, { recursive: true, force: true }));
   return d;
 };
-const grupo = (v) => async () => ({ exit: 0, resolvedVariant: v });
+/* Una identificación REAL lleva la marca de EDIABAS; una de demo, la de grupo simulado. */
+const grupo = (v) => async () => ({ exit: 0, resolvedVariant: v, variantSource: 'grupo-ediabas' });
+const grupoDemo = (v) => async () => ({
+  exit: 0,
+  resolvedVariant: v,
+  variantSource: 'grupo-simulado',
+});
 /* Una vuelta como la que da EDIABAS: texto, con su unidad. */
 const vuelta = (t, rpm) => ({
   t,
@@ -186,6 +192,34 @@ test('Una prueba solo se guarda sobre el mapa que marcó el propietario', async 
   assert.equal(p.mapa.sesion, SESION);
   assert.throws(() => s.guardarPrueba({ coche, grabacion }), /ya están guardadas/);
   assert.equal((await s.memoria.resumenIA({ coche })).mapaPuesto.sesion, SESION);
+});
+
+test('Una grabación de demo nunca se guarda como prueba REAL (#50)', async (t) => {
+  const root = carpeta(t);
+  const s = crearServicioAprendizaje({
+    root,
+    mapas: mapasFalsos,
+    runGrupo: grupoDemo('MS430DS0'), // identificación simulada
+    runRegistro: async ({ alFila }) => {
+      // Muestras sintéticas con nombres de canal normales: ningún canal SIM_.
+      for (let i = 0; i < 40; i++) alFila(vuelta(i * 150, 2000 + i * 90));
+      return { exit: 0 };
+    },
+  });
+  const { id: coche } = s.memoria.crearCoche(FICHA);
+  const { grabacion } = await s.grabar({ coche, segundos: 10 });
+  // La grabación nace marcada como simulada, no como del coche.
+  const g = s.registro.abrir(grabacion);
+  assert.equal(g.origen, 'SIMULADO');
+  assert.equal(g.fuente, 'demo');
+  s.memoria.marcarPuesto({ coche, sesion: SESION, propuesta: null });
+  const p = s.guardarPrueba({ coche, grabacion, condiciones: { marcha: 3 } });
+  // Una simulada nunca cuenta para aprender ni aparece entre las pruebas reales.
+  assert.equal(p.origen, 'SIMULADO');
+  assert.equal(p.cuenta, false);
+  const abierto = s.memoria.abrir({ coche });
+  assert.equal(abierto.pruebas.length, 0);
+  assert.equal(abierto.simuladas.length, 1);
 });
 
 test('La pantalla crea el coche, graba y analiza; sin sesión no entra nadie', async (t) => {

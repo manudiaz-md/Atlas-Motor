@@ -378,6 +378,8 @@ function crearRegistro({
           502,
         );
       if (e.parando) throw new MapaError('Grabación cancelada.');
+      // La procedencia la fija la identificación: REAL solo con la marca de EDIABAS; si no, simulada.
+      const simulado = g.variantSource !== 'grupo-ediabas';
       const t0 = clock();
       e.inicio = t0;
       const r = await run({
@@ -396,8 +398,8 @@ function crearRegistro({
       else
         e.grabacion = guardar({
           formato: 'titan-grabacion/1',
-          origen: 'REAL',
-          fuente: 'coche',
+          origen: simulado ? 'SIMULADO' : 'REAL',
+          fuente: simulado ? 'demo' : 'coche',
           familia,
           fecha: new Date(t0).toISOString(),
           muestras: e.muestras,

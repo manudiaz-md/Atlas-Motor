@@ -40,7 +40,7 @@ function crearServicioAprendizaje({ root, clock, mapas, runRegistro, runGrupo })
         'Falta saber qué mapa lleva el coche. Márcalo tú en Mapas › Aprendizaje.',
         409,
       );
-    const { muestras, familia } = registro.abrir(grabacion);
+    const { muestras, familia, origen } = registro.abrir(grabacion);
     if (familia && familia !== familiaDe(coche))
       throw new MapaError('Esa grabación es de otra centralita.');
     return memoria.registrarPrueba({
@@ -48,7 +48,8 @@ function crearServicioAprendizaje({ root, clock, mapas, runRegistro, runGrupo })
       mapa: { sesion: m.sesion, propuesta: m.propuesta, sha256: m.sha256, grabado: true },
       muestras,
       condiciones,
-      origen: 'REAL',
+      // La procedencia viene de la grabación; nunca se asciende a REAL. Ante duda, SIMULADO.
+      origen: origen === 'REAL' ? 'REAL' : 'SIMULADO',
     });
   }
   /* El paso se calcula otra vez al guardar: lo que se propone es siempre lo último. */
