@@ -1,7 +1,7 @@
 const bmw = require('./config.cjs').bmw.programas;
-const pins = Object.fromEntries(
-  ['ncs', 'winkfp', 'tool32'].map((id) => [id, [bmw[id].ruta, bmw[id].sha256]]),
-);
+// NCS Dummy es opcional y funciona sin cable: se lanza igual que las demás, pero si no está declarado no se incluye.
+const ids = ['ncs', 'winkfp', 'tool32', ...(bmw.ncsdummy ? ['ncsdummy'] : [])];
+const pins = Object.fromEntries(ids.map((id) => [id, [bmw[id].ruta, bmw[id].sha256]]));
 const fs = require('node:fs'),
   path = require('node:path');
 const running = new Map();

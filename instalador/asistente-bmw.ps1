@@ -9,7 +9,7 @@ $rutas = [ordered]@{
   'INPA'                   = 'C:\EC-APPS\INPA\BIN\INPALOAD.exe'
   'NCS Expert'             = 'C:\NCSEXPER\BIN\NCSEXPER.exe'
   'WinKFP'                 = 'C:\EC-APPS\NFS\BIN\winkfpt.exe'
-  'NCS Dummy (opcional)'   = 'C:\NCSDUMMY'
+  'NCS Dummy (opcional)'   = 'C:\NCS Dummy\NcsDummy.exe'
   'SP-Daten NCS E46'       = 'C:\NCSEXPER\DATEN\E46'
   'SGBD (C:\EDIABAS\ECU)'  = 'C:\EDIABAS\ECU'
 }

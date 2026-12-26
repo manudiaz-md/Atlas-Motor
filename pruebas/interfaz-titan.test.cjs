@@ -162,8 +162,10 @@ test('arranca en el coche real, sin confirmar para leer, y los programas BMW est
   assert.match(panel, /<select id="modo"><option value="fisico" __MODO_FISICO__>/);
   assert.doesNotMatch(script, /agreedPhysical|Activar diagnóstico/);
   const inicio = panel.slice(panel.indexOf('id="programas"'), panel.indexOf('id="informes"'));
-  for (const app of ['inpa', 'tool32', 'ncs', 'winkfp'])
+  for (const app of ['inpa', 'tool32', 'ncs', 'winkfp', 'ncsdummy'])
     assert.ok(inicio.includes('data-app="' + app + '"'), app);
+  // NCS Dummy se presenta como herramienta opcional que no comparte el cable.
+  assert.match(inicio, /NCS Dummy[\s\S]*opcional/i);
   assert.doesNotMatch(panel, /330Ci|M54B30|chip-agente|No los uses/);
   // Una orden espera a que acabe la comprobación del cable en vez de recibir «Operación en curso».
   assert.match(script, /async function post\(route, body\) \{\s+await sondeo;/);

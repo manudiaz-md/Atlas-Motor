@@ -85,6 +85,7 @@
   "pruebas/grupos-simulados.test.cjs",
   "pruebas/informes-http.test.cjs",
   "pruebas/interfaz-titan.test.cjs",
+  "pruebas/ncsdummy.test.cjs",
   "pruebas/lsz-lectura.test.cjs",
   "pruebas/primeros-pasos.test.cjs",
   "pruebas/recoger-vehiculo.test.cjs",

@@ -1063,10 +1063,10 @@ function start(options = {}) {
       return agent
         ? send(403, { error: 'La simulación no cambia la configuración del PC.' })
         : send(200, await (options.prepararCable || require('../escritorio/preparar-cable.cjs'))());
-    if (agent && ['/inpa', '/ncs', '/winkfp', '/tool32'].includes(req.url))
+    if (agent && ['/inpa', '/ncs', '/winkfp', '/tool32', '/ncsdummy'].includes(req.url))
       return send(403, { error: 'Herramientas BMW deshabilitadas con el agente simulado.' });
     if (req.url === '/inpa') return send(200, await require('../escritorio/inpa.cjs')(true));
-    if (['/ncs', '/winkfp', '/tool32'].includes(req.url)) {
+    if (['/ncs', '/winkfp', '/tool32', '/ncsdummy'].includes(req.url)) {
       try {
         return send(200, await require('../escritorio/utilidades.cjs')(req.url.slice(1)));
       } catch {
