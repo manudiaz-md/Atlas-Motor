@@ -318,13 +318,16 @@ function crearRegistro({
   };
   function progreso() {
     if (!estado) return { ...nada };
-    const { activa, muestras, inicio, grabacion, error, familia, parando } = estado;
+    const { activa, muestras, inicio, grabacion, error, familia, parando, simulado } = estado;
     const n = muestras.length,
       dura = n > 1 ? (Date.parse(muestras[n - 1].fecha) - Date.parse(muestras[0].fecha)) / 1000 : 0;
     return {
       activa,
       parando,
       familia,
+      // La procedencia de esta grabación la fijó la identificación (ver iniciar).
+      // Solo se afirma cuando hay una grabación en curso o terminada; nunca en un estado inactivo.
+      origen: simulado === undefined ? undefined : simulado ? 'SIMULADO' : 'REAL',
       segundos: activa ? Math.round((clock() - inicio) / 1000) : Math.round(dura),
       muestras: n,
       porSegundo: dura > 0 ? Number(((n - 1) / dura).toFixed(1)) : 0,
@@ -380,6 +383,7 @@ function crearRegistro({
       if (e.parando) throw new MapaError('Grabación cancelada.');
       // La procedencia la fija la identificación: REAL solo con la marca de EDIABAS; si no, simulada.
       const simulado = g.variantSource !== 'grupo-ediabas';
+      e.simulado = simulado;
       const t0 = clock();
       e.inicio = t0;
       const r = await run({
@@ -427,7 +431,9 @@ function crearRegistro({
     if (muestras.length < 2) throw new MapaError('El registro no tiene datos que se puedan usar.');
     const grabacion = guardar({
       formato: 'titan-grabacion/1',
-      origen: 'REAL',
+      // Un archivo aportado por quien lo importa no se ha verificado contra el coche:
+      // nace APORTADO y solo asciende a REAL con confirmación explícita (ver guardarPrueba).
+      origen: 'APORTADO',
       fuente: 'archivo',
       fecha: new Date(clock()).toISOString(),
       muestras,

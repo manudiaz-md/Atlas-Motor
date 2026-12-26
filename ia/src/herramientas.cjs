@@ -27,7 +27,7 @@ const ARCHIVO = txt('Identificador SHA-256 de un archivo de la biblioteca (ver i
 const lectura = { modulo: MODULO, modo: MODO, destino: DESTINO };
 const SALIDA = {
   type: 'object',
-  description: 'Objeto JSON. Los datos indican «origen»: REAL, SIMULADO, GRABACION o ARCHIVO (archivo importado o generado, no leído del coche).',
+  description: 'Objeto JSON. Los datos indican «origen»: REAL (leído del coche), SIMULADO, GRABACION, APORTADO (archivo aportado, sin verificar contra el coche) o ARCHIVO (generado). Si no se afirma «origen», no hay lectura que clasificar.',
 };
 
 function buscarDocs(consulta, max = 8) {
@@ -62,6 +62,9 @@ function crearHerramientas({ motor, sesiones, biblioteca, operaciones, seguridad
   const deArchivo = (grupo, nombre, description, inputSchema, run) =>
     herramienta(grupo, nombre, description, inputSchema, async (a, c) => ({ ...(await run(a, c)), origen: 'ARCHIVO' }));
   const origenCopia = (ruta) => (ruta.includes('/Simulación/') ? 'SIMULADO' : 'ARCHIVO');
+  // La sesión completa siempre corre en físico: es REAL cuando hay una en curso o terminada (con
+  // pasos). Un estado inactivo sin pasos no afirma procedencia (no debe decir REAL sin haber leído).
+  const conOrigenSesion = (p) => (p.activa || p.pasos?.length ? { origen: 'REAL', ...p } : p);
   const pendiente = (grupo, nombre, motivo) =>
     herramienta(grupo, nombre, 'NO DISPONIBLE: ' + motivo, obj(), () => noDisponible(motivo), {
       disponible: false,
@@ -143,8 +146,8 @@ function crearHerramientas({ motor, sesiones, biblioteca, operaciones, seguridad
     motor.leerSesion(a, c);
     return { origen: 'REAL', enMarcha: true, siguientePaso: 'Consulta get_full_session hasta que «activa» sea false.' };
   });
-  herramienta('diagnostico', 'get_full_session', 'Cómo va la sesión completa: pasos, avisos, error y, al acabar, módulos leídos, informe, mapa y carpeta.', obj(), () => ({ origen: 'REAL', ...motor.sesionCompleta.progreso() }));
-  herramienta('diagnostico', 'cancel_full_session', 'Cancela la sesión completa. Lo que ya se ha leído se guarda.', obj(), () => ({ origen: 'REAL', ...motor.sesionCompleta.cancelar() }));
+  herramienta('diagnostico', 'get_full_session', 'Cómo va la sesión completa: pasos, avisos, error y, al acabar, módulos leídos, informe, mapa y carpeta.', obj(), () => conOrigenSesion(motor.sesionCompleta.progreso()));
+  herramienta('diagnostico', 'cancel_full_session', 'Cancela la sesión completa. Lo que ya se ha leído se guarda.', obj(), () => conOrigenSesion(motor.sesionCompleta.cancelar()));
   herramienta('diagnostico', 'propose_repair_plan', 'Lee las averías (de todo el coche, o de un módulo) y devuelve un plan de reparación ordenado: qué comprobar, qué pieza sospechar y qué pasos piden permiso. Es una interpretación de las averías, no una medida.', obj({ modulo: MODULO, modo: MODO, destino: DESTINO }), async (a, c) => {
     const { modulo, ...resto } = a;
     let leido;
@@ -554,12 +557,13 @@ function crearHerramientas({ motor, sesiones, biblioteca, operaciones, seguridad
   }, ['nombre', 'motor', 'familia', 'cambio', 'gasolina']), anota((a) => memoria.crearCoche(a)));
   herramienta('aprendizaje', 'start_drive_recording', 'Graba los datos del motor en marcha con el cable abierto una sola vez. Solo lee. Avisa antes al conductor: a fondo, solo en circuito o banco y con el PC sujeto. Consulta get_drive_recording.', obj({ coche: COCHE, segundos: num('5 a 300; 120 si no se dice', { minimum: 5, maximum: 300 }) }, ['coche']), (a, c) => {
     motor.grabarMarcha(a, c);
-    return { origen: 'REAL', enMarcha: true, siguientePaso: 'Consulta get_drive_recording hasta que «activa» sea false.' };
+    // La procedencia (REAL o SIMULADO) la fija la identificación; aún no se sabe. Consulta get_drive_recording.
+    return { enMarcha: true, siguientePaso: 'Consulta get_drive_recording hasta que «activa» sea false.' };
   });
-  herramienta('aprendizaje', 'get_drive_recording', 'Cómo va la grabación en marcha: muestras por segundo, últimos valores y, al acabar, su identificador.', obj(), () => ({ origen: 'REAL', ...registro.progreso() }));
-  herramienta('aprendizaje', 'stop_drive_recording', 'Termina la grabación en marcha y guarda lo grabado.', obj(), () => ({ origen: 'REAL', ...registro.parar() }));
+  herramienta('aprendizaje', 'get_drive_recording', 'Cómo va la grabación en marcha: muestras por segundo, últimos valores y, al acabar, su identificador.', obj(), () => registro.progreso());
+  herramienta('aprendizaje', 'stop_drive_recording', 'Termina la grabación en marcha y guarda lo grabado.', obj(), () => registro.parar());
   aprende('analyze_drive_recording', 'Busca las tiradas a fondo de una grabación y dice si sirven, si hay picado o mezcla pobre y qué datos faltan. No la guarda como prueba.', obj({ coche: COCHE, grabacion: GRABACION }, ['coche', 'grabacion']), (a) => motor.aprendizaje.analizar(a));
-  aprende('save_learning_run', 'Guarda una grabación como prueba del mapa que el propietario ha marcado como puesto. Si no hay ninguno, pídele que lo marque en Mapas › Aprendizaje: tú no puedes hacerlo.', obj({ coche: COCHE, grabacion: GRABACION, condiciones: CONDICIONES }, ['coche', 'grabacion']), anota((a) => motor.aprendizaje.guardarPrueba(a)));
+  aprende('save_learning_run', 'Guarda una grabación como prueba del mapa que el propietario ha marcado como puesto. Si no hay ninguno, pídele que lo marque en Mapas › Aprendizaje: tú no puedes hacerlo. Una grabación leída del coche cuenta como REAL; un archivo aportado (importado) solo cuenta como REAL si el propietario lo confirma con confirmadoReal, si no se guarda como simulada.', obj({ coche: COCHE, grabacion: GRABACION, condiciones: CONDICIONES, confirmadoReal: { type: 'boolean', description: 'Solo para archivos aportados: el propietario confirma que esta grabación se leyó realmente de este coche. Si no, la prueba se guarda como simulada.' } }, ['coche', 'grabacion']), anota((a) => motor.aprendizaje.guardarPrueba(a)));
   aprende('compare_learning_runs', 'Compara las pruebas del mapa de antes (a) con las de después (b). Dice mejor, igual, peor o no comparable, y por qué.', obj({ coche: COCHE, a: PRUEBAS, b: PRUEBAS }, ['coche', 'a', 'b']), (a) => memoria.comparar(a));
   aprende('add_learning_lesson', 'Apunta una idea de un vídeo, de un documento o tuya para probarla. Entra siempre «sin confirmar»; solo la confirman dos comparaciones reales a favor. Un vídeo necesita su enlace.', obj({
     coche: COCHE,

@@ -222,6 +222,82 @@ test('Una grabación de demo nunca se guarda como prueba REAL (#50)', async (t) 
   assert.equal(abierto.simuladas.length, 1);
 });
 
+/* Un CSV cualquiera que importa quien lo trae: tiempo + RPM, nombres de canal normales. */
+const CSV_APORTADO = 'Time (s),RPM\n0,1000\n1,1100\n2,1200';
+
+test('Un registro importado nace APORTADO y, sin confirmar, no cuenta como REAL (B0.2)', (t) => {
+  const root = carpeta(t);
+  const s = crearServicioAprendizaje({
+    root,
+    mapas: mapasFalsos,
+    runGrupo: grupo('MS430DS0'),
+    runRegistro: async () => ({ exit: 0 }),
+  });
+  const { id: coche } = s.memoria.crearCoche(FICHA);
+  s.memoria.marcarPuesto({ coche, sesion: SESION, propuesta: null });
+  // Un archivo aportado no se ha verificado contra el coche: nace APORTADO, nunca REAL.
+  const { grabacion } = s.registro.importar({ nombre: 'log.csv', texto: CSV_APORTADO });
+  assert.equal(s.registro.abrir(grabacion).origen, 'APORTADO');
+  // Sin confirmación explícita, la prueba se guarda como simulada y no cuenta para aprender.
+  const p = s.guardarPrueba({ coche, grabacion, condiciones: { marcha: 3 } });
+  assert.equal(p.origen, 'SIMULADO');
+  assert.equal(p.cuenta, false);
+  const abierto = s.memoria.abrir({ coche });
+  assert.equal(abierto.pruebas.length, 0);
+  assert.equal(abierto.simuladas.length, 1);
+});
+
+test('Un registro aportado solo asciende a REAL si el propietario lo confirma (B0.2)', (t) => {
+  const root = carpeta(t);
+  const s = crearServicioAprendizaje({
+    root,
+    mapas: mapasFalsos,
+    runGrupo: grupo('MS430DS0'),
+    runRegistro: async () => ({ exit: 0 }),
+  });
+  const { id: coche } = s.memoria.crearCoche(FICHA);
+  s.memoria.marcarPuesto({ coche, sesion: SESION, propuesta: null });
+  const { grabacion } = s.registro.importar({ nombre: 'log.csv', texto: CSV_APORTADO });
+  const p = s.guardarPrueba({ coche, grabacion, condiciones: { marcha: 3 }, confirmadoReal: true });
+  assert.equal(p.origen, 'REAL');
+  assert.equal(p.cuenta, true);
+  assert.equal(s.memoria.abrir({ coche }).pruebas.length, 1);
+});
+
+test('El estado de la grabación no afirma REAL cuando no hay lectura (B0.2)', async (t) => {
+  const root = carpeta(t);
+  // Grabador recién creado, inactivo: no afirma procedencia.
+  const inactivo = crearRegistro({
+    root,
+    tmp: root,
+    runGrupo: grupo('MS430DS0'),
+    run: async () => ({ exit: 0 }),
+  });
+  assert.equal(inactivo.progreso().origen, undefined);
+  // Tras una grabación real, el estado dice REAL.
+  const real = crearRegistro({
+    root,
+    tmp: root,
+    runGrupo: grupo('MS430DS0'),
+    run: async ({ alFila }) => {
+      for (let i = 0; i < 5; i++) alFila(vuelta(i * 200, 2000 + i * 100));
+      return { exit: 0 };
+    },
+  });
+  assert.equal((await real.iniciar({ familia: 'MS43', segundos: 10 })).origen, 'REAL');
+  // Tras una grabación de demo, el estado dice SIMULADO (no REAL).
+  const demo = crearRegistro({
+    root,
+    tmp: root,
+    runGrupo: grupoDemo('MS430DS0'),
+    run: async ({ alFila }) => {
+      for (let i = 0; i < 5; i++) alFila(vuelta(i * 200, 2000 + i * 100));
+      return { exit: 0 };
+    },
+  });
+  assert.equal((await demo.iniciar({ familia: 'MS43', segundos: 10 })).origen, 'SIMULADO');
+});
+
 test('La pantalla crea el coche, graba y analiza; sin sesión no entra nadie', async (t) => {
   const root = carpeta(t);
   const server = start({

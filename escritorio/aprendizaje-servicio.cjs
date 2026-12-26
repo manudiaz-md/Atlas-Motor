@@ -33,7 +33,7 @@ function crearServicioAprendizaje({ root, clock, mapas, runRegistro, runGrupo })
     };
   }
   /* La prueba se apunta al mapa que el propietario ha marcado como puesto. */
-  function guardarPrueba({ coche, grabacion, condiciones }) {
+  function guardarPrueba({ coche, grabacion, condiciones, confirmadoReal }) {
     const m = memoria.puesto({ coche });
     if (!m)
       throw new MapaError(
@@ -43,13 +43,15 @@ function crearServicioAprendizaje({ root, clock, mapas, runRegistro, runGrupo })
     const { muestras, familia, origen } = registro.abrir(grabacion);
     if (familia && familia !== familiaDe(coche))
       throw new MapaError('Esa grabación es de otra centralita.');
+    // REAL solo si la grabación ya era REAL (verificada contra el coche), o si es un archivo
+    // APORTADO que el propietario confirma como real de forma explícita. Ante duda, SIMULADO.
+    const esReal = origen === 'REAL' || (origen === 'APORTADO' && confirmadoReal === true);
     return memoria.registrarPrueba({
       coche,
       mapa: { sesion: m.sesion, propuesta: m.propuesta, sha256: m.sha256, grabado: true },
       muestras,
       condiciones,
-      // La procedencia viene de la grabación; nunca se asciende a REAL. Ante duda, SIMULADO.
-      origen: origen === 'REAL' ? 'REAL' : 'SIMULADO',
+      origen: esReal ? 'REAL' : 'SIMULADO',
     });
   }
   /* El paso se calcula otra vez al guardar: lo que se propone es siempre lo último. */
