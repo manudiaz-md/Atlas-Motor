@@ -95,6 +95,20 @@ test('las no implementadas lo dicen y no inventan datos', async () => {
   }
 });
 
+test('mods: la IA consulta las fichas con origen ARCHIVO y el MCP rechaza argumentos inválidos', async () => {
+  const l = await bien('list_mods', { grupo: 'luces' });
+  assert.ok(l.mods.length >= 5);
+  assert.equal(l.origen, 'ARCHIVO');
+  const m = await bien('get_mod', { id: 'xenon-original' });
+  assert.ok(m.pasos.length && m.fuentes.every((f) => f.url));
+  const sinMod = await usar('get_mod', { id: 'nada' });
+  assert.equal(sinMod.error, true);
+  assert.match(sinMod.texto, /list_mods/);
+  const malGrupo = await usar('list_mods', { grupo: 'cohetes' });
+  assert.equal(malGrupo.error, true);
+  assert.match(malGrupo.texto, /no válidos/);
+});
+
 test('diagnóstico simulado, siempre marcado como SIMULADO', async () => {
   const id = await bien('identify_module', { modulo: 'motor', modo: 'simulacion' });
   assert.equal(id.origen, 'SIMULADO');

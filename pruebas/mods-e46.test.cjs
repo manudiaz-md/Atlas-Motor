@@ -2,13 +2,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const { once } = require('node:events');
 const start = require('../app/iniciar.cjs');
 const datos = require('../escritorio/mods-e46.json');
 const { catalogoMods, listarMods, obtenerMod, validar } = require('../escritorio/mods-e46.cjs');
-const { crearServicio } = require('../ia/src/servicio.cjs');
+// La prueba de la superficie MCP (list_mods/get_mod) vive en ia/pruebas/ia.test.cjs:
+// requiere el servicio completo con sus dependencias (ajv, SDK), que CI no instala.
 
 const copia = () => structuredClone(datos);
 const primeraCon = (d, f) => d.mods.find(f);
@@ -101,20 +101,4 @@ test('La pantalla no mete HTML y los enlaces externos van aislados', () => {
   const ui = fs.readFileSync(path.join(__dirname, '../app/mods-ui.js'), 'utf8');
   assert.doesNotMatch(ui, /innerHTML|insertAdjacentHTML|outerHTML/);
   assert.match(ui, /noopener noreferrer/);
-});
-
-test('La IA puede consultar las fichas y nada más', async (t) => {
-  const carpeta = fs.mkdtempSync(path.join(os.tmpdir(), 'titan-mods-'));
-  t.after(() => fs.rmSync(carpeta, { recursive: true, force: true }));
-  const env = { TITAN_DATOS: path.join(carpeta, 'datos'), TITAN_IA_DIR: path.join(carpeta, 'ia') };
-  fs.mkdirSync(env.TITAN_DATOS);
-  const { invocar } = crearServicio({ env, puerto: 0 });
-  const pedir = (nombre, args) => invocar(nombre, args, { nombre: 'prueba' });
-  const l = await pedir('list_mods', { grupo: 'luces' });
-  assert.ok(l.mods.length >= 5);
-  assert.equal(l.origen, 'ARCHIVO');
-  const m = await pedir('get_mod', { id: 'xenon-original' });
-  assert.ok(m.pasos.length && m.fuentes.every((f) => f.url));
-  await assert.rejects(pedir('get_mod', { id: 'nada' }), /list_mods/);
-  await assert.rejects(pedir('list_mods', { grupo: 'cohetes' }), /no válidos/);
 });
