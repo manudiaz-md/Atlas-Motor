@@ -1,0 +1,2509 @@
+{
+  "version": 1,
+  "revisado": "2026-12-26",
+  "grupos": [
+    {
+      "id": "luces",
+      "nombre": "Luces",
+      "icono": "i-luz"
+    },
+    {
+      "id": "comodidad",
+      "nombre": "Comodidad",
+      "icono": "i-candado"
+    },
+    {
+      "id": "multimedia",
+      "nombre": "Multimedia",
+      "icono": "i-ventana"
+    },
+    {
+      "id": "conduccion",
+      "nombre": "Conducción",
+      "icono": "i-freno"
+    },
+    {
+      "id": "motor",
+      "nombre": "Motor",
+      "icono": "i-motor"
+    },
+    {
+      "id": "cuadro",
+      "nombre": "Cuadro",
+      "icono": "i-grafica"
+    }
+  ],
+  "fuentes": {
+    "itv": {
+      "titulo": "Manual de inspección ITV, versión 7.9 (en vigor desde el 01/01/2026)",
+      "url": "https://www.aeca-itv.com/wp-content/uploads/2025/10/Manual-de-procedimiento-de-inspeccion-de-estaciones-ITV-V-7.9.pdf",
+      "tipo": "oficial"
+    },
+    "reformas": {
+      "titulo": "Manual de Reformas de Vehículos, revisión 7, corrección 2 (en vigor desde el 06/02/2026)",
+      "url": "https://www.aeca-itv.com/wp-content/uploads/2026/02/Manual-de-Reformas-de-Vehiculos-Revision-7-Correcion-2.pdf",
+      "tipo": "oficial"
+    },
+    "bmw-carroceria": {
+      "titulo": "BMW, formación: electrónica de carrocería del E46",
+      "url": "https://archive.org/details/BMWTechnicalTrainingDocuments",
+      "tipo": "bmw"
+    },
+    "bmw-luces": {
+      "titulo": "BMW, formación: sistemas de iluminación del E46",
+      "url": "https://archive.org/details/BMWTechnicalTrainingDocuments",
+      "tipo": "bmw"
+    },
+    "bmw-crucero": {
+      "titulo": "BMW, instrucciones 01 29 0 023 076: volante multifunción y crucero",
+      "url": "https://bmw.etk.club/eba_docs/284en.pdf",
+      "tipo": "bmw"
+    },
+    "bmw-xenon": {
+      "titulo": "BMW, instrucciones 01 29 9 416 445: xenón con regulación automática",
+      "url": "https://bmw.etk.club/eba_docs/596en.pdf",
+      "tipo": "bmw"
+    },
+    "bmw-lavafaros": {
+      "titulo": "BMW, instrucciones 01 29 9 416 444: lavafaros",
+      "url": "https://bmw.etk.club/eba_docs/594en.pdf",
+      "tipo": "bmw"
+    },
+    "bmw-espejo": {
+      "titulo": "BMW, instrucciones 01 29 0 148 129: retrovisor interior antideslumbrante",
+      "url": "https://bmw.etk.club/eba_docs/5649en.pdf",
+      "tipo": "bmw"
+    },
+    "bmw-pdc": {
+      "titulo": "BMW, instrucciones 01 29 0 137 628: sensores traseros (E46 compact)",
+      "url": "https://bmw.etk.club/eba_docs/4599en.pdf",
+      "tipo": "bmw"
+    },
+    "bmw-pilotos": {
+      "titulo": "BMW, instrucciones de pilotos traseros (berlina)",
+      "url": "https://bmw.etk.club/eba_docs/5390en.pdf",
+      "tipo": "bmw"
+    },
+    "bmw-aux": {
+      "titulo": "BMW, instrucciones 01 29 0 153 504: toma AUX",
+      "url": "https://avinusa.com/media/mconnect_uploadfiles/pdf/Auxiliary_connector_retrofit_E46_E39_E53_E83_85_86.pdf",
+      "tipo": "bmw"
+    },
+    "anillos": {
+      "titulo": "Jlevi StreetWerks: montaje de anillos en faros E46",
+      "url": "https://cdn.shopify.com/s/files/1/0704/5005/files/PHO.pdf",
+      "tipo": "fabricante"
+    },
+    "ecs-interior": {
+      "titulo": "ECS Tuning: luces interiores LED en E46 coupé",
+      "url": "https://assets.ecstuning.com/edoc/E46CoupeLEDInteriorInstall.pdf",
+      "tipo": "fabricante"
+    },
+    "race-rele": {
+      "titulo": "RACE: robo de coches con llave inteligente",
+      "url": "https://www.race.es/evitar-robo-coche-llaves-inteligentes-papel-aluminio",
+      "tipo": "club"
+    },
+    "race-embrague": {
+      "titulo": "RACE: ¿hay que pisar el embrague para arrancar?",
+      "url": "https://www.race.es/hay-que-pisar-el-embrague-para-arrancar-un-coche",
+      "tipo": "club"
+    },
+    "bluebus": {
+      "titulo": "BlueBus: funciones de comodidad e instalación",
+      "url": "https://www.mintlify.com/tedsalmon/BlueBus/features/comfort-features",
+      "tipo": "fabricante"
+    },
+    "bluebus-cableado": {
+      "titulo": "BlueBus: guía de conexión",
+      "url": "https://www.mintlify.com/tedsalmon/BlueBus/installation/wiring-guide",
+      "tipo": "fabricante"
+    },
+    "espejos-ljc": {
+      "titulo": "LJ Caesar: retrovisores plegables en E46 coupé",
+      "url": "https://www.ljcaesar.com/2014/01/bmw-e46-facelift-coupe-power-fold-mirror-retrofit/",
+      "tipo": "comunidad"
+    },
+    "bentley-obc": {
+      "titulo": "Bentley Publishers: ordenador de a bordo en E46 sin él",
+      "url": "https://bentleypubs.atlassian.net/wiki/x/YwcTGg",
+      "tipo": "comunidad"
+    },
+    "incartec": {
+      "titulo": "InCarTec: radios y conectores del Serie 3 E46",
+      "url": "https://incartec.co.uk/BMW/3-Series-E46",
+      "tipo": "fabricante"
+    },
+    "dynavin-camara": {
+      "titulo": "Dynavin: conexión de cámara trasera (E46, E39, E53)",
+      "url": "https://cdn.shopify.com/s/files/1/0299/0549/files/Wiring_Diagram_of_the_Universal_Camera_to_the_Dynavin_9_-_GENERAL.pdf",
+      "tipo": "fabricante"
+    },
+    "altavoces-blog": {
+      "titulo": "Andy Buck: cambio de altavoces en un E46",
+      "url": "https://andybuck330d.blogspot.com/2015/04/speaker-upgrade-front-and-rear.html",
+      "tipo": "comunidad"
+    },
+    "brembo-330": {
+      "titulo": "Brembo: catálogo del E46 330i",
+      "url": "https://www.bremboparts.com/europe/en/catalogue/bmw-3-e46-330-i/000014922-1",
+      "tipo": "fabricante"
+    },
+    "brembo-323": {
+      "titulo": "Brembo: catálogo del E46 323i",
+      "url": "https://www.bremboparts.com/europe/en/catalogue/bmw-3-e46-323-i/000009091-1",
+      "tipo": "fabricante"
+    },
+    "frenos-foro": {
+      "titulo": "Speedlife: medidas de frenos E36 y E46",
+      "url": "https://forums.speedlife.net/t/upgrading-brakes-on-e36-to-e46-non-m/68497",
+      "tipo": "comunidad"
+    },
+    "ecs-brazos": {
+      "titulo": "ECS Tuning: brazos traseros del E46 y pares de apriete",
+      "url": "https://blog.ecstuning.com/?p=3940",
+      "tipo": "fabricante"
+    },
+    "z4-altura": {
+      "titulo": "Z4 Forum: apriete de silentblocks con el coche apoyado",
+      "url": "https://z4-forum.com/forum/viewtopic.php?p=2009170",
+      "tipo": "comunidad"
+    },
+    "turner-barras": {
+      "titulo": "Turner Motorsport: barras estabilizadoras E46",
+      "url": "https://www.turnermotorsport.com/BMW-E46-Parts/c-131-bmw-sway-bar",
+      "tipo": "fabricante"
+    },
+    "bimmerworld-refuerzo": {
+      "titulo": "BimmerWorld: refuerzo del subchasis trasero E46",
+      "url": "https://www.bimmerworld.com/About-Us/E46-330Ci-Street-Project-Car/BimmerWorld-E46-Rear-Subframe-Chassis-Reinforcement-Kit_2.html",
+      "tipo": "fabricante"
+    },
+    "palanca-taller": {
+      "titulo": "Procedimiento de taller E46: quitar y poner la palanca",
+      "url": "https://workshop-manuals.com/bmw/3_series_e46/316i_n46_sal/2_repair_instructions/25__gear_shift_mechanism_(mech)/11__centre_shift_manual_transmission/1_ra__removing_and_installing_shift_lever/",
+      "tipo": "comunidad"
+    },
+    "palanca-foro": {
+      "titulo": "BimmerPost: palanca de Z4 o M Coupe en E46",
+      "url": "https://g07.bimmerpost.com/forums/showthread.php?p=1605165",
+      "tipo": "comunidad"
+    },
+    "dif-vault": {
+      "titulo": "E46 Vault: diferenciales",
+      "url": "https://catatwo.github.io/e46vault/transmission/differential/overview",
+      "tipo": "comunidad"
+    },
+    "dif-turner": {
+      "titulo": "Turner Motorsport: grupo original BMW para E46 y Z4",
+      "url": "https://www.turnermotorsport.com/p-226123-e46-z4-differential-upgrade-364-original-bmw/",
+      "tipo": "fabricante"
+    },
+    "llantas": {
+      "titulo": "Tire Wheel Guide: medidas del Serie 3 de 1999",
+      "url": "https://tirewheelguide.com/sizes/bmw/3-series/1999/",
+      "tipo": "comunidad"
+    },
+    "ms4x-b25": {
+      "titulo": "MS4X: preparación del M52TUB25",
+      "url": "https://www.ms4x.net/index.php?title=M52TUB25_Tuning",
+      "tipo": "comunidad"
+    },
+    "refri-vault": {
+      "titulo": "E46 Vault: revisión completa de la refrigeración",
+      "url": "https://catatwo.github.io/e46vault/maintenance/diy/cooling-system-overhaul",
+      "tipo": "comunidad"
+    },
+    "refri-turner": {
+      "titulo": "Turner Motorsport: refrigeración del E46",
+      "url": "https://www.turnermotorsport.com/BMW-E46-Parts/c-542-bmw-cooling-system-service",
+      "tipo": "fabricante"
+    },
+    "beisan": {
+      "titulo": "Beisan Systems: juntas del doble VANOS M52TU y M54",
+      "url": "https://beisansystems.com/?p=120",
+      "tipo": "fabricante"
+    },
+    "beisan-ruido": {
+      "titulo": "BimmerWorld: juego contra el ruido del VANOS",
+      "url": "https://www.bimmerworld.com/Engine/Engine-Maintenance/VANOS-Rattle-Repair-Kit-E46-E39-M52TU-M54.html",
+      "tipo": "fabricante"
+    },
+    "ccv-goparts": {
+      "titulo": "Go-Parts: respiradero del cárter M54",
+      "url": "https://www.go-parts.com/garage/ps-2001-2006-bmw-330ci-engine-crankcase-breather-hose",
+      "tipo": "fabricante"
+    },
+    "ccv-turner": {
+      "titulo": "Turner Motorsport: separador de aceite del E46",
+      "url": "https://www.turnermotorsport.com/BMW-E46-Parts/c-1250-bmw-ccv-oil-separator-system?Nrpp=50",
+      "tipo": "fabricante"
+    },
+    "disa-ecs": {
+      "titulo": "ECS Tuning: cambio de la válvula DISA del M54",
+      "url": "https://blog.ecstuning.com/bmw-m54-disa-valve-installation-instructions/",
+      "tipo": "fabricante"
+    },
+    "disa-gas": {
+      "titulo": "German Auto Solutions: reparación de la DISA del M54",
+      "url": "https://cdn.shopify.com/s/files/1/0002/9048/8385/files/disa_repair_kit_diy.pdf",
+      "tipo": "fabricante"
+    },
+    "cuadro-foro": {
+      "titulo": "BMW FAQ Club: cuadro M3 en un 330Ci",
+      "url": "https://bmwfaq.org/threads/cuadro-m3-a-330ci.989683/",
+      "tipo": "comunidad"
+    },
+    "cdc": {
+      "titulo": "CDC (Estados Unidos): intoxicación por monóxido de carbono",
+      "url": "https://www.cdc.gov/carbon-monoxide/about/index.html",
+      "tipo": "oficial"
+    },
+    "aros-foro": {
+      "titulo": "Motor-Talk: aros en faros E46 y homologación",
+      "url": "https://www.motor-talk.de/forum/angel-eyes-verbauen-t6908276.html",
+      "tipo": "comunidad"
+    },
+    "dif-tabla": {
+      "titulo": "BMWman: relaciones del diferencial E46",
+      "url": "https://www.bmwman.ru/en/3er/E46/transmission/gearbox/specifikacii-mehanicheskoy-korobki-i-transmissionnoy-linii",
+      "tipo": "comunidad"
+    },
+    "obc-foro": {
+      "titulo": "BMW FAQ Club: ordenador de a bordo en un 323Ci de 1999",
+      "url": "https://bmwfaq.org/threads/coding-para-activar-obc.1075564/",
+      "tipo": "comunidad"
+    }
+  },
+  "mods": [
+    {
+      "id": "ojos-de-angel",
+      "grupo": "luces",
+      "nombre": "Ojos de ángel LED con relé",
+      "estado": "reforma",
+      "resumen": "Aros de luz blanca como luz de posición. Lo legal depende del faro homologado, no del relé.",
+      "valePara": "Todos los E46, con faro propio de tu carrocería, año y tipo (halógeno o xenón). El coupé no usa el mismo faro que la berlina.",
+      "dificultad": "media",
+      "tiempo": null,
+      "coste": null,
+      "material": [
+        {
+          "que": "Pareja de faros completos con marca de homologación y la letra A (posición) para tu carrocería",
+          "cantidad": "2"
+        },
+        {
+          "que": "Relé de 12 V con portafusible, solo si el fabricante del faro lo pide",
+          "cantidad": "1"
+        },
+        {
+          "que": "Fusible del valor que indique el fabricante del faro, cerca de la toma de corriente",
+          "cantidad": "1"
+        },
+        {
+          "que": "Terminales, funda termorretráctil y bridas",
+          "cantidad": "1 juego"
+        }
+      ],
+      "herramientas": [
+        "Destornilladores",
+        "Llaves de vaso",
+        "Polímetro",
+        "Crimpadora",
+        "Regloscopio o una pared a nivel"
+      ],
+      "seguridad": [
+        "Desconecta el negativo de la batería antes de tocar cables.",
+        "Con xenón hay alta tensión en el faro: luces apagadas, contacto quitado y espera antes de abrir.",
+        "Todo cable nuevo desde batería lleva su fusible junto a la toma."
+      ],
+      "pasos": [
+        "Mira el plástico del faro que quieres comprar. Debe llevar marca E, la letra A para la posición y las letras del cruce y la carretera de tu tipo de bombilla. No metas aros sueltos en tu faro: al modificarlo por dentro deja de ser el faro homologado.",
+        "Pide al vendedor los papeles de homologación y consulta a un laboratorio o a tu ITV antes de pagar.",
+        "Desconecta la batería. Quita el intermitente (en antes del restyling, tornillo desde el hueco del capó) y la moldura inferior del faro. En el coupé, su último pasador gira para soltarse.",
+        "Cambia el faro entero sin forzar las pestañas. Si hay lavafaros, sujeta el brazo antes de soltar la boquilla.",
+        "Conecta el aro como luz de posición: se enciende en la primera posición del mando y sigue encendido con el cruce.",
+        "Si el fabricante pide relé, la salida de posición del coche solo da la orden y la corriente del aro viene por un cable con fusible.",
+        "Antes de cerrar, comprueba que el relé no vibra ni el aro parpadea con las luces apagadas. El módulo de luces manda pulsos para vigilar las bombillas.",
+        "Lleva el coche a regular la altura de los faros."
+      ],
+      "conexiones": [],
+      "sinConfirmar": [
+        "Patilla y color del cable de posición: míralos en el esquema de tu coche y compruébalos con polímetro.",
+        "Qué kits sueltos de aros LED están homologados para el E46: no he encontrado ninguno confirmado."
+      ],
+      "comprobacion": [
+        "Los dos aros se encienden a la vez, en blanco y con el mismo brillo.",
+        "Se encienden con la posición, no solo con el contacto.",
+        "No hay aviso de bombilla fundida ni parpadeo.",
+        "Los faros están regulados."
+      ],
+      "volverAtras": "Guarda los faros originales y no cortes el cableado de serie: así se vuelve a montar lo de antes en una tarde.",
+      "codificacion": {
+        "necesaria": "a-veces",
+        "texto": "Si sale aviso de bombilla con un faro LED homologado, se puede quitar la vigilancia de esa luz. No lo uses para tapar una luz que falla.",
+        "titan": true
+      },
+      "itv": "Cambiar el faro por otro distinto es reforma 9.2: informe de conformidad y certificado de taller, sin proyecto. La ITV exige dos luces de posición blancas y homologadas. Un aro sin homologar es defecto grave aunque lleve relé. Si quieres que haga de luz diurna, debe estar homologado para eso (marca RL), encenderse solo y apagarse con antinieblas o carretera.",
+      "enlaces": [
+        {
+          "texto": "Abrir Personalizar",
+          "destino": "#personalizar"
+        }
+      ],
+      "fuentes": [
+        {
+          "id": "itv",
+          "respalda": "Apartados 4.7 (posición) y 4.16 (diurna): número, color, homologación y encendido."
+        },
+        {
+          "id": "reformas",
+          "respalda": "Apartados 9.1 y 9.2: cuándo es reforma y qué papeles pide."
+        },
+        {
+          "id": "bmw-luces",
+          "respalda": "Cómo vigila el módulo de luces las bombillas, encendidas y apagadas."
+        },
+        {
+          "id": "anillos",
+          "respalda": "Orden de desmontaje del faro y diferencias del coupé. Su conexión al contacto no cumple como posición."
+        },
+        {
+          "id": "aros-foro",
+          "respalda": "Opiniones de aficionados: modificar el faro por dentro le quita la homologación, aunque el aro lleve marca E. Visto en el resumen del buscador: el foro no me dejó abrir el hilo."
+        }
+      ]
+    },
+    {
+      "id": "luz-diurna",
+      "grupo": "luces",
+      "nombre": "Luz diurna sin tocar cables",
+      "estado": "viable",
+      "resumen": "El coche enciende solo el cruce al arrancar, con un cambio de ajuste y sin piezas.",
+      "valePara": "E46 con módulo de luces de serie. La opción que aparece depende de la versión del módulo.",
+      "dificultad": "fácil",
+      "tiempo": null,
+      "coste": null,
+      "material": [
+        {
+          "que": "Nada: solo el cable de diagnosis",
+          "cantidad": "1"
+        }
+      ],
+      "herramientas": ["TITÁN y tu cable", "Cargador de batería si vas a tardar"],
+      "seguridad": [
+        "Contacto puesto, motor parado y batería cargada mientras se guarda el cambio."
+      ],
+      "pasos": [
+        "Abre Personalizar y lee el módulo de luces.",
+        "Guarda la copia del ajuste actual.",
+        "Busca la luz diurna con las luces de cruce al arrancar. Si no aparece, tu módulo no la ofrece: déjalo.",
+        "Cambia solo esa opción y guarda.",
+        "Quita el contacto, espera un minuto y arranca para probar."
+      ],
+      "conexiones": [],
+      "sinConfirmar": [
+        "Si tu módulo enciende también los pilotos traseros en este modo: míralo en tu coche."
+      ],
+      "comprobacion": [
+        "Al arrancar se enciende el cruce.",
+        "Al quitar el contacto se apaga.",
+        "El mando de luces sigue funcionando igual."
+      ],
+      "volverAtras": "Recupera la copia guardada o vuelve a poner la opción como estaba.",
+      "codificacion": {
+        "necesaria": "si",
+        "texto": "Opción de luz diurna del módulo de luces.",
+        "titan": true
+      },
+      "itv": "La luz diurna es opcional en este coche. Llevar el cruce encendido no cambia ninguna lámpara. No uses las largas atenuadas ni otra luz que no esté homologada como diurna.",
+      "enlaces": [
+        {
+          "texto": "Abrir Personalizar",
+          "destino": "#personalizar"
+        }
+      ],
+      "fuentes": [
+        {
+          "id": "itv",
+          "respalda": "Apartado 4.16: es opcional y debe estar homologada si se monta como luz propia."
+        },
+        {
+          "id": "bmw-luces",
+          "respalda": "El módulo de luces controla todo el alumbrado exterior."
+        }
+      ]
+    },
+    {
+      "id": "pilotos-led",
+      "grupo": "luces",
+      "nombre": "Pilotos e intermitentes LED",
+      "estado": "viable",
+      "resumen": "Pilotos completos homologados, sí. Bombillas LED sueltas en intermitentes o freno, no.",
+      "valePara": "Todos, con piloto de tu carrocería y año. Los pilotos de coupé y berlina no son iguales.",
+      "dificultad": "fácil",
+      "tiempo": null,
+      "coste": null,
+      "material": [
+        {
+          "que": "Pilotos completos con marca de homologación para tu carrocería",
+          "cantidad": "2"
+        },
+        {
+          "que": "Resistencias o módulo adaptador que recomiende el fabricante del piloto, si los pide",
+          "cantidad": "según fabricante"
+        }
+      ],
+      "herramientas": ["Llaves de vaso", "Polímetro", "Destornilladores"],
+      "seguridad": [
+        "Una resistencia de carga se calienta mucho: atorníllala a chapa limpia, lejos de plástico, moqueta y cables.",
+        "Con los pilotos sueltos no circules."
+      ],
+      "pasos": [
+        "Comprueba en el piloto la marca E y que lleva todas las funciones de tu coche: posición, freno, intermitente, marcha atrás, antiniebla y catadióptrico.",
+        "Desconecta el negativo de la batería.",
+        "Abre el tapizado del maletero, suelta el conector y las tuercas del piloto.",
+        "Limpia la chapa y monta el piloto nuevo con su junta, sin pellizcarla.",
+        "Conecta y prueba cada luz con ayuda de otra persona.",
+        "Si el intermitente va rápido o sale aviso, usa el adaptador del fabricante. No pongas resistencias a ojo.",
+        "Echa agua a la junta y comprueba que el maletero no se moja."
+      ],
+      "conexiones": [],
+      "sinConfirmar": [
+        "Valor de las resistencias: depende del piloto. Pídelo a su fabricante.",
+        "Referencia BMW de pilotos LED para tu coupé: búscala con el bastidor."
+      ],
+      "comprobacion": [
+        "Todas las luces funcionan.",
+        "El intermitente mantiene su ritmo.",
+        "No quedan avisos en el cuadro.",
+        "Las resistencias no tocan plástico."
+      ],
+      "volverAtras": "Guarda los pilotos originales. Si no has cortado cables, basta con volver a montarlos.",
+      "codificacion": {
+        "necesaria": "a-veces",
+        "texto": "Se puede ajustar la vigilancia en frío de las bombillas si el piloto homologado da avisos falsos.",
+        "titan": true
+      },
+      "itv": "Montar pilotos LED homologados en el sitio original no es reforma. Una lámpara no homologada, de color incorrecto o con el intermitente casi fijo es defecto grave.",
+      "enlaces": [
+        {
+          "texto": "Abrir Personalizar",
+          "destino": "#personalizar"
+        }
+      ],
+      "fuentes": [
+        {
+          "id": "reformas",
+          "respalda": "Apartado 9.2: los pilotos LED homologados en su sitio no son reforma."
+        },
+        {
+          "id": "itv",
+          "respalda": "Apartados 4.3 y 4.5: defectos de intermitentes y freno, y fallo de diodos."
+        },
+        {
+          "id": "bmw-luces",
+          "respalda": "Una lámpara de potencia distinta puede dar avisos falsos."
+        },
+        {
+          "id": "bmw-pilotos",
+          "respalda": "BMW ofreció pilotos del restyling para la berlina. No confirma el coupé."
+        }
+      ]
+    },
+    {
+      "id": "xenon-original",
+      "grupo": "luces",
+      "nombre": "Xenón original completo",
+      "estado": "reforma",
+      "resumen": "Faros de xenón con regulación automática y lavafaros, como salía de fábrica.",
+      "valePara": "E46 con halógenos. Hay que usar faros, módulo y soportes de tu carrocería y año.",
+      "dificultad": "difícil",
+      "tiempo": "Unas 5 horas el xenón y 3,5 horas el lavafaros, según BMW",
+      "coste": null,
+      "material": [
+        {
+          "que": "Conjunto BMW de xenón con regulación automática",
+          "cantidad": "1",
+          "ref": "63 12 9 416 523 (hay otras según versión)"
+        },
+        {
+          "que": "Conjunto BMW de lavafaros",
+          "cantidad": "1",
+          "ref": "82 19 9 416 441 (hay otras según versión)"
+        },
+        {
+          "que": "Sensores de altura delantero y trasero",
+          "cantidad": "2"
+        },
+        {
+          "que": "Módulo de luces para xenón",
+          "cantidad": "1"
+        }
+      ],
+      "herramientas": ["Llaves de vaso", "Crimpadora", "Diagnosis", "Dinamométrica", "Regloscopio"],
+      "seguridad": [
+        "El encendido del xenón trabaja a miles de voltios. No lo enciendas abierto ni con el faro suelto.",
+        "Coche sobre borriquetas para los sensores de altura.",
+        "Nunca montes lámparas de xenón en un faro halógeno."
+      ],
+      "pasos": [
+        "Confirma con el bastidor qué faros, módulo y soportes corresponden a tu coche.",
+        "Lee y guarda las averías y desconecta la batería.",
+        "Desmonta la rueda y el pasarruedas delanteros derechos, el depósito del lavaparabrisas, la guantera, los embellecedores derechos, el asiento trasero y la tapa del maletero.",
+        "Monta los sensores de altura delantero y trasero derechos.",
+        "Pasa el cableado al módulo de luces por los pasacables, sin que roce suspensión ni dirección.",
+        "Inserta los cables en el conector del módulo según la tabla de esta ficha.",
+        "Cambia el módulo de luces por el de xenón, conservando el tuyo.",
+        "Monta los lavafaros: bomba, relé, fusible y boquillas.",
+        "Monta los faros, codifica el módulo y calibra la altura con el coche vacío y nivelado.",
+        "Regula los faros con regloscopio."
+      ],
+      "conexiones": [
+        {
+          "punto": "Módulo de luces, conector X12",
+          "dato": "Patilla 19 gris-blanco, 22 gris-verde, 23 gris-marrón (sensor delantero)",
+          "fuentes": ["bmw-xenon"]
+        },
+        {
+          "punto": "Módulo de luces, conector X12",
+          "dato": "Patilla 46 negro-blanco, 14 negro-verde, 26 negro-gris (sensor trasero)",
+          "fuentes": ["bmw-xenon"]
+        },
+        {
+          "punto": "Sensor delantero derecho, X1451",
+          "dato": "Patilla 1 gris-blanco, 4 gris-verde, 5 gris-marrón",
+          "fuentes": ["bmw-xenon"]
+        },
+        {
+          "punto": "Sensor trasero derecho, X13251",
+          "dato": "Patilla 1 negro-blanco, 4 negro-verde, 5 negro-gris",
+          "fuentes": ["bmw-xenon"]
+        }
+      ],
+      "sinConfirmar": [
+        "Diferencias del bixenón del restyling: usa solo el esquema de tu año.",
+        "Un módulo de luces usado puede traer datos de otro coche. No lo conectes sin preparar antes el cambio."
+      ],
+      "comprobacion": [
+        "La altura se mueve al encender.",
+        "Los lavafaros funcionan.",
+        "Sin avisos ni averías.",
+        "Corte de luz correcto en el regloscopio."
+      ],
+      "volverAtras": "Guarda faros, módulo y copia de la codificación. El cableado añadido se puede dejar aislado y recogido.",
+      "codificacion": {
+        "necesaria": "si",
+        "texto": "Hay que indicar xenón y lavafaros al módulo de luces.",
+        "titan": true
+      },
+      "itv": "Reforma 9.2: informe de conformidad y certificado de taller. BMW exige lavafaros con este xenón en países europeos. La ITV considera grave la lámpara incompatible con el faro o los lavafaros obligatorios que no funcionan.",
+      "enlaces": [
+        {
+          "texto": "Abrir Personalizar",
+          "destino": "#personalizar"
+        }
+      ],
+      "fuentes": [
+        {
+          "id": "bmw-xenon",
+          "respalda": "Referencias, tiempo, desmontaje y tabla de conexiones (enero de 2002)."
+        },
+        {
+          "id": "bmw-lavafaros",
+          "respalda": "Referencias, tiempo y situación de bomba, relé y fusible."
+        },
+        {
+          "id": "itv",
+          "respalda": "Apartado 4.1: defectos de faros, altura y lavafaros."
+        },
+        {
+          "id": "reformas",
+          "respalda": "Apartado 9.2: documentación."
+        }
+      ]
+    },
+    {
+      "id": "luz-interior-led",
+      "grupo": "luces",
+      "nombre": "Luz interior LED",
+      "estado": "viable",
+      "resumen": "Luz blanca en techo, pies, guantera y maletero cambiando solo bombillas.",
+      "valePara": "Medidas confirmadas para el coupé. En otras carrocerías, compara con la bombilla que quites.",
+      "dificultad": "fácil",
+      "tiempo": null,
+      "coste": null,
+      "material": [
+        {
+          "que": "LED de cuña para la luz delantera de techo",
+          "cantidad": "3"
+        },
+        {
+          "que": "LED de cuña para las luces traseras, si las lleva",
+          "cantidad": "4"
+        },
+        {
+          "que": "LED tubular de 36 mm: guantera (1) y pies (2)",
+          "cantidad": "3"
+        },
+        {
+          "que": "LED tubular de 42 mm: maletero (2) y parasoles (2)",
+          "cantidad": "4"
+        }
+      ],
+      "herramientas": ["Palanca de plástico"],
+      "seguridad": [
+        "Contacto quitado. No hagas palanca cerca de la bolsa de aire de cabeza del montante."
+      ],
+      "pasos": [
+        "Quita una bombilla de cada sitio y mide antes de comprar.",
+        "Haz palanca por el lado de la muesca de la lámpara y bájala con cuidado.",
+        "Pon el LED mirando al cristal.",
+        "Si no luce, gíralo media vuelta: tiene positivo y negativo.",
+        "Si parpadea, aprieta un poco las pletinas que lo sujetan.",
+        "Prueba todas las luces y vuelve a encajar las lámparas."
+      ],
+      "conexiones": [],
+      "sinConfirmar": ["Otra guía da 41 mm para maletero y techo: mide la tuya."],
+      "comprobacion": [
+        "Se encienden al abrir y se apagan suaves al cerrar.",
+        "Ninguna queda encendida al cabo de 16 minutos."
+      ],
+      "volverAtras": "Vuelve a poner las bombillas originales.",
+      "codificacion": {
+        "necesaria": "no",
+        "texto": "No hace falta.",
+        "titan": false
+      },
+      "itv": "La luz interior es opcional en un turismo. No debe molestar al conducir ni verse como una luz exterior.",
+      "enlaces": [],
+      "fuentes": [
+        {
+          "id": "ecs-interior",
+          "respalda": "Tipos, medidas, cantidades y desmontaje en el coupé."
+        },
+        {
+          "id": "bmw-carroceria",
+          "respalda": "Encendido suave, consumo del circuito y corte a los 16 minutos."
+        },
+        {
+          "id": "itv",
+          "respalda": "Apartado 4.11: alumbrado interior."
+        }
+      ]
+    },
+    {
+      "id": "apertura-proximidad",
+      "grupo": "comodidad",
+      "nombre": "Abrir al acercarse",
+      "estado": "no_recomendable",
+      "resumen": "Existe como accesorio, pero abre la puerta al robo por relé y no he confirmado un producto fiable para el E46.",
+      "valePara": "Ningún E46 lo llevó de serie.",
+      "dificultad": "profesional",
+      "tiempo": null,
+      "coste": null,
+      "material": [
+        {
+          "que": "Alternativa segura: tu mando original en buen estado",
+          "cantidad": "1"
+        }
+      ],
+      "herramientas": ["Ninguna para la alternativa"],
+      "seguridad": [
+        "Un ladrón puede alargar la señal del llavero desde la calle aunque lo tengas en casa.",
+        "No admitas un montaje que deje una llave escondida en el coche o anule el inmovilizador."
+      ],
+      "pasos": [
+        "Prueba primero lo que ya tiene tu coche: mando, cierre al andar y apertura de ventanillas desde fuera.",
+        "Si aun así lo quieres, busca un instalador de alarmas y pídele por escrito que el módulo sirve para tu E46.",
+        "Exige que se pueda apagar la proximidad y que el llavero deje de emitir cuando está quieto.",
+        "Exige que solo mande abrir y cerrar, sin tocar el arranque ni el inmovilizador.",
+        "Pide el esquema, los fusibles usados y la factura. Avisa a tu seguro.",
+        "Guarda el llavero en una funda que bloquee la señal y pruébala junto al coche."
+      ],
+      "conexiones": [],
+      "sinConfirmar": [
+        "Producto compatible con proximidad para E46.",
+        "Punto de conexión al cierre: no lo doy porque las fuentes se contradicen."
+      ],
+      "comprobacion": [
+        "El coche no se abre con el llavero dentro de la funda.",
+        "Se cierra solo al alejarte.",
+        "El consumo en reposo sigue bajo."
+      ],
+      "volverAtras": "Pide un cableado con conectores, sin cortes, para poder retirarlo.",
+      "codificacion": {
+        "necesaria": "no",
+        "texto": "TITÁN no puede añadir proximidad: hacen falta antenas y un módulo.",
+        "titan": false
+      },
+      "itv": "No hay un apartado que lo prohíba, pero no debe afectar a las luces, al cierre ni a la apertura en caso de accidente.",
+      "enlaces": [
+        {
+          "texto": "Ver el cierre automático",
+          "destino": "mod:cierre-al-andar"
+        }
+      ],
+      "fuentes": [
+        {
+          "id": "race-rele",
+          "respalda": "Cómo funciona el robo por relé y cómo protegerse."
+        },
+        {
+          "id": "bmw-carroceria",
+          "respalda": "El módulo de carrocería gestiona cierre, mando y alarma. No describe proximidad."
+        },
+        {
+          "id": "bluebus",
+          "respalda": "Módulo real para E46 que abre o cierra según contacto y velocidad, no por cercanía."
+        }
+      ]
+    },
+    {
+      "id": "arranque-distancia",
+      "grupo": "comodidad",
+      "nombre": "Arranque a distancia",
+      "estado": "no_recomendable",
+      "resumen": "En un coche manual puede ponerse en movimiento sin nadie dentro. Mejor no montarlo.",
+      "valePara": "No recomendable en 323Ci y 330Ci manuales.",
+      "dificultad": "profesional",
+      "tiempo": null,
+      "coste": null,
+      "material": [
+        {
+          "que": "Nada: no lo montes en un manual",
+          "cantidad": "0"
+        }
+      ],
+      "herramientas": ["Ninguna"],
+      "seguridad": [
+        "Con una marcha metida, el motor de arranque mueve el coche.",
+        "En un garaje cerrado, los gases del escape pueden matar.",
+        "Muchos montajes dejan una llave en el coche o anulan el inmovilizador. No lo hagas."
+      ],
+      "pasos": [
+        "Descártalo si tu coche es manual.",
+        "Si tu E46 es automático, consulta a un instalador profesional que responda por escrito.",
+        "Pide que solo arranque en P, con capó y puertas cerrados, y que se pare al pisar el freno sin llave.",
+        "Pide que conserve el inmovilizador original y su funcionamiento normal.",
+        "No lo uses en garajes ni con el coche tapado.",
+        "Alternativa para el frío: funda de parabrisas y buen estado de batería y climatizador."
+      ],
+      "conexiones": [],
+      "sinConfirmar": [
+        "Compatibilidad oficial de un módulo comercial con el inmovilizador del E46: no la he encontrado."
+      ],
+      "comprobacion": [
+        "Si lo monta un profesional en un automático: no arranca fuera de P ni con el capó abierto."
+      ],
+      "volverAtras": "Que el instalador lo retire y deje el arranque de serie.",
+      "codificacion": {
+        "necesaria": "no",
+        "texto": "TITÁN no lo hace y no ofrece cambios del inmovilizador.",
+        "titan": false
+      },
+      "itv": "Dejar el motor en marcha sin conductor es peligroso y puede no estar cubierto por tu seguro: pregúntalo.",
+      "enlaces": [],
+      "fuentes": [
+        {
+          "id": "race-embrague",
+          "respalda": "Con marcha metida el coche se mueve al arrancar. Lo he visto en el resumen del buscador."
+        },
+        {
+          "id": "bmw-carroceria",
+          "respalda": "El coche comprueba la llave autorizada con el inmovilizador."
+        },
+        {
+          "id": "cdc",
+          "respalda": "No dejar un coche en marcha en un garaje unido a la casa, ni con la puerta abierta. Visto en el resumen del buscador."
+        }
+      ]
+    },
+    {
+      "id": "cierre-al-andar",
+      "grupo": "comodidad",
+      "nombre": "Cierre automático al andar",
+      "estado": "viable",
+      "resumen": "Las puertas se cierran solas al empezar a circular. Ya está en el coche: solo se activa.",
+      "valePara": "Todos los E46 con cierre centralizado de serie.",
+      "dificultad": "fácil",
+      "tiempo": null,
+      "coste": null,
+      "material": [
+        {
+          "que": "Nada: solo el cable de diagnosis",
+          "cantidad": "1"
+        }
+      ],
+      "herramientas": ["TITÁN y tu cable"],
+      "seguridad": ["Haz el cambio parado, con una ventanilla bajada y la llave contigo."],
+      "pasos": [
+        "Abre Personalizar y lee la electrónica de carrocería.",
+        "Guarda la copia.",
+        "Activa el cierre automático y, si aparece, elige la velocidad.",
+        "Guarda, quita el contacto y espera un minuto.",
+        "Prueba en un sitio sin tráfico."
+      ],
+      "conexiones": [],
+      "sinConfirmar": [],
+      "comprobacion": [
+        "Se cierra al empezar a andar.",
+        "Se abre desde dentro con la manilla y con el botón central."
+      ],
+      "volverAtras": "Desactiva la opción o recupera la copia.",
+      "codificacion": {
+        "necesaria": "si",
+        "texto": "Cierre automático y su velocidad.",
+        "titan": true
+      },
+      "itv": "No cambia nada que se inspeccione. Las puertas deben poder abrirse desde dentro.",
+      "enlaces": [
+        {
+          "texto": "Abrir Personalizar",
+          "destino": "#personalizar"
+        }
+      ],
+      "fuentes": [
+        {
+          "id": "bmw-carroceria",
+          "respalda": "La función existe de serie, viene desactivada y el coche se abre solo en un accidente."
+        }
+      ]
+    },
+    {
+      "id": "ventanillas-mando",
+      "grupo": "comodidad",
+      "nombre": "Ventanillas y techo con el mando",
+      "estado": "viable",
+      "resumen": "Abre las ventanillas y el techo antes de entrar, manteniendo pulsado el mando.",
+      "valePara": "E46 con elevalunas eléctricos y mando. El techo solo si es eléctrico.",
+      "dificultad": "fácil",
+      "tiempo": null,
+      "coste": null,
+      "material": [
+        {
+          "que": "Nada: solo el cable de diagnosis",
+          "cantidad": "1"
+        }
+      ],
+      "herramientas": ["TITÁN y tu cable"],
+      "seguridad": [
+        "Mira siempre el coche al cerrar y comprueba antes el antiatrapamiento. Manteniendo el botón interior, el antiatrapamiento no actúa."
+      ],
+      "pasos": [
+        "Comprueba que cada ventanilla sube y baja del todo con un toque.",
+        "Prueba el antiatrapamiento con un cartón blando, nunca con la mano.",
+        "Abre Personalizar, lee la electrónica de carrocería y guarda la copia.",
+        "Activa la apertura con el mando. Activa el cierre solo si tu módulo lo ofrece.",
+        "Guarda, espera un minuto y prueba junto al coche."
+      ],
+      "conexiones": [],
+      "sinConfirmar": [
+        "Cerrar con el mando no figura en el documento BMW que he leído, que solo describe abrir. Depende de tu módulo."
+      ],
+      "comprobacion": [
+        "Abre manteniendo el botón y para al soltarlo.",
+        "Si encuentra resistencia al cerrar, vuelve atrás."
+      ],
+      "volverAtras": "Desactiva la opción o recupera la copia.",
+      "codificacion": {
+        "necesaria": "si",
+        "texto": "Apertura y cierre de confort, con o sin techo.",
+        "titan": true
+      },
+      "itv": "No afecta si las ventanillas funcionan y el antiatrapamiento está bien.",
+      "enlaces": [
+        {
+          "texto": "Abrir Personalizar",
+          "destino": "#personalizar"
+        }
+      ],
+      "fuentes": [
+        {
+          "id": "bmw-carroceria",
+          "respalda": "Apertura con mando, cierre desde la cerradura, límites y antiatrapamiento."
+        }
+      ]
+    },
+    {
+      "id": "retrovisores-plegables",
+      "grupo": "comodidad",
+      "nombre": "Retrovisores que se pliegan solos",
+      "estado": "viable",
+      "resumen": "Montar los retrovisores plegables originales y activar que se plieguen al cerrar.",
+      "valePara": "Coupé del restyling según la guía encontrada. El sistema cambió en 2003: compara conectores antes de comprar.",
+      "dificultad": "media",
+      "tiempo": null,
+      "coste": null,
+      "material": [
+        {
+          "que": "Retrovisores plegables originales de tu carrocería y época",
+          "cantidad": "2"
+        },
+        {
+          "que": "Botonera con mando de plegado",
+          "cantidad": "1"
+        },
+        {
+          "que": "Módulos de puerta, si tu año los necesita",
+          "cantidad": "2"
+        }
+      ],
+      "herramientas": ["Torx", "Palanca de plástico", "Polímetro"],
+      "seguridad": [
+        "Hay airbag en la puerta: batería desconectada y no pongas el contacto con conectores amarillos sueltos."
+      ],
+      "pasos": [
+        "Mira con el bastidor si tu coche lleva retrovisores antiguos o los de 2003 en adelante.",
+        "Compara el conector del donante con el tuyo antes de pagar.",
+        "Desconecta la batería y espera unos minutos.",
+        "Quita el triángulo interior y el panel de la puerta con cuidado.",
+        "Suelta el conector y los tornillos y cambia el retrovisor sin dejarlo colgando del cable.",
+        "Cambia la botonera y monta todo.",
+        "Lee la electrónica de carrocería en Personalizar, guarda copia y activa el plegado."
+      ],
+      "conexiones": [],
+      "sinConfirmar": [
+        "Patillas de los módulos de puerta anteriores a 2003.",
+        "Si tu módulo de carrocería admite el plegado: lo sabrás al leerlo."
+      ],
+      "comprobacion": [
+        "Pliegan y despliegan igual los dos lados.",
+        "Ajuste y calefacción del cristal funcionan.",
+        "Sin testigo de airbag."
+      ],
+      "volverAtras": "Guarda los retrovisores y la botonera originales y la copia del ajuste.",
+      "codificacion": {
+        "necesaria": "si",
+        "texto": "Plegado de retrovisores y plegado al cerrar con el mando.",
+        "titan": true
+      },
+      "itv": "Deben ser retrovisores homologados, firmes y con el cristal sano.",
+      "enlaces": [
+        {
+          "texto": "Abrir Personalizar",
+          "destino": "#personalizar"
+        }
+      ],
+      "fuentes": [
+        {
+          "id": "bmw-carroceria",
+          "respalda": "Cambio de sistema en 2003 y mando desde el módulo de carrocería."
+        },
+        {
+          "id": "espejos-ljc",
+          "respalda": "Caso real en coupé del restyling y diferencias según fecha."
+        }
+      ]
+    },
+    {
+      "id": "retrovisor-antideslumbrante",
+      "grupo": "comodidad",
+      "nombre": "Retrovisor interior antideslumbrante",
+      "estado": "viable",
+      "resumen": "Se oscurece solo de noche. BMW lo vendía como accesorio y no hay que codificar.",
+      "valePara": "E46. Con brújula u otras funciones, el conector cambia.",
+      "dificultad": "media",
+      "tiempo": "Unos 45 minutos, según BMW",
+      "coste": null,
+      "material": [
+        {
+          "que": "Conjunto BMW con retrovisor y cableado",
+          "cantidad": "1",
+          "ref": "61 31 0 148 128"
+        },
+        {
+          "que": "Conectores en paralelo o soldadura con funda",
+          "cantidad": "3"
+        }
+      ],
+      "herramientas": ["Palanca de plástico", "Polímetro", "Crimpadora"],
+      "seguridad": [
+        "Hay airbag de cabeza en el montante: el cable no puede pasar por delante ni atado a él.",
+        "Batería desconectada."
+      ],
+      "pasos": [
+        "Lee averías y desconecta el negativo.",
+        "Quita la guantera, el embellecedor del montante derecho y el retrovisor.",
+        "Baja un poco el borde delantero del techo.",
+        "Mete los tres cables en el conector negro de 10 vías según la tabla.",
+        "Pasa el cable bajo el techo y por el montante derecho, sujeto a las grapas originales y fuera del airbag.",
+        "Detrás de la guantera, une cada cable en paralelo con el del mismo color. Confirma cada uno con el polímetro.",
+        "Monta, conecta la batería y prueba."
+      ],
+      "conexiones": [
+        {
+          "punto": "Retrovisor, X18246 patilla 3",
+          "dato": "Verde-blanco: corriente con contacto",
+          "fuentes": ["bmw-espejo"]
+        },
+        {
+          "punto": "Retrovisor, X18246 patilla 10",
+          "dato": "Marrón-negro: masa",
+          "fuentes": ["bmw-espejo"]
+        },
+        {
+          "punto": "Retrovisor, X18246 patilla 1",
+          "dato": "Azul-amarillo: señal de marcha atrás",
+          "fuentes": ["bmw-espejo"]
+        }
+      ],
+      "sinConfirmar": ["Retrovisores de otros modelos o copias: su conector puede ser distinto."],
+      "comprobacion": [
+        "Se oscurece al tapar el sensor delantero y alumbrar el trasero.",
+        "Se aclara al meter marcha atrás.",
+        "Sin testigo de airbag."
+      ],
+      "volverAtras": "Quita las tres uniones, aísla los cables y monta el retrovisor antiguo.",
+      "codificacion": {
+        "necesaria": "no",
+        "texto": "BMW no pide codificación.",
+        "titan": false
+      },
+      "itv": "Debe quedar firme y no tapar la visión.",
+      "enlaces": [],
+      "fuentes": [
+        {
+          "id": "bmw-espejo",
+          "respalda": "Referencia, tiempo, patillas, colores y aviso del airbag (febrero de 2002)."
+        }
+      ]
+    },
+    {
+      "id": "control-crucero",
+      "grupo": "comodidad",
+      "nombre": "Control de crucero",
+      "estado": "viable",
+      "resumen": "El motor ya sabe hacerlo: faltan los botones del volante y un cable.",
+      "valePara": "BMW lo confirma en E46 desde 06/99 con volante deportivo de airbag de dos etapas y motor M54. En el 323Ci M52TU, sin confirmar.",
+      "dificultad": "difícil",
+      "tiempo": "Alrededor de 1 hora según BMW. Si no lo has hecho nunca, bastante más",
+      "coste": null,
+      "material": [
+        {
+          "que": "Conjunto BMW de botones y cableado para volante deportivo",
+          "cantidad": "1",
+          "ref": "65 71 0 021 159"
+        }
+      ],
+      "herramientas": [
+        "Torx T30",
+        "Dinamométrica",
+        "Crimpadora",
+        "Destornilladores",
+        "Palanca de plástico"
+      ],
+      "seguridad": [
+        "Airbag: batería desconectada, espera y no lo dejes boca abajo ni midas sus cables con polímetro. Si no tienes experiencia, taller.",
+        "Un crucero que no se suelta al frenar es peligroso: pruébalo como indica la comprobación."
+      ],
+      "pasos": [
+        "Comprueba con el bastidor tu tipo de volante y airbag.",
+        "Lee averías y desconecta la batería.",
+        "Retira airbag, volante, tapas de la columna, guantera del conductor, mando de luces y tapa de la caja de centralitas.",
+        "Lleva el cableado por la guía de la columna y mete los tres cables en el conector verde de 10 vías.",
+        "En el conector del módulo de luces, une los dos cables indicados con los terminales dobles del conjunto.",
+        "Pasa el cable azul-negro a la caja de centralitas y mételo en la patilla libre 27 del conector negro de 40 vías del motor.",
+        "Monta los botones, el volante y el airbag con el par del manual de taller.",
+        "Conecta la batería y lee averías."
+      ],
+      "conexiones": [
+        {
+          "punto": "Columna, X10170 (verde, 10 vías) patilla 8",
+          "dato": "Azul-negro",
+          "fuentes": ["bmw-crucero"]
+        },
+        {
+          "punto": "Columna, X10170 patilla 9",
+          "dato": "Blanco-rojo-amarillo",
+          "fuentes": ["bmw-crucero"]
+        },
+        {
+          "punto": "Columna, X10170 patilla 10",
+          "dato": "Violeta-amarillo",
+          "fuentes": ["bmw-crucero"]
+        },
+        {
+          "punto": "Módulo de luces, X12",
+          "dato": "Patilla 27 violeta-amarillo y patilla 21 blanco-rojo-amarillo",
+          "fuentes": ["bmw-crucero"]
+        },
+        {
+          "punto": "Centralita del motor, X60004 patilla 27",
+          "dato": "Azul-negro",
+          "fuentes": ["bmw-crucero"]
+        }
+      ],
+      "sinConfirmar": [
+        "323Ci con M52TU: solo hay testimonios. Confirma el esquema antes de comprar.",
+        "El documento BMW nombra de dos maneras la señal de cada cable en X10170. Color y patilla sí coinciden: guíate por ellos."
+      ],
+      "comprobacion": [
+        "Sin testigo de airbag ni averías.",
+        "En parado, el freno y el embrague cambian de estado en la diagnosis.",
+        "En recta vacía, el crucero se suelta al tocar el freno, el embrague y el botón de apagado."
+      ],
+      "volverAtras": "Saca el cable de la centralita y vuelve a los botones originales. Guarda las tapas.",
+      "codificacion": {
+        "necesaria": "no",
+        "texto": "BMW indica que no se codifique. Si no responde, lee el cuadro antes de cambiar nada.",
+        "titan": false
+      },
+      "itv": "Conserva un volante original con airbag que funcione. No se permite cambiar un volante con airbag por otro sin él.",
+      "enlaces": [],
+      "fuentes": [
+        {
+          "id": "bmw-crucero",
+          "respalda": "Compatibilidad, desmontaje, patillas, colores y ausencia de codificación."
+        },
+        {
+          "id": "reformas",
+          "respalda": "Apartado 6.3: volante y airbag."
+        }
+      ]
+    },
+    {
+      "id": "ordenador-a-bordo",
+      "grupo": "comodidad",
+      "nombre": "Ordenador de a bordo",
+      "estado": "viable",
+      "resumen": "Consumo, autonomía y temperatura en el cuadro, con la palanca que lleva botón.",
+      "valePara": "E46 sin ordenador. El cuadro debe admitirlo: se comprueba al leerlo.",
+      "dificultad": "media",
+      "tiempo": null,
+      "coste": null,
+      "material": [
+        {
+          "que": "Palanca de intermitentes original con botón de ordenador, de tu año",
+          "cantidad": "1"
+        },
+        {
+          "que": "Sensor de temperatura exterior, si tu coche no lo lleva",
+          "cantidad": "1"
+        }
+      ],
+      "herramientas": ["Torx", "Palanca de plástico", "TITÁN y tu cable"],
+      "seguridad": ["Trabajas junto al volante: batería desconectada y no golpees la columna."],
+      "pasos": [
+        "Lee el cuadro en Personalizar y guarda la copia. Mira si ofrece el ordenador de a bordo.",
+        "Si no lo ofrece, no compres nada.",
+        "Desconecta la batería y quita las tapas de la columna.",
+        "Cambia la palanca izquierda y conecta su enchufe.",
+        "Monta, conecta la batería y activa solo la opción del ordenador.",
+        "Recorre las pantallas con el botón."
+      ],
+      "conexiones": [],
+      "sinConfirmar": [
+        "Patilla del botón y referencia de la palanca: búscalas con el bastidor.",
+        "En un 323Ci de 1999 con palanca puesta, un usuario no veía datos y no quedó resuelto."
+      ],
+      "comprobacion": [
+        "Cambian consumo, autonomía y temperatura.",
+        "Intermitentes y largas funcionan.",
+        "Los kilómetros son los mismos."
+      ],
+      "volverAtras": "Recupera la copia del cuadro y monta la palanca antigua.",
+      "codificacion": {
+        "necesaria": "si",
+        "texto": "Opción de ordenador de a bordo del cuadro. No toques nada más.",
+        "titan": true
+      },
+      "itv": "No afecta si velocímetro, testigos e intermitentes funcionan bien.",
+      "enlaces": [
+        {
+          "texto": "Abrir Personalizar",
+          "destino": "#personalizar"
+        }
+      ],
+      "fuentes": [
+        {
+          "id": "bentley-obc",
+          "respalda": "El procedimiento es cambiar la palanca y programar el cuadro. Lo he visto en el resumen del buscador."
+        },
+        {
+          "id": "obc-foro",
+          "respalda": "Caso de un 323Ci con palanca y sin datos en el cuadro, sin solución publicada."
+        }
+      ]
+    },
+    {
+      "id": "sensores-aparcamiento",
+      "grupo": "comodidad",
+      "nombre": "Sensores de aparcamiento",
+      "estado": "viable",
+      "resumen": "Cuatro sensores traseros con aviso sonoro, universales o de BMW.",
+      "valePara": "Cualquiera con un juego universal. El conjunto BMW confirmado es del compact, no del coupé.",
+      "dificultad": "media",
+      "tiempo": "Unas 4 horas para el conjunto BMW del compact",
+      "coste": null,
+      "material": [
+        {
+          "que": "Juego de sensores con módulo, zumbador y broca de su medida",
+          "cantidad": "1"
+        },
+        {
+          "que": "Fusible en línea del valor del fabricante",
+          "cantidad": "1"
+        }
+      ],
+      "herramientas": ["Taladro", "Cinta y metro", "Polímetro", "Llaves de vaso", "Crimpadora"],
+      "seguridad": [
+        "Mide dos veces antes de taladrar y mira qué hay detrás del plástico.",
+        "No pases el cable junto al escape."
+      ],
+      "pasos": [
+        "Marca altura y separación según las instrucciones del juego, con el parachoques puesto y el coche nivelado.",
+        "Desmonta el parachoques y comprueba que no hay refuerzo detrás de cada marca.",
+        "Taladra desde fuera, limpia los bordes y encaja los sensores con su flecha hacia arriba.",
+        "Mete el cable en el maletero por un pasacables con goma.",
+        "Busca la corriente de marcha atrás en el piloto con el polímetro: solo debe haber 12 V con la marcha metida.",
+        "Conecta ahí el módulo con su fusible y la masa a un tornillo de chapa limpia.",
+        "Sujeta el módulo y monta el parachoques."
+      ],
+      "conexiones": [],
+      "sinConfirmar": [
+        "Color del cable de marcha atrás en tu coupé: confírmalo midiendo.",
+        "Conjunto BMW para coupé: búscalo con el bastidor."
+      ],
+      "comprobacion": [
+        "Avisa al acercarse a un objeto y no pita con el camino libre.",
+        "La luz de marcha atrás sigue funcionando.",
+        "No entra agua."
+      ],
+      "volverAtras": "El cable se retira, pero los taladros quedan. Guarda el parachoques original si quieres dejarlo de serie.",
+      "codificacion": {
+        "necesaria": "a-veces",
+        "texto": "Solo el sistema original de BMW. El universal no.",
+        "titan": true
+      },
+      "itv": "Poner sensores no es reforma. Cambiar el parachoques por otro distinto sí.",
+      "enlaces": [
+        {
+          "texto": "Abrir Personalizar",
+          "destino": "#personalizar"
+        }
+      ],
+      "fuentes": [
+        {
+          "id": "reformas",
+          "respalda": "Apartado 8.52: sensores y cámaras no son reforma."
+        },
+        {
+          "id": "bmw-pdc",
+          "respalda": "Existe conjunto BMW para el compact y su tiempo."
+        }
+      ]
+    },
+    {
+      "id": "pantalla-carplay",
+      "grupo": "multimedia",
+      "nombre": "Pantalla con CarPlay o Android Auto",
+      "estado": "viable",
+      "resumen": "Pantalla en el hueco de origen, conservando los mandos del volante.",
+      "valePara": "E46 con radio normal o navegador. Lo importante es el conector: redondo o plano.",
+      "dificultad": "media",
+      "tiempo": null,
+      "coste": null,
+      "material": [
+        {
+          "que": "Pantalla para E46 con marco del hueco original",
+          "cantidad": "1"
+        },
+        {
+          "que": "Adaptador del conector redondo de 17 vías o plano de 40",
+          "cantidad": "1"
+        },
+        {
+          "que": "Adaptador de antena de BMW",
+          "cantidad": "1"
+        },
+        {
+          "que": "Interfaz para los mandos del volante, si no viene incluida",
+          "cantidad": "1"
+        },
+        {
+          "que": "Alargador hasta el maletero, si tu radio está allí",
+          "cantidad": "1"
+        }
+      ],
+      "herramientas": ["Palanca de plástico", "Destornilladores", "Polímetro"],
+      "seguridad": [
+        "Batería desconectada.",
+        "La pantalla y sus cables no pueden tapar airbag ni estorbar pedales, palanca o volante."
+      ],
+      "pasos": [
+        "Saca tu radio antes de comprar y mira el conector. Con navegador, busca la radio tras el tapizado izquierdo del maletero.",
+        "Mira si llevas amplificador Harman Kardon y si el conector es plano.",
+        "Compra pantalla y adaptadores para esa combinación exacta.",
+        "Desconecta la batería, quita molduras y radio y haz una foto de cada enchufe.",
+        "Conecta el adaptador, la antena, el micrófono y los puertos USB. No cortes el cableado original.",
+        "Con Harman Kardon y conector plano, usa la solución que indique el vendedor: ese amplificador es digital.",
+        "Prueba todo antes de atornillar. Lleva los cables sujetos y sin roces.",
+        "Deja el coche cerrado y comprueba que la pantalla se apaga."
+      ],
+      "conexiones": [],
+      "sinConfirmar": [
+        "Patillas del amplificador y del encendido: usa la hoja de tu adaptador.",
+        "Compatibilidad de cada marca de pantalla con tu radio."
+      ],
+      "comprobacion": [
+        "Suenan todos los altavoces.",
+        "Responden los mandos del volante.",
+        "La batería no se descarga en reposo."
+      ],
+      "volverAtras": "Con adaptadores enchufables se vuelve a la radio original sin cortar nada.",
+      "codificacion": {
+        "necesaria": "no",
+        "texto": "Normalmente se ajusta en la propia pantalla.",
+        "titan": false
+      },
+      "itv": "En el hueco de origen no es reforma. Si añades otra pantalla en el salpicadero, consulta el apartado 8.20. No veas vídeo conduciendo.",
+      "enlaces": [
+        {
+          "texto": "Ver la cámara trasera",
+          "destino": "mod:camara-trasera"
+        }
+      ],
+      "fuentes": [
+        {
+          "id": "incartec",
+          "respalda": "Conector redondo o plano, situación de la radio y problema del amplificador digital."
+        },
+        {
+          "id": "reformas",
+          "respalda": "Apartado 8.20: multimedia en el hueco de origen."
+        }
+      ]
+    },
+    {
+      "id": "camara-trasera",
+      "grupo": "multimedia",
+      "nombre": "Cámara trasera",
+      "estado": "viable",
+      "resumen": "La imagen aparece al meter marcha atrás.",
+      "valePara": "E46 con una pantalla que tenga entrada de cámara.",
+      "dificultad": "media",
+      "tiempo": null,
+      "coste": null,
+      "material": [
+        {
+          "que": "Cámara de 12 V con cable de vídeo",
+          "cantidad": "1"
+        },
+        {
+          "que": "Relé de 5 patas y fusible, si hay ruido o parpadeo",
+          "cantidad": "1"
+        }
+      ],
+      "herramientas": ["Polímetro", "Crimpadora", "Palanca de plástico"],
+      "seguridad": [
+        "No taladres sin mirar qué hay detrás.",
+        "La cámara no puede tapar la matrícula ni su luz."
+      ],
+      "pasos": [
+        "Decide el sitio sin tapar matrícula, luz ni apertura del maletero.",
+        "Pasa el cable por la goma del portón y por el lateral, sin pellizcos.",
+        "Busca en el piloto el cable que tiene 12 V solo con marcha atrás.",
+        "Conecta ahí el rojo de la cámara y el negro a chapa limpia.",
+        "En la pantalla, conecta el vídeo a la entrada de cámara y el aviso de marcha atrás al cable de ese nombre.",
+        "Si la imagen parpadea, alimenta la cámara con fusible y relé, y deja que la luz de marcha atrás solo active el relé.",
+        "No uses conectores de pinza rápida: crimpa o suelda."
+      ],
+      "conexiones": [],
+      "sinConfirmar": [
+        "Color del cable de marcha atrás del coche: mídelo.",
+        "En pantallas Dynavin el aviso es el cable verde REVERSE. En otras marcas cambia."
+      ],
+      "comprobacion": [
+        "Aparece al meter marcha atrás y se quita al sacarla.",
+        "La luz de marcha atrás luce normal.",
+        "La matrícula se lee y se ilumina."
+      ],
+      "volverAtras": "Retira las uniones, aísla los cables y tapa el agujero con su goma.",
+      "codificacion": {
+        "necesaria": "no",
+        "texto": "Se ajusta en la pantalla.",
+        "titan": false
+      },
+      "itv": "Una cámara de aparcamiento no es reforma si no tapa matrícula ni luces.",
+      "enlaces": [
+        {
+          "texto": "Ver la pantalla",
+          "destino": "mod:pantalla-carplay"
+        }
+      ],
+      "fuentes": [
+        {
+          "id": "dynavin-camara",
+          "respalda": "Conexión en E46, uso de relé y rechazo de los conectores de pinza."
+        },
+        {
+          "id": "reformas",
+          "respalda": "Apartado 8.52: las cámaras de aparcamiento no son reforma."
+        }
+      ]
+    },
+    {
+      "id": "aux-bluetooth",
+      "grupo": "multimedia",
+      "nombre": "AUX y Bluetooth con la radio original",
+      "estado": "viable",
+      "resumen": "Música del móvil sin cambiar la radio, con toma AUX de BMW o módulo Bluetooth.",
+      "valePara": "BMW limita esta toma AUX a coches desde 09/02 con ciertas radios. BlueBus cubre más E46: consulta su lista.",
+      "dificultad": "media",
+      "tiempo": "Alrededor de 1,5 horas la toma AUX, según BMW",
+      "coste": null,
+      "material": [
+        {
+          "que": "Conjunto BMW de toma AUX, la referencia según tu radio",
+          "cantidad": "1",
+          "ref": "65 12 0 153 501, 502 o 503"
+        },
+        {
+          "que": "O módulo BlueBus con su cableado para E46",
+          "cantidad": "1"
+        }
+      ],
+      "herramientas": [
+        "Palanca de plástico",
+        "Destornilladores",
+        "Broca de 3 y 8 mm para la toma BMW"
+      ],
+      "seguridad": ["Batería desconectada. Mira detrás de la guantera antes de taladrar."],
+      "pasos": [
+        "Identifica tu radio: Business con CD, navegador o monitor.",
+        "Elige la toma BMW si tu coche es de 09/02 o posterior con esas radios. Si no, mira la lista de BlueBus.",
+        "Para la toma BMW, desmonta guantera y radio y haz los agujeros de la plantilla.",
+        "Con radio Business CD, enchufa el conector verde de 10 vías al enchufe de la radio.",
+        "Con navegador o monitor, enchufa el conector negro de 3 vías al enchufe recogido.",
+        "Para BlueBus en E46, el módulo va tras el tapizado derecho del maletero, en el enchufe del cargador.",
+        "Monta, conecta la batería y elige AUX con la tecla MODE, o empareja el móvil."
+      ],
+      "conexiones": [
+        {
+          "punto": "Radio Business CD, X18805 (verde, 10 vías)",
+          "dato": "Patillas 4, 8 y 9: audio izquierdo, derecho y masa según la hoja BMW",
+          "fuentes": ["bmw-aux"]
+        },
+        {
+          "punto": "Navegador o monitor, X14118 (negro, 3 vías)",
+          "dato": "Toma AUX enchufable, sin cortar cables",
+          "fuentes": ["bmw-aux"]
+        }
+      ],
+      "sinConfirmar": [
+        "Tomas AUX por menos dinero para coches anteriores: hay referencias que se contradicen."
+      ],
+      "comprobacion": ["Aparece AUX al pulsar MODE.", "Suena por los dos lados y sin zumbido."],
+      "volverAtras": "Se desenchufa. Solo queda el agujero de la guantera.",
+      "codificacion": {
+        "necesaria": "no",
+        "texto": "BMW indica que no hace falta.",
+        "titan": false
+      },
+      "itv": "No es reforma.",
+      "enlaces": [],
+      "fuentes": [
+        {
+          "id": "bmw-aux",
+          "respalda": "Radios válidas, tiempo, referencias, enchufes y uso."
+        },
+        {
+          "id": "bluebus",
+          "respalda": "Módulo Bluetooth para E46."
+        },
+        {
+          "id": "bluebus-cableado",
+          "respalda": "Situación del módulo en el maletero."
+        }
+      ]
+    },
+    {
+      "id": "altavoces-amplificador",
+      "grupo": "multimedia",
+      "nombre": "Altavoces y amplificador",
+      "estado": "viable",
+      "resumen": "Mejor sonido con altavoces de 13 cm y, si quieres, amplificador en el maletero.",
+      "valePara": "Coupé y berlina con adaptadores. Con Harman Kardon hay que respetar o sustituir el sistema entero.",
+      "dificultad": "media",
+      "tiempo": null,
+      "coste": "Un caso real pagó unas 130 libras por altavoces y adaptadores (Reino Unido, abril de 2015)",
+      "material": [
+        {
+          "que": "Altavoces de 13 cm (5,25 pulgadas), poco profundos",
+          "cantidad": "2 o 4"
+        },
+        {
+          "que": "Anillos adaptadores para E46",
+          "cantidad": "2 o 4"
+        },
+        {
+          "que": "Agudos de 25 mm como máximo sin modificar su soporte",
+          "cantidad": "2"
+        },
+        {
+          "que": "Cable, fusible y amplificador, si lo pones",
+          "cantidad": "1 juego"
+        }
+      ],
+      "herramientas": ["Torx", "Palanca de plástico", "Lima", "Crimpadora", "Polímetro"],
+      "seguridad": [
+        "Hay airbag en la puerta: batería desconectada.",
+        "El cable del amplificador lleva un fusible junto a la batería, del valor que admita el cable.",
+        "Aparta los cables del recorrido del cristal."
+      ],
+      "pasos": [
+        "Mira si llevas Harman Kardon y qué radio tienes.",
+        "Desconecta la batería y quita el panel de la puerta y el triángulo del agudo.",
+        "Suelta los tres tornillos del altavoz y mide la profundidad libre con el cristal bajado.",
+        "Presenta el adaptador y lima los agujeros si no coinciden.",
+        "Conecta respetando positivo y negativo y sujeta el filtro para que no suene.",
+        "Atrás, comprueba que la rejilla cierra encima del agudo.",
+        "Si pones amplificador, lleva la corriente por un lado y la señal por el otro.",
+        "Prueba antes de cerrar."
+      ],
+      "conexiones": [],
+      "sinConfirmar": [
+        "Colores de los cables de altavoz: usa un adaptador enchufable o mide.",
+        "Los de 16,5 cm en el coupé: un vendedor ofrece paneles y otro dice que no caben."
+      ],
+      "comprobacion": [
+        "Sin vibraciones ni roces del cristal.",
+        "Sin zumbido con el motor en marcha.",
+        "Sin testigo de airbag."
+      ],
+      "volverAtras": "Guarda altavoces, rejillas y conectores originales.",
+      "codificacion": {
+        "necesaria": "no",
+        "texto": "No hace falta.",
+        "titan": false
+      },
+      "itv": "No es reforma si nada queda suelto. El amplificador y la caja deben ir bien fijados.",
+      "enlaces": [],
+      "fuentes": [
+        {
+          "id": "altavoces-blog",
+          "respalda": "Medida máxima, problemas de montaje y precio de un caso real en berlina."
+        },
+        {
+          "id": "incartec",
+          "respalda": "Señal y encendido del Harman Kardon y límites del digital."
+        }
+      ]
+    },
+    {
+      "id": "frenos-330",
+      "grupo": "conduccion",
+      "nombre": "Frenos de 330 en un 323",
+      "estado": "reforma",
+      "resumen": "Discos de 325 mm delante y 320 mm detrás, con sus pinzas y soportes.",
+      "valePara": "323Ci. El 330Ci ya los lleva: ahí basta con ponerlos en buen estado.",
+      "dificultad": "difícil",
+      "tiempo": null,
+      "coste": null,
+      "material": [
+        {
+          "que": "Discos delanteros de 325 x 25 mm",
+          "cantidad": "2"
+        },
+        {
+          "que": "Pinzas y soportes delanteros de 330",
+          "cantidad": "2"
+        },
+        {
+          "que": "Discos traseros de 320 x 22 mm con sus pinzas y soportes, si haces el eje",
+          "cantidad": "2"
+        },
+        {
+          "que": "Pastillas, tornillos nuevos, latiguillos y líquido",
+          "cantidad": "1 juego"
+        },
+        {
+          "que": "Llantas de 17 pulgadas o más",
+          "cantidad": "4"
+        }
+      ],
+      "herramientas": [
+        "Dinamométrica",
+        "Llaves de tubo de freno",
+        "Borriquetas",
+        "Purgador",
+        "Reloj comparador"
+      ],
+      "seguridad": [
+        "Un fallo aquí deja el coche sin freno. Si no has hecho frenos antes, taller.",
+        "No mezcles pinzas y soportes de otra medida.",
+        "Purga con el líquido que marca el tapón y no reutilices tornillos de un solo uso."
+      ],
+      "pasos": [
+        "Mide los discos que llevas: un 323 puede traer 286 o 300 mm delante.",
+        "Pide presupuesto de la reforma antes de comprar.",
+        "Compra pinza, soporte y disco del mismo coche donante, revisados.",
+        "Detrás, consulta el freno de mano: puede hacer falta cambiar buje, zapatas y plato.",
+        "Monta con los pares del manual de taller y comprueba que nada roza en la llanta.",
+        "Purga cada rueda y comprueba que el pedal queda alto y firme.",
+        "Asienta las pastillas en una zona segura.",
+        "Haz la documentación antes de usar el coche en la calle."
+      ],
+      "conexiones": [],
+      "sinConfirmar": [
+        "Si hay que cambiar la bomba o la programación del control de estabilidad: pregúntalo al técnico de la reforma.",
+        "Frenos de M3: las fuentes no coinciden en el disco y no lo doy por montaje directo."
+      ],
+      "comprobacion": [
+        "Pedal firme y sin fugas.",
+        "El freno de mano sujeta en pendiente.",
+        "Frenada igual en los dos lados en la máquina de la ITV.",
+        "La rueda gira libre."
+      ],
+      "volverAtras": "Guarda el juego original completo. Volver atrás exige también regularizar los papeles.",
+      "codificacion": {
+        "necesaria": "no",
+        "texto": "TITÁN no reprograma la unidad de frenos.",
+        "titan": false
+      },
+      "itv": "Reforma 7.1: proyecto, certificado de obra, informe de conformidad y certificado de taller. Con control de estabilidad, el informe debe confirmar que sigue funcionando.",
+      "enlaces": [],
+      "fuentes": [
+        {
+          "id": "brembo-330",
+          "respalda": "Medidas de los discos del 330i: 325 x 25 y 320 x 22 mm."
+        },
+        {
+          "id": "brembo-323",
+          "respalda": "Medidas del 323i: 286 o 300 delante, 276 o 294 detrás."
+        },
+        {
+          "id": "frenos-foro",
+          "respalda": "Pinzas y soportes necesarios, freno de mano y llanta mínima de 17."
+        },
+        {
+          "id": "reformas",
+          "respalda": "Apartado 7.1: documentación."
+        }
+      ]
+    },
+    {
+      "id": "silentblocks",
+      "grupo": "conduccion",
+      "nombre": "Silentblocks nuevos",
+      "estado": "viable",
+      "resumen": "Lo que más rejuvenece un E46: brazos traseros y triángulos delanteros sin holguras.",
+      "valePara": "Todos los E46.",
+      "dificultad": "difícil",
+      "tiempo": null,
+      "coste": null,
+      "material": [
+        {
+          "que": "Silentblocks de los brazos longitudinales traseros",
+          "cantidad": "2"
+        },
+        {
+          "que": "Silentblocks traseros de los triángulos delanteros",
+          "cantidad": "2"
+        },
+        {
+          "que": "Tornillos y tuercas autoblocantes nuevos",
+          "cantidad": "1 juego"
+        }
+      ],
+      "herramientas": ["Extractor o prensa", "Dinamométrica", "Borriquetas", "Gato", "Rotulador"],
+      "seguridad": [
+        "Borriquetas en puntos firmes, nunca solo el gato.",
+        "El muelle guarda fuerza: sujeta el brazo antes de soltarlo."
+      ],
+      "pasos": [
+        "Comprueba holguras con una palanca y mira si la goma está rajada.",
+        "Marca con rotulador la posición de soportes y excéntricas.",
+        "Aprovecha para mirar si hay grietas donde se sujeta el subchasis trasero. Si las hay, para y repara antes.",
+        "Sujeta el brazo con un gato, suelta el soporte y saca el silentblock con el extractor.",
+        "Monta el nuevo en la misma orientación que el viejo.",
+        "Aprieta los tornillos de goma con el coche apoyado en sus ruedas, no colgando.",
+        "Lleva el coche a alinear las cuatro ruedas."
+      ],
+      "conexiones": [],
+      "sinConfirmar": ["Par de los silentblocks delanteros: míralo en el manual de taller."],
+      "comprobacion": [
+        "Sin ruidos en baches.",
+        "Brazo al soporte a 110 Nm y soporte a carrocería a 77 Nm.",
+        "Alineado dentro de medidas."
+      ],
+      "volverAtras": "Son piezas de desgaste: basta con montar goma original si pusiste otra dureza.",
+      "codificacion": {
+        "necesaria": "no",
+        "texto": "No hace falta.",
+        "titan": false
+      },
+      "itv": "El recambio equivalente no es reforma. Las holguras sí son motivo de rechazo.",
+      "enlaces": [],
+      "fuentes": [
+        {
+          "id": "ecs-brazos",
+          "respalda": "Pares del eje trasero del E46, apriete a altura de marcha y alineado."
+        },
+        {
+          "id": "z4-altura",
+          "respalda": "Apretar la goma con el coche apoyado. Lo he visto en el resumen del buscador."
+        }
+      ]
+    },
+    {
+      "id": "suspension-barras",
+      "grupo": "conduccion",
+      "nombre": "Suspensión y barras estabilizadoras",
+      "estado": "reforma",
+      "resumen": "Muelles, amortiguadores y barras más firmes, con papeles.",
+      "valePara": "Todos. Usa piezas para tu motor y carrocería.",
+      "dificultad": "difícil",
+      "tiempo": null,
+      "coste": null,
+      "material": [
+        {
+          "que": "Juego de suspensión con documentación para E46",
+          "cantidad": "1"
+        },
+        {
+          "que": "Barras de 27 mm delante y 21 mm detrás, si las cambias",
+          "cantidad": "1 juego"
+        },
+        {
+          "que": "Copelas, topes, gomas y tornillos nuevos",
+          "cantidad": "1 juego"
+        }
+      ],
+      "herramientas": [
+        "Compresor de muelles bueno",
+        "Dinamométrica",
+        "Borriquetas",
+        "Llaves de vaso"
+      ],
+      "seguridad": [
+        "Un muelle comprimido puede matar: usa un compresor en buen estado o llévalo a un taller.",
+        "No cortes muelles."
+      ],
+      "pasos": [
+        "Elige un juego con informe del fabricante y pide presupuesto de la reforma.",
+        "Revisa antes el subchasis trasero: una barra más dura carga más esa zona.",
+        "Cambia los dos lados del mismo eje a la vez.",
+        "Desmonta la rueda, sujeta la mangueta y suelta el amortiguador sin tensar latiguillos ni cables.",
+        "Cambia muelles y copelas con el compresor.",
+        "Monta las barras con sus gomas engrasadas como diga el fabricante.",
+        "Aprieta las gomas con el coche apoyado y alinea.",
+        "Regula los faros al terminar y haz la documentación."
+      ],
+      "conexiones": [],
+      "sinConfirmar": ["Altura mínima concreta: la fija el informe de tu juego y la reforma."],
+      "comprobacion": [
+        "La rueda no roza con la dirección a tope y el coche cargado.",
+        "Misma altura en los dos lados.",
+        "Sin ruidos ni fugas."
+      ],
+      "volverAtras": "Guarda la suspensión original.",
+      "codificacion": {
+        "necesaria": "no",
+        "texto": "Con xenón, recalibra la altura de los faros.",
+        "titan": false
+      },
+      "itv": "Reforma 5.1: proyecto, certificado de obra, informe de conformidad y certificado de taller. Una barra de torretas no es reforma.",
+      "enlaces": [
+        {
+          "texto": "Ver los silentblocks",
+          "destino": "mod:silentblocks"
+        }
+      ],
+      "fuentes": [
+        {
+          "id": "reformas",
+          "respalda": "Apartado 5.1: documentación y barra de torretas."
+        },
+        {
+          "id": "turner-barras",
+          "respalda": "Barras de 27 y 21 mm para E46 normales. Lo he visto en el resumen del buscador."
+        },
+        {
+          "id": "bimmerworld-refuerzo",
+          "respalda": "Existe un refuerzo para la zona del subchasis. Lo he visto en el resumen del buscador."
+        }
+      ]
+    },
+    {
+      "id": "palanca-corta",
+      "grupo": "conduccion",
+      "nombre": "Palanca de cambio más corta",
+      "estado": "viable",
+      "resumen": "Recorridos más cortos con una palanca original de otro BMW o un juego de marca.",
+      "valePara": "E46 manuales. El desmontaje cambia según la caja.",
+      "dificultad": "media",
+      "tiempo": "Un usuario tardó alrededor de 1 hora",
+      "coste": null,
+      "material": [
+        {
+          "que": "Palanca corta compatible confirmada con tu bastidor",
+          "cantidad": "1"
+        },
+        {
+          "que": "Rótula de plástico, arandelas y clip nuevos",
+          "cantidad": "1 juego"
+        }
+      ],
+      "herramientas": ["Palanca de plástico", "Llaves de vaso", "Alicates", "Borriquetas"],
+      "seguridad": [
+        "Freno de mano puesto y ruedas calzadas.",
+        "Si trabajas debajo, borriquetas y escape frío."
+      ],
+      "pasos": [
+        "Confirma la palanca con el vendedor y tu bastidor.",
+        "Tira del pomo hacia arriba, sin torcer, y quita el fuelle.",
+        "Saca la goma interior y mira si hay sitio desde dentro. En el M54, el método de taller desmonta el escape.",
+        "Quita el clip de la varilla y guarda las arandelas.",
+        "Suelta la rótula y saca la palanca hacia arriba.",
+        "Pon la rótula nueva engrasada y encájala con las flechas en el sentido de la marcha.",
+        "Monta varilla, arandelas y clip. Prueba todas las marchas antes de cerrar."
+      ],
+      "conexiones": [],
+      "sinConfirmar": [
+        "Referencia exacta de la palanca de Z4 para tu coche: las fuentes no coinciden.",
+        "Un usuario tuvo problemas para que la palanca quedara centrada."
+      ],
+      "comprobacion": [
+        "Entran todas las marchas y la marcha atrás.",
+        "La palanca vuelve al centro.",
+        "Nada roza en el túnel."
+      ],
+      "volverAtras": "Vuelve a montar la palanca original con el clip nuevo.",
+      "codificacion": {
+        "necesaria": "no",
+        "texto": "No hace falta.",
+        "titan": false
+      },
+      "itv": "Cambiar solo la palanca no es reforma.",
+      "enlaces": [],
+      "fuentes": [
+        {
+          "id": "reformas",
+          "respalda": "Apartado 3.6: cambiar solo la palanca."
+        },
+        {
+          "id": "palanca-taller",
+          "respalda": "Pomo sin girar y escape desmontado en el M54 con ciertas cajas."
+        },
+        {
+          "id": "palanca-foro",
+          "respalda": "Experiencia de montaje, tiempo y centrado. Lo he visto en el resumen del buscador."
+        }
+      ]
+    },
+    {
+      "id": "diferencial",
+      "grupo": "conduccion",
+      "nombre": "Diferencial autoblocante o grupo corto",
+      "estado": "reforma",
+      "resumen": "Más tracción o más salida, a cambio de más vueltas en autovía.",
+      "valePara": "Todos los de tracción trasera, confirmando carcasa y relación con la placa del tuyo.",
+      "dificultad": "difícil",
+      "tiempo": null,
+      "coste": null,
+      "material": [
+        {
+          "que": "Diferencial montado y revisado con la misma carcasa que el tuyo",
+          "cantidad": "1"
+        },
+        {
+          "que": "Aceite del tipo que marque el fabricante",
+          "cantidad": "unos 0,9 litros, según una tabla"
+        },
+        {
+          "que": "Tornillos y retenes nuevos",
+          "cantidad": "1 juego"
+        }
+      ],
+      "herramientas": [
+        "Elevador o cuatro borriquetas",
+        "Gato de cajas",
+        "Dinamométrica",
+        "Llaves Torx y Allen"
+      ],
+      "seguridad": [
+        "El diferencial pesa mucho: sujétalo con gato y cincha.",
+        "Escape frío y coche bien nivelado."
+      ],
+      "pasos": [
+        "Lee la relación en la chapita de la tapa y haz una foto.",
+        "Elige pieza con la misma carcasa y bridas. Un diferencial de M3 no entra sin cambiar más piezas.",
+        "Pide presupuesto de la reforma.",
+        "Desmonta escape y pantallas, marca y suelta el cardán y los palieres.",
+        "Sujeta el diferencial con el gato, suelta los tornillos y bájalo.",
+        "Mira si hay grietas en la zona del subchasis.",
+        "Monta el nuevo, une por las marcas y aprieta al par.",
+        "Llena de aceite hasta el borde del tapón con el coche nivelado.",
+        "Sigue el rodaje que diga el fabricante."
+      ],
+      "conexiones": [],
+      "sinConfirmar": [
+        "Relación de serie del 330Ci manual: las fuentes dicen 2,93 o 3,07. Manda la chapita de tu coche.",
+        "Carcasa de tu coche: mídela o míralo con el bastidor."
+      ],
+      "comprobacion": [
+        "Sin silbidos ni golpes.",
+        "Sin fugas en caliente.",
+        "La velocidad del cuadro coincide con el GPS."
+      ],
+      "volverAtras": "Guarda el diferencial original.",
+      "codificacion": {
+        "necesaria": "a-veces",
+        "texto": "Si la velocidad no coincide con el GPS, revisa el ajuste del cuadro. Los kilómetros no se tocan.",
+        "titan": true
+      },
+      "itv": "Cambiar la relación final o poner autoblocante es reforma 3.4. El velocímetro debe marcar bien.",
+      "enlaces": [
+        {
+          "texto": "Abrir Personalizar",
+          "destino": "#personalizar"
+        }
+      ],
+      "fuentes": [
+        {
+          "id": "reformas",
+          "respalda": "Apartado 3.4: relación final y autoblocante."
+        },
+        {
+          "id": "ecs-brazos",
+          "respalda": "Fijación del diferencial: 110 Nm delante y 174 Nm detrás."
+        },
+        {
+          "id": "dif-vault",
+          "respalda": "Chapita, tipos de carcasa y relaciones, con contradicciones."
+        },
+        {
+          "id": "dif-turner",
+          "respalda": "Los manuales salieron con 2,93 o 3,07. Lo he visto en el resumen del buscador."
+        },
+        {
+          "id": "dif-tabla",
+          "respalda": "Relación 2,93 para el 330i manual y 0,9 litros de aceite."
+        }
+      ]
+    },
+    {
+      "id": "llantas-neumaticos",
+      "grupo": "conduccion",
+      "nombre": "Llantas y neumáticos",
+      "estado": "viable",
+      "resumen": "Medidas mayores sin problemas de ITV si son equivalentes a las tuyas.",
+      "valePara": "Todos. Manda lo que diga tu ficha técnica.",
+      "dificultad": "fácil",
+      "tiempo": null,
+      "coste": null,
+      "material": [
+        {
+          "que": "Llantas de 5 agujeros a 120 mm con centro de 72,6 mm",
+          "cantidad": "4"
+        },
+        {
+          "que": "Neumáticos con índice de carga y velocidad igual o mayor que el de la ficha",
+          "cantidad": "4"
+        },
+        {
+          "que": "Tornillos con el asiento y largo correctos",
+          "cantidad": "20"
+        }
+      ],
+      "herramientas": ["Dinamométrica", "Borriquetas", "Cepillo para el buje"],
+      "seguridad": [
+        "Aprieta en estrella a 120 Nm y repasa tras unos 50 km.",
+        "No uses separadores sin tornillos adecuados y sin mirar la reforma."
+      ],
+      "pasos": [
+        "Apunta las medidas, la carga y la velocidad de tu ficha técnica.",
+        "Calcula el diámetro exterior: la diferencia no puede pasar del 3 %.",
+        "Elige ancho de llanta admitido para ese neumático y mira el desplazamiento (ET).",
+        "Presenta una rueda sin apretar: gira la dirección a tope y mira freno y aletas.",
+        "Limpia el buje, monta y aprieta en estrella.",
+        "Ajusta presiones y comprueba la velocidad con el GPS."
+      ],
+      "conexiones": [],
+      "sinConfirmar": [
+        "Medidas concretas que admite tu coche: están en su ficha técnica, no las copies de otro."
+      ],
+      "comprobacion": [
+        "No roza cargado ni girando.",
+        "Sin vibraciones.",
+        "La velocidad del cuadro nunca marca menos que el GPS."
+      ],
+      "volverAtras": "Guarda las ruedas originales y sus tornillos.",
+      "codificacion": {
+        "necesaria": "no",
+        "texto": "No hace falta con medidas equivalentes.",
+        "titan": false
+      },
+      "itv": "Neumáticos equivalentes no son reforma: carga y velocidad iguales o mayores, diámetro ±3 % y llanta adecuada. Si no lo son, apartado 4.5. Si cambias el ancho de vía con llanta o separadores, 4.4.",
+      "enlaces": [],
+      "fuentes": [
+        {
+          "id": "reformas",
+          "respalda": "Apartados 4.4 y 4.5: equivalencias y ancho de vía."
+        },
+        {
+          "id": "ecs-brazos",
+          "respalda": "Par de las ruedas del E46: 120 Nm."
+        },
+        {
+          "id": "llantas",
+          "respalda": "Agujeros, centro y desplazamientos habituales. Lo he visto en el resumen del buscador."
+        }
+      ]
+    },
+    {
+      "id": "admision-m54b30",
+      "grupo": "motor",
+      "nombre": "Admisión del 3.0 en el 2.5",
+      "estado": "reforma",
+      "resumen": "Colector del M54B30 en el M52TUB25. La guía completa está en Mapas.",
+      "valePara": "323Ci con motor M52TUB25. El 330Ci ya la lleva.",
+      "dificultad": "difícil",
+      "tiempo": null,
+      "coste": null,
+      "material": [
+        {
+          "que": "Colector de admisión y DISA del M54B30",
+          "cantidad": "1"
+        },
+        {
+          "que": "Placa adaptadora para conservar tu mariposa",
+          "cantidad": "1"
+        },
+        {
+          "que": "Juntas y manguitos nuevos",
+          "cantidad": "1 juego"
+        }
+      ],
+      "herramientas": [
+        "Llaves de vaso y Torx",
+        "Dinamométrica",
+        "Máquina de humo o prueba de fugas"
+      ],
+      "seguridad": [
+        "Motor frío y sin presión de gasolina.",
+        "Tapa las entradas de la culata: una tuerca dentro rompe el motor."
+      ],
+      "pasos": [
+        "Abre Mapas y lee la guía de la admisión.",
+        "Haz primero una lectura del motor: sin averías ni fugas de aire.",
+        "Reúne todas las piezas antes de desmontar.",
+        "Aprovecha para cambiar el separador de vapores, que queda debajo del colector.",
+        "Monta conservando tu mariposa y usando la DISA del colector nuevo.",
+        "Comprueba fugas con humo antes de arrancar.",
+        "Lee el motor y ajusta el mapa solo con datos reales."
+      ],
+      "conexiones": [],
+      "sinConfirmar": [
+        "Ganancia en tu coche: la única prueba parecida mostró 6-8 CV por encima de 4.000 vueltas."
+      ],
+      "comprobacion": [
+        "Ralentí estable.",
+        "Sin fugas de aire ni averías.",
+        "Mezcla correcta en una tirada medida."
+      ],
+      "volverAtras": "Guarda colector, DISA, juntas de referencia y el mapa original.",
+      "codificacion": {
+        "necesaria": "a-veces",
+        "texto": "No es codificación: es ajuste del mapa del motor.",
+        "titan": false
+      },
+      "itv": "Puede ser reforma 2.1 (admisión) y 2.9 (potencia). Consulta antes a un laboratorio.",
+      "enlaces": [
+        {
+          "texto": "Abrir la guía en Mapas",
+          "destino": "#mapas"
+        }
+      ],
+      "fuentes": [
+        {
+          "id": "ms4x-b25",
+          "respalda": "Piezas, mariposa y resultado de una prueba parecida."
+        },
+        {
+          "id": "reformas",
+          "respalda": "Apartados 2.1 y 2.9."
+        }
+      ]
+    },
+    {
+      "id": "refrigeracion",
+      "grupo": "motor",
+      "nombre": "Refrigeración a punto",
+      "estado": "viable",
+      "resumen": "La primera mejora de cualquier E46: evita el calentón que rompe la culata.",
+      "valePara": "Todos los de 6 cilindros.",
+      "dificultad": "media",
+      "tiempo": null,
+      "coste": null,
+      "material": [
+        {
+          "que": "Bomba de agua con junta",
+          "cantidad": "1"
+        },
+        {
+          "que": "Termostato con junta",
+          "cantidad": "1"
+        },
+        {
+          "que": "Vaso de expansión y tapón",
+          "cantidad": "1"
+        },
+        {
+          "que": "Manguitos superior e inferior y sensor de temperatura",
+          "cantidad": "1 juego"
+        },
+        {
+          "que": "Correas, y radiador si está viejo o marrón",
+          "cantidad": "1 juego"
+        },
+        {
+          "que": "Anticongelante homologado por BMW y agua destilada",
+          "cantidad": "unos 8,4 litros de mezcla"
+        }
+      ],
+      "herramientas": [
+        "Llave de 32 mm",
+        "Llaves de vaso y Torx",
+        "Dinamométrica",
+        "Bandeja",
+        "Probador de presión"
+      ],
+      "seguridad": [
+        "Nunca abras el tapón en caliente.",
+        "El anticongelante es venenoso: recógelo y llévalo a un punto limpio."
+      ],
+      "pasos": [
+        "Con el motor frío, vacía el radiador y el bloque.",
+        "Quita el ventilador. En el viscoso, la tuerca de 32 mm es de rosca a izquierdas.",
+        "Quita la correa y la canaleta del ventilador.",
+        "Cambia la bomba con su junta. La fuente da 10 Nm para sus tornillos.",
+        "Cambia termostato, manguitos, vaso, tapón y sensor.",
+        "Monta la correa y el ventilador.",
+        "Llena despacio con el tornillo de purga abierto y la calefacción al máximo.",
+        "Cierra la purga cuando salga líquido sin burbujas y sigue rellenando.",
+        "Calienta hasta que abra el termostato, deja enfriar y repasa el nivel."
+      ],
+      "conexiones": [],
+      "sinConfirmar": [
+        "Referencias de cada pieza: búscalas con el bastidor.",
+        "Intervalo: una guía da entre 95.000 y 130.000 km. Mejor mirar el estado."
+      ],
+      "comprobacion": [
+        "Temperatura estable leyendo el motor, no solo la aguja.",
+        "La calefacción calienta.",
+        "Sin fugas en frío ni en caliente."
+      ],
+      "volverAtras": "No hace falta: son piezas de mantenimiento.",
+      "codificacion": {
+        "necesaria": "no",
+        "texto": "No hace falta.",
+        "titan": false
+      },
+      "itv": "No es reforma. Las fugas sí se miran.",
+      "enlaces": [],
+      "fuentes": [
+        {
+          "id": "refri-vault",
+          "respalda": "Piezas, orden, purga, par y cantidad de líquido."
+        },
+        {
+          "id": "refri-turner",
+          "respalda": "El vaso de plástico es un punto débil conocido. Lo he visto en el resumen del buscador."
+        }
+      ]
+    },
+    {
+      "id": "vanos",
+      "grupo": "motor",
+      "nombre": "Juntas del VANOS",
+      "estado": "viable",
+      "resumen": "Recupera fuerza a bajas vueltas y un ralentí más fino.",
+      "valePara": "Motores M52TU y M54, es decir, 323Ci y 330Ci.",
+      "dificultad": "difícil",
+      "tiempo": "Unas 4 horas un profesional y 6 o más en casa",
+      "coste": "Juego de juntas: 60 dólares en la web del fabricante, sin envío ni impuestos (diciembre de 2026)",
+      "material": [
+        {
+          "que": "Juego de juntas Beisan BS001",
+          "cantidad": "1",
+          "ref": "BS001 (Beisan)"
+        },
+        {
+          "que": "Junta del VANOS a la culata",
+          "cantidad": "1",
+          "ref": "11 36 1 433 817"
+        },
+        {
+          "que": "Arandelas del tubo de aceite",
+          "cantidad": "2",
+          "ref": "32 41 1 093 596"
+        },
+        {
+          "que": "Junta de la tapa de válvulas, según fecha del motor",
+          "cantidad": "1"
+        },
+        {
+          "que": "Sellador para las esquinas de la culata",
+          "cantidad": "1"
+        }
+      ],
+      "herramientas": [
+        "Torx T30",
+        "Vasos de 8, 10, 11 y 13 mm",
+        "Llave de 19 mm y de 32 mm",
+        "Allen de 8 mm",
+        "Dinamométrica baja y alta"
+      ],
+      "seguridad": [
+        "Motor frío.",
+        "Los tornillos de los ejes son de rosca a izquierdas y se parten si te equivocas de lado.",
+        "La tapa de escape tiene un muelle: sujétala al soltarla."
+      ],
+      "pasos": [
+        "Lee averías y confirma los síntomas: poca fuerza abajo, tirones cerca de 3.000 vueltas o mal ralentí en frío.",
+        "Quita ventilador, canaleta, caja del filtro de habitáculo y tapas del motor.",
+        "Marca el orden de las bobinas y quita la tapa de válvulas.",
+        "Suelta conectores, tubo de aceite y el soporte de izado.",
+        "Quita los tapones y los dos tornillos de los ejes, a izquierdas.",
+        "Saca la unidad y cambia las juntas de cada pistón, primero la goma y luego el teflón.",
+        "Deja asentar las juntas con aceite dentro del cilindro.",
+        "Monta con junta nueva y los pares de la comprobación.",
+        "Sella las esquinas, cierra la tapa y espera al menos una hora antes de conducir."
+      ],
+      "conexiones": [],
+      "sinConfirmar": [
+        "Si además hace ruido de carraca, las juntas no lo quitan: es otro juego de anillos."
+      ],
+      "comprobacion": [
+        "Pares: unidad 8 Nm, tornillos de ejes 8 Nm, tapas de pistón 50 Nm, tubo de aceite 32 Nm y tapa de válvulas 8 Nm.",
+        "Sin fugas.",
+        "Las juntas se asientan en unos 320 km."
+      ],
+      "volverAtras": "No procede: es una reparación.",
+      "codificacion": {
+        "necesaria": "no",
+        "texto": "No hace falta.",
+        "titan": false
+      },
+      "itv": "No es reforma.",
+      "enlaces": [
+        {
+          "texto": "Qué grabar antes y después",
+          "destino": "#banco"
+        }
+      ],
+      "fuentes": [
+        {
+          "id": "beisan",
+          "respalda": "Motores, síntomas, piezas, tiempos, pasos y pares."
+        },
+        {
+          "id": "beisan-ruido",
+          "respalda": "El ruido es otra avería y otro juego. Lo he visto en el resumen del buscador."
+        }
+      ]
+    },
+    {
+      "id": "separador-aceite",
+      "grupo": "motor",
+      "nombre": "Respiradero del cárter (CCV)",
+      "estado": "viable",
+      "resumen": "Evita que el motor beba aceite por la admisión.",
+      "valePara": "M52TU y M54. Comprueba la referencia: la forma cambia.",
+      "dificultad": "difícil",
+      "tiempo": "De 4 a 7 horas la primera vez, según aficionados",
+      "coste": null,
+      "material": [
+        {
+          "que": "Separador y sus cuatro tubos, mejor en versión para clima frío",
+          "cantidad": "1 juego"
+        },
+        {
+          "que": "Juntas del colector, si lo desmontas",
+          "cantidad": "1 juego"
+        },
+        {
+          "que": "Abrazaderas nuevas",
+          "cantidad": "según juego"
+        }
+      ],
+      "herramientas": [
+        "Llaves de vaso con alargadores",
+        "Torx",
+        "Espejo y linterna",
+        "Alicates largos"
+      ],
+      "seguridad": ["Motor frío.", "Tapa las entradas de admisión: nada puede caer dentro."],
+      "pasos": [
+        "Con el motor caliente al ralentí, mira si cuesta mucho abrir el tapón de aceite, si silba o si echa humo azul.",
+        "Compra separador y todos los tubos: los viejos se rompen al soltarlos.",
+        "Quita la caja del filtro y el tubo de admisión. Trabajarás mejor sin el colector.",
+        "Haz fotos de cada tubo antes de soltarlo.",
+        "Suelta los tubos de la tapa, del colector y de la varilla del aceite, y saca el separador.",
+        "Limpia el paso de la guía de la varilla, que se obstruye.",
+        "Monta el conjunto nuevo y oye el clic de cada unión.",
+        "Comprueba fugas de aire antes de cerrar."
+      ],
+      "conexiones": [],
+      "sinConfirmar": [
+        "Referencia exacta para tu motor y pares del colector: míralos con el bastidor y el manual de taller."
+      ],
+      "comprobacion": [
+        "Ralentí estable y sin silbidos.",
+        "El tapón del aceite sale con una succión ligera.",
+        "El consumo de aceite baja: apúntalo durante 1.000 km."
+      ],
+      "volverAtras": "No procede: es una reparación.",
+      "codificacion": {
+        "necesaria": "no",
+        "texto": "No hace falta.",
+        "titan": false
+      },
+      "itv": "No es reforma. No lo sustituyas por una salida al aire: aumenta la contaminación.",
+      "enlaces": [],
+      "fuentes": [
+        {
+          "id": "ccv-goparts",
+          "respalda": "Cambiar separador y los cuatro tubos, y el fallo por hielo. Lo he visto en el resumen del buscador."
+        },
+        {
+          "id": "ccv-turner",
+          "respalda": "Fragilidad de los tubos y recorrido. Lo he visto en el resumen del buscador."
+        }
+      ]
+    },
+    {
+      "id": "disa",
+      "grupo": "motor",
+      "nombre": "Válvula DISA reforzada",
+      "estado": "viable",
+      "resumen": "Cambia la aleta de plástico por una de metal antes de que el motor se trague una pieza.",
+      "valePara": "Motores M54. La de 2.5 y la de 3.0 no son iguales. En M52TU, confirma la pieza.",
+      "dificultad": "fácil",
+      "tiempo": "De 1 a 2 horas",
+      "coste": null,
+      "material": [
+        {
+          "que": "DISA nueva o juego de reparación metálico de tu cilindrada",
+          "cantidad": "1"
+        },
+        {
+          "que": "Junta de la válvula",
+          "cantidad": "1"
+        }
+      ],
+      "herramientas": [
+        "Torx T40",
+        "Destornilladores",
+        "Allen de 5 mm para el juego metálico",
+        "Dinamométrica"
+      ],
+      "seguridad": [
+        "Motor frío y contacto quitado.",
+        "Si falta el pasador de metal, no arranques: puede estar dentro de la admisión."
+      ],
+      "pasos": [
+        "Abre la caja del filtro, desenchufa el caudalímetro y aparta el tubo de admisión.",
+        "Desenchufa la DISA y quita sus dos tornillos.",
+        "Sácala unos centímetros, cierra la aleta y termina de sacarla.",
+        "Busca holgura, roturas y el pasador. Si falta, busca la pieza antes de seguir.",
+        "Compara la aleta nueva con la vieja: misma medida y forma.",
+        "Monta el juego metálico siguiendo su hoja o pon una válvula nueva.",
+        "Limpia el asiento, entra con la aleta cerrada y aprieta los tornillos a 10 Nm.",
+        "Conecta todo y arranca."
+      ],
+      "conexiones": [],
+      "sinConfirmar": ["Referencia para tu motor: comprueba el número grabado en la tuya."],
+      "comprobacion": ["Sin carraca al ralentí.", "Sin fugas de aire.", "Sin averías nuevas."],
+      "volverAtras": "Puedes volver a montar una válvula original del mismo tipo.",
+      "codificacion": {
+        "necesaria": "no",
+        "texto": "No hace falta.",
+        "titan": false
+      },
+      "itv": "No es reforma: es un recambio.",
+      "enlaces": [],
+      "fuentes": [
+        {
+          "id": "disa-ecs",
+          "respalda": "Desmontaje, riesgo del pasador, tiempo y par de 10 Nm."
+        },
+        {
+          "id": "disa-gas",
+          "respalda": "Herramientas y aviso de que 2.5 y 3.0 tienen distinta aleta."
+        }
+      ]
+    },
+    {
+      "id": "cuadro-m3",
+      "grupo": "cuadro",
+      "nombre": "Agujas y luces de cuadro M3",
+      "estado": "viable",
+      "resumen": "Aspecto de M3 en el cuadro. Lo seguro es cambiar la estética y conservar tu cuadro.",
+      "valePara": "E46. Montar un cuadro M3 completo en un 330 da resultados distintos en cada coche.",
+      "dificultad": "difícil",
+      "tiempo": null,
+      "coste": null,
+      "material": [
+        {
+          "que": "Fondo, aros o agujas para tu cuadro",
+          "cantidad": "1 juego"
+        },
+        {
+          "que": "O cuadro M3 completo, solo si aceptas los límites",
+          "cantidad": "1"
+        }
+      ],
+      "herramientas": ["Torx", "Extractor de agujas", "Pulsera antiestática", "TITÁN y tu cable"],
+      "seguridad": [
+        "Codificar mal un cuadro M3 puede dejarlo estropeado. Haz copia antes de cualquier cambio.",
+        "Los kilómetros no se tocan nunca.",
+        "Un velocímetro mal ajustado es peligroso e ilegal."
+      ],
+      "pasos": [
+        "Decide: cambiar solo la estética de tu cuadro es lo más seguro.",
+        "Lee tu cuadro en Personalizar, guarda copia y haz un vídeo de las agujas al dar el contacto.",
+        "Desconecta la batería y saca el cuadro por sus dos tornillos superiores, sin rayar la columna.",
+        "Marca la posición exacta de cada aguja antes de sacarla.",
+        "Cambia fondo o agujas sin tocar la pista de la placa.",
+        "Si montas un cuadro M3, no copies a ciegas la codificación de otro coche. Usa la opción de adaptar cuadro M3, un cambio cada vez.",
+        "Si el cuadro queda mal, para y usa Reparar un cuadro mal codificado."
+      ],
+      "conexiones": [],
+      "sinConfirmar": [
+        "Luces de aviso de vueltas del M3 en un 330 o 323: varios usuarios no logran que funcionen.",
+        "Temperatura de aceite: a unos les funciona y a otros no."
+      ],
+      "comprobacion": [
+        "Velocidad comparada con GPS a 50, 90 y 120 km/h.",
+        "Vueltas, gasolina y temperatura iguales que en la diagnosis.",
+        "Todos los testigos se encienden al dar el contacto."
+      ],
+      "volverAtras": "Conserva tu cuadro original intacto y su copia. Vuelve a montarlo si algo no marca bien.",
+      "codificacion": {
+        "necesaria": "a-veces",
+        "texto": "Solo con un cuadro M3 completo: adaptar velocidad, vueltas y temperatura.",
+        "titan": true
+      },
+      "itv": "El velocímetro y los testigos deben funcionar. Alterar los kilómetros es ilegal.",
+      "enlaces": [
+        {
+          "texto": "Abrir Personalizar",
+          "destino": "#personalizar"
+        }
+      ],
+      "fuentes": [
+        {
+          "id": "cuadro-foro",
+          "respalda": "Experiencias reales y contradictorias con cuadros M3 en 330Ci y 325i."
+        },
+        {
+          "id": "bmw-luces",
+          "respalda": "El cuadro y el módulo de luces guardan juntos los datos del coche."
+        }
+      ]
+    }
+  ]
+}

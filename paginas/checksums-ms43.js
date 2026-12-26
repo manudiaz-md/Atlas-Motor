@@ -127,7 +127,7 @@ const ChecksumsMS43 = (() => {
     };
   }
 
-  return { verificar, crc };
+  return { descriptores: shape, verificar, crc };
 })();
 
 if (typeof module !== 'undefined') module.exports = ChecksumsMS43;

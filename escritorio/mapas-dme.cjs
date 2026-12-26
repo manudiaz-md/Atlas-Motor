@@ -4,9 +4,11 @@
 const { createHash } = require('node:crypto');
 const Checksums = require('../paginas/checksums-ms43.js');
 const { MapaError } = require('./ms4x.cjs');
-const { MEJORAS, aplicarMejora, motorDe } = require('./mejoras-ms4x.cjs');
+const { MEJORAS, PIEZAS, aplicarMejora, motorDe } = require('./mejoras-ms4x.cjs');
 
 const sha256 = (b) => createHash('sha256').update(b).digest('hex');
+/* Casillas a mano por pedido. El servidor MCP usa el mismo tope. */
+const MAX_CASILLAS = 600;
 const CAL = Object.freeze({
   MS43: { completo: 0x80000, inicio: 0x70000, largo: 0x10000, crc: 0x3fe0 },
   MS42: { completo: 0x80000, inicio: 0x48000, largo: 0x8000, crc: 0x7ee0 },
@@ -77,28 +79,60 @@ const DESTINO_SUMAS = [
   ['CRC16 de calibración', 0x73fe0, 2],
   ['CRC16 de programa', 0x6fde0, 2],
 ];
+/* La semilla de la suma de monitorización está en el programa, fuera de una lectura de solo mapas.
+   En los 18 archivos de serie 430069 que publica MS4X es la misma. De otras versiones no consta. */
+const SEMILLA_430069 = 0xa5a5a5a5;
+function monitorizacion(m, b) {
+  if (m.familia !== 'MS43' || m.version !== '430069') return null;
+  let s = SEMILLA_430069;
+  for (const [a, z] of BLOQUES_SUMA)
+    for (let i = m.inicio + a; i < m.inicio + z; i += 2) s = (s + b.readUInt16LE(i)) % 2 ** 32;
+  return s === u32(b, m.inicio + 0x2ffc);
+}
 const arrayBuffer = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
 function verificar(m, b = m.bytes) {
   if (m.familia === 'MS43' && m.version === '430069' && m.completo) {
     try {
       const v = Checksums.verificar(arrayBuffer(b));
-      return { correcta: v.coincide, alcance: 'mapas y programa' };
+      // Los CRC cuadran: la lectura es buena aunque alguien dejara mal una suma de monitorización.
+      const soloMonitorizacion =
+        !v.coincide && v.comprobaciones.every((x) => x.coincide || !x.nombre.startsWith('CRC16'));
+      return {
+        correcta: v.coincide,
+        alcance: 'mapas y programa',
+        ...(soloMonitorizacion ? { monitorizacion: false } : {}),
+      };
     } catch {}
   }
   const c = crcCalibracion(m, b);
-  return c
-    ? { correcta: c.almacenado === c.calculado, alcance: 'mapas' }
-    : { correcta: false, alcance: 'desconocida' };
+  if (!c) return { correcta: false, alcance: 'desconocida' };
+  if (c.almacenado !== c.calculado) return { correcta: false, alcance: 'mapas' };
+  // El CRC cuadra: la lectura es buena aunque alguien dejara mal la otra suma.
+  return monitorizacion(m, b) === false
+    ? { correcta: false, alcance: 'mapas', monitorizacion: false }
+    : { correcta: true, alcance: 'mapas' };
 }
+/* Solo se guarda un archivo con las sumas cerradas, o al que solo le falta la del programa de la
+   MS42, que la cierra MS4X Flasher al grabar. */
+const sePuedeGuardar = (sumas) => sumas.correctas || sumas.pendiente === 'programa';
 /* Deja las sumas del archivo nuevo como las espera la centralita. */
-function cerrarSumas(m, b, tocaPrograma) {
-  if (!verificar(m).correcta)
+function cerrarSumas(m, b, tocaPrograma, ops) {
+  const antes = verificar(m);
+  if (!antes.correcta)
     return {
       correctas: false,
       texto:
-        'La suma del archivo original no cuadra, así que TITÁN no puede asegurar la del nuevo. Vuelve a leer la centralita.',
+        antes.monitorizacion === false
+          ? 'La suma de monitorización del archivo original no cuadra, así que TITÁN no puede asegurar la del nuevo.'
+          : 'La suma del archivo original no cuadra, así que TITÁN no puede asegurar la del nuevo. Vuelve a leer la centralita.',
     };
   if (m.familia === 'MS43' && m.version === '430069' && m.completo) {
+    if (antes.alcance !== 'mapas y programa')
+      return {
+        correctas: false,
+        texto:
+          'El programa de este archivo no es el que TITÁN conoce y no puede cerrar sus sumas. Usa una lectura de solo los mapas.',
+      };
     for (const [nombre, at, n] of DESTINO_SUMAS) {
       const c = Checksums.verificar(arrayBuffer(b)).comprobaciones.find((x) => x.nombre === nombre);
       b.writeUIntLE(Number(c.calculado), at, n);
@@ -128,11 +162,36 @@ function cerrarSumas(m, b, tocaPrograma) {
   }
   const c = crcCalibracion(m, b);
   b.writeUInt16LE(c.calculado, c.at);
+  if (tocaPrograma)
+    return m.familia === 'MS42'
+      ? {
+          correctas: false,
+          pendiente: 'programa',
+          texto:
+            'Cambia el programa de la centralita. La suma de los mapas está corregida; la del programa la corrige MS4X Flasher al grabar. No lo grabes con otro programa.',
+        }
+      : {
+          correctas: false,
+          texto: 'TITÁN no sabe cerrar la suma del programa de la versión ' + m.version + '.',
+        };
+  if (llevaParches(m, ops))
+    return {
+      correctas: false,
+      pendiente: 'programa',
+      texto:
+        'La suma de los mapas está corregida. El programa de este archivo ya lleva cambios de MS4X y TITÁN no puede comprobar su suma: la corrige MS4X Flasher al grabar. No lo grabes con otro programa.',
+    };
   return {
-    correctas: !tocaPrograma,
-    texto: tocaPrograma
-      ? 'La suma de los mapas está corregida. La del programa de la MS42 la tiene que corregir el grabador (MS4X Flasher lo hace solo).'
-      : 'Suma de los mapas corregida.',
+    correctas: true,
+    ...(m.completo ? { programa: 'sin comprobar' } : {}),
+    texto:
+      'Suma de los mapas corregida.' +
+      (m.familia === 'MS43'
+        ? ' La de monitorización de esta versión TITÁN no la puede comprobar; se queda como estaba.'
+        : '') +
+      (m.completo
+        ? ' La del programa no se toca, pero TITÁN no la comprueba: grábalo con MS4X Flasher.'
+        : ''),
   };
 }
 
@@ -428,7 +487,7 @@ const FICHAS = [
     /^id_tps_req_ltc_gear_mt__gear$/,
     'acelerador',
     'Cierre suave de la mariposa (manual)',
-    'En qué marchas cierra la mariposa despacio al soltar. A cero, cierra al momento.',
+    'En qué marchas limita lo rápido que cierra la mariposa. A cero, no la limita; al soltar gas queda algo de suavizado.',
   ],
   [
     /^id_tps_req_ltc_gear_at__gear$/,
@@ -463,8 +522,8 @@ const FICHAS = [
   [
     /^c_tco_sp_toil_min$/,
     'temperatura',
-    'Temperatura con el aceite frío',
-    'Lo que busca el termostato hasta que el aceite se calienta.',
+    'Temperatura mientras entra en calor',
+    'Lo que busca el termostato al principio. En la MS42, hasta que se calienta el aceite. En la MS43 cuentan también el aire exterior y el de admisión.',
   ],
 ];
 const ORDEN_MARCHA = /_deacc_(\d)__/;
@@ -678,7 +737,7 @@ const OBJETIVOS = Object.freeze({
   },
   vanos: {
     titulo: 'Medios con VANOS',
-    resumen: 'Ajuste de MS4X para el M54B30 de serie, sobre las 4.000 rpm',
+    resumen: 'Ajuste de MS4X para el M54B30 de serie',
   },
   respuesta: { titulo: 'Pedal más vivo', resumen: 'Mariposa más abierta con el mismo pedal' },
 });
@@ -689,6 +748,9 @@ function crearTrabajo(m, def) {
   const b = Buffer.from(m.bytes);
   const cambios = new Map();
   const vista = crearVista(m, def, b);
+  // Lo puesto a mano, byte a byte, porque dos nombres pueden apuntar al mismo sitio.
+  const manuales = new Map();
+  const cuenta = { escritas: 0, respetadas: new Set() };
   function fijar(nombre, fila, columna, valor, modo) {
     const t = def.xdf.tablas.get(nombre),
       base = t && direccion(m, def.xdf, t);
@@ -707,30 +769,118 @@ function crearTrabajo(m, def) {
     const at = base + (fila * t.columnas + columna) * t.bytes;
     const v = aCrudo(t, valor, modo);
     if (v === crudo(b, t, at)) return false;
+    if (respetar(at, t.bytes)) return false;
     escribir(b, t, at, v);
+    cuenta.escritas++;
     if (!cambios.has(nombre)) cambios.set(nombre, new Set());
     cambios.get(nombre).add(fila * t.columnas + columna);
     return true;
   }
-  return { b, vista, fijar, cambios };
+  /* Lo hecho a mano manda: si esos bytes son de una casilla puesta a mano, se apunta y no se tocan. */
+  function respetar(at, largo) {
+    let hay = false;
+    for (let i = at; i < at + largo; i++)
+      if (manuales.has(i)) {
+        cuenta.respetadas.add(manuales.get(i));
+        hay = true;
+      }
+    return hay;
+  }
+  function aMano(casillas) {
+    for (const c of casillas) fijar(String(c?.tabla), c?.fila, c?.columna, c?.valor);
+    for (const c of casillas) {
+      const t = def.xdf.tablas.get(String(c.tabla));
+      const at = direccion(m, def.xdf, t) + (c.fila * t.columnas + c.columna) * t.bytes;
+      for (let i = at; i < at + t.bytes; i++) manuales.set(i, at);
+    }
+  }
+  return {
+    b,
+    vista,
+    original: crearVista(m, def),
+    fijar,
+    cambios,
+    aMano,
+    manuales,
+    respetar,
+    cuenta,
+  };
+}
+/* Hace una parte del pedido y avisa de las casillas a mano que ha dejado como estaban. */
+function parte(trabajo, hacer) {
+  const { cuenta } = trabajo,
+    antes = cuenta.escritas;
+  cuenta.respetadas.clear();
+  const p = hacer(),
+    n = cuenta.respetadas.size;
+  if (!n) return p;
+  if (cuenta.escritas === antes)
+    throw new MapaError(
+      '«' +
+        p.titulo +
+        '» no cambia nada: todo lo que toca lo has puesto tú a mano. Quita esas casillas o quita esto.',
+    );
+  return {
+    ...p,
+    avisos: [
+      ...(p.avisos ?? []),
+      '«' +
+        p.titulo +
+        '» respeta lo que has puesto a mano: ' +
+        (n === 1 ? '1 casilla' : n + ' casillas') +
+        '.',
+    ],
+  };
 }
 
+/* Los puntos de vueltas y de aire de las dos tablas en los mapas de serie del M54B30 que publica
+   MS4X. El E39 lleva dos vueltas distintas, con los mismos valores dentro. Con otros ejes, cada
+   número del ajuste caería en otro sitio. */
+const EJES_VANOS = Object.freeze({
+  rpm: [
+    '600,1000,1200,1500,1900,2100,2500,3000,3500,3900,4100,4500,4800,5500,6000,6500',
+    '600,1000,1200,1500,1600,2000,2500,3000,3500,3900,4100,4500,4800,5500,6000,6500',
+  ],
+  aire: ['50,75,100,125,175,250,325,400,450,500,550,600'],
+});
+function comprobarEjesVanos(trabajo, nombre) {
+  const bien = (vista) => {
+    const r = vista.leer(nombre);
+    if (!r) throw new MapaError('A este mapa le falta la tabla ' + nombre + '.');
+    const cuadra = (eje, admitidos) => admitidos.includes(eje?.valores.map(Math.round).join(','));
+    return cuadra(r.y, EJES_VANOS.rpm) && cuadra(r.x, EJES_VANOS.aire);
+  };
+  if (!bien(trabajo.original))
+    throw new MapaError(
+      'Las tablas de VANOS de este mapa no llevan las vueltas y el aire de serie. El ajuste de MS4X no encaja.',
+    );
+  if (!bien(trabajo.vista))
+    throw new MapaError(
+      'Has cambiado a mano las vueltas o el aire de las tablas de VANOS. Quita ese cambio o este ajuste.',
+    );
+}
 function ajusteVanos(m, trabajo, ajuste) {
   if (m.familia !== 'MS43')
     throw new MapaError('El ajuste de VANOS de MS4X es solo para el M54B30 con MS43.');
-  const motor = motorDe(trabajo.vista);
-  if (motor && motor.codigo !== 'M54B30')
+  const motor = motorDe(trabajo.original);
+  if (!motor)
+    throw new MapaError(
+      'TITÁN no reconoce el motor de este mapa. El ajuste de VANOS de MS4X es solo para el 3.0 M54.',
+    );
+  if (motor.codigo !== 'M54B30')
     throw new MapaError(
       'Este mapa es de un ' +
         motor.titulo +
         '. El ajuste de VANOS de MS4X es solo para el 3.0 M54.',
     );
   if (!ajuste) throw new MapaError('Falta traer el ajuste de VANOS de MS4X.', 503);
-  let casillas = 0;
-  for (const [nombre, tabla] of [
+  const tablas = [
     ['ip_cam_sp_tco_2_ex_pl__n__maf_iv', ajuste.escape],
     ['ip_cam_sp_tco_2_in_pl__n__maf_iv', ajuste.admision],
-  ])
+  ];
+  for (const [nombre] of tablas) comprobarEjesVanos(trabajo, nombre);
+  let casillas = 0;
+  for (const [nombre, tabla] of tablas)
     tabla.forEach((f, i) =>
       f.forEach((v, j) => (casillas += trabajo.fijar(nombre, i, j, v) ? 1 : 0)),
     );
@@ -745,6 +895,7 @@ function ajusteVanos(m, trabajo, ajuste) {
       : 'Tu mapa ya lleva este ajuste.',
     avisos: [
       'El ajuste de VANOS es solo para el M54B30 (330Ci). No lo pongas en un 2.2 o un 2.5.',
+      'Solo si admisión y escape son de serie.',
       'Mide antes y después: graba una tirada en 3.ª y compara la curva.',
     ],
   };
@@ -808,7 +959,10 @@ function rendimiento(m, def, trabajo, objetivo, extras) {
     }),
   );
   let extra = '';
-  if (objetivo === 'consumo') {
+  if (objetivo === 'consumo' && extras.petardeoSiempre)
+    // El petardeo alarga esa misma espera: acortarla antes no serviría de nada.
+    extra = ' Al soltar el pedal manda el petardeo: la gasolina no se corta antes.';
+  else if (objetivo === 'consumo') {
     // Cortar antes la gasolina al soltar el pedal ahorra sin tocar la fuerza del motor.
     let tocadas = 0;
     for (const n of def.xdf.tablas.keys())
@@ -1158,20 +1312,42 @@ function catalogo(m, opciones) {
       };
     });
 }
+/* ¿El programa de una MS42 ya viene cambiado con algo de la lista de MS4X? Basta un trozo. */
+function llevaParches(m, ops) {
+  if (m.familia !== 'MS42' || !m.completo || !ops) return false;
+  const fin = m.inicio + m.largo;
+  return ops.xdf.parches
+    .filter((p) => !/remove deprecated/i.test(p.nombre))
+    .some((p) =>
+      p.trozos.some(
+        (t) =>
+          t.antes &&
+          !t.antes.equals(t.despues) &&
+          (t.dir < m.inicio || t.dir >= fin) &&
+          m.bytes.subarray(t.dir, t.dir + t.largo).equals(t.despues),
+      ),
+    );
+}
+const PROGRAMA_DESCONOCIDO =
+  'TITÁN no conoce el programa de este archivo y no podría corregir sus sumas.';
 const NECESITA_COMPLETO =
   'Necesita la lectura entera de la centralita (512 KB): cambia el programa, no solo los mapas.';
 function opciones(m, ops) {
   const lista = catalogo(m, ops);
+  // En la MS43, sin reconocer el programa no se pueden cerrar las sumas ni guardar.
+  const desconocido =
+    m.familia === 'MS43' && m.completo && verificar(m).alcance !== 'mapas y programa';
   return lista
     .filter((o) => !o.interna || o.id === 'volante' || o.id === 'salida')
     .map(({ parche, interna, ...o }) => {
-      const disponible = m.completo && encaja(m, m.bytes, parche);
+      const datos = lista.find((x) => x.id === PAREJA[o.id])?.parche;
       const puesta =
+        m.completo && parchePuesto(m.bytes, parche) && !(datos && faltanDatos(m.bytes, datos));
+      const disponible =
         m.completo &&
-        parche.trozos.length > 0 &&
-        parche.trozos.every(
-          (t) => t.antes && m.bytes.subarray(t.dir, t.dir + t.largo).equals(t.despues),
-        );
+        !desconocido &&
+        encaja(m, m.bytes, parche) &&
+        (puesta || !datos || encaja(m, m.bytes, datos));
       return {
         ...o,
         disponible,
@@ -1179,25 +1355,168 @@ function opciones(m, ops) {
         ...(disponible
           ? {}
           : {
-              motivo: m.completo ? 'No encaja con el programa de este archivo.' : NECESITA_COMPLETO,
+              motivo: !m.completo
+                ? NECESITA_COMPLETO
+                : desconocido
+                  ? PROGRAMA_DESCONOCIDO
+                  : 'No encaja con el programa de este archivo.',
             }),
       };
     });
 }
+/* Qué parte del parche falta. Los valores [DATA] se pueden haber afinado después: solo faltan si
+   siguen como los trae la centralita de serie. */
+const parchePuesto = (b, parche) =>
+  parche.trozos.length > 0 &&
+  parche.trozos.every((t) => t.antes && b.subarray(t.dir, t.dir + t.largo).equals(t.despues));
+const faltanDatos = (b, parche) =>
+  parche.trozos.some(
+    (t) =>
+      t.antes && !t.antes.equals(t.despues) && b.subarray(t.dir, t.dir + t.largo).equals(t.antes),
+  );
 function aplicarParche(m, trabajo, lista, id, puestos) {
   if (puestos.has(id)) return;
   if (REQUIERE[id]) aplicarParche(m, trabajo, lista, REQUIERE[id], puestos);
   const o = lista.find((x) => x.id === id);
   if (!o) throw new MapaError('MS4X no tiene la opción «' + id + '» para esta centralita.', 404);
   if (!m.completo) throw new MapaError(o.titulo + ': ' + NECESITA_COMPLETO);
-  if (!encaja(m, trabajo.b, o.parche))
+  // Una casilla puesta a mano no es otro programa: se compara con lo que había debajo.
+  const debajo = Buffer.from(trabajo.b);
+  for (const i of trabajo.manuales.keys()) debajo[i] = m.bytes[i];
+  if (!encaja(m, debajo, o.parche))
     throw new MapaError(
       '«' + o.titulo + '» no encaja con el programa de este archivo. No la aplico.',
     );
-  for (const t of o.parche.trozos) t.despues.copy(trabajo.b, t.dir);
+  for (const t of o.parche.trozos)
+    t.despues.forEach((v, i) => {
+      const at = t.dir + i;
+      if (v === trabajo.b[at] || trabajo.respetar(at, 1)) return;
+      trabajo.b[at] = v;
+      trabajo.cuenta.escritas++;
+    });
   puestos.set(id, o.titulo);
-  if (PAREJA[id] && lista.some((x) => x.id === PAREJA[id]))
+  const datos = lista.find((x) => x.id === PAREJA[id])?.parche;
+  // Si el mapa ya la llevaba con sus valores afinados, esos valores se quedan.
+  if (datos && !(parchePuesto(m.bytes, o.parche) && !encaja(m, debajo, datos)))
     aplicarParche(m, trabajo, lista, PAREJA[id], puestos);
+}
+
+/* ---------- Luces del cuadro M3 ---------- */
+const CORTES = ['id_n_max_mt__gear', 'id_n_max_at__gear', 'id_n_max_mt__nvs', 'id_n_max_at__nvs'];
+/* El mapa no dice qué cambio lleva el coche: vale el corte suave más bajo de todos. */
+function corteDe(vista) {
+  const v = CORTES.flatMap((n) => vista.leer(n)?.z.flat() ?? []);
+  return v.length ? Math.min(...v) : null;
+}
+const LUZ = Object.freeze({ rpmMinimas: 3000, aceiteMinimo: 40, aceiteMaximo: 100 });
+/* Los puntos que publica MS4X para el cuadro M3. En el de aceite, el último es otro aviso, el de
+   aceite demasiado caliente: no se mueve. */
+function puntosLuces(lista, ops) {
+  const datos = lista.find((x) => x.id === PAREJA['cuadro-m'])?.parche;
+  const de = (nombre, cuantos) => {
+    const t = ops?.xdf.tablas.get(nombre);
+    const trozo =
+      t && datos?.trozos.find((x) => x.dir <= t.dir && t.dir + cuantos <= x.dir + x.largo);
+    if (!trozo || t.bytes !== 1 || t.filas * t.columnas !== cuantos) return null;
+    return {
+      t,
+      serie: [...trozo.despues.subarray(t.dir - trozo.dir, t.dir - trozo.dir + cuantos)],
+    };
+  };
+  const rpm = de('ldp_n_led', 6),
+    aceite = de('ldp_toil_led', 7);
+  return rpm && aceite ? { rpm, aceite } : null;
+}
+/* Qué se puede ajustar, con qué topes y de dónde se parte. */
+function cuadroM(m, def, ops) {
+  const o = opciones(m, ops).find((x) => x.id === 'cuadro-m');
+  const puntos = puntosLuces(catalogo(m, ops), ops),
+    corte = def && corteDe(crearVista(m, def));
+  const motivo = !o
+    ? 'MS4X no la tiene para esta versión.'
+    : !o.disponible
+      ? o.motivo
+      : !puntos || !corte
+        ? 'No encuentro en este mapa el corte de vueltas o los puntos de las luces.'
+        : null;
+  if (motivo) return { disponible: false, motivo, puesta: o?.puesta ?? false };
+  const { rpm, aceite } = puntos,
+    minimo = Math.ceil(LUZ.rpmMinimas / 32) * 32,
+    maximo = Math.floor(corte / 32) * 32;
+  const de = ({ t, serie }, k) => aReal(t, o.puesta ? m.bytes[t.dir + k] : serie[k]);
+  const entre = (v, a, z) => Math.min(z, Math.max(a, v));
+  return {
+    disponible: true,
+    motivo: null,
+    puesta: o.puesta,
+    rpmCambio: {
+      minimo,
+      maximo,
+      paso: 32,
+      valor: entre(de(rpm, 5), minimo, maximo),
+      serie: aReal(rpm.t, rpm.serie[5]),
+    },
+    aceiteCaliente: {
+      minimo: LUZ.aceiteMinimo,
+      maximo: LUZ.aceiteMaximo,
+      paso: 1,
+      valor: entre(Math.round(de(aceite, 5)), LUZ.aceiteMinimo, LUZ.aceiteMaximo),
+      serie: Math.round(aReal(aceite.t, aceite.serie[5])),
+    },
+  };
+}
+const miles = (v) => String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g, '.');
+function lucesCuadro(m, trabajo, lista, ops, puestos, pedido) {
+  if (typeof pedido !== 'object' || Array.isArray(pedido))
+    throw new MapaError('Luces del cuadro M3: pedido no válido.');
+  const sobra = Object.keys(pedido).find((k) => !['rpmCambio', 'aceiteCaliente'].includes(k));
+  if (sobra) throw new MapaError('Luces del cuadro M3: no entiendo «' + sobra + '».');
+  aplicarParche(m, trabajo, lista, 'cuadro-m', puestos);
+  const puntos = puntosLuces(lista, ops);
+  if (!puntos)
+    throw new MapaError('La lista de opciones de MS4X no trae los puntos de las luces del cuadro.');
+  const corte = corteDe(trabajo.vista);
+  if (!corte) throw new MapaError('No encuentro el corte de vueltas de este mapa.');
+  const { rpm, aceite } = puntos;
+  // Sin decir nada, lo de MS4X, pero nunca por encima del corte: esa luz no llegaría a encenderse.
+  const v = pedido.rpmCambio ?? Math.min(corte, aReal(rpm.t, rpm.serie[5])),
+    c = pedido.aceiteCaliente ?? aReal(aceite.t, aceite.serie[5]);
+  if (!(typeof v === 'number' && v >= LUZ.rpmMinimas && v <= corte))
+    throw new MapaError(
+      'El aviso de cambio va entre 3.000 y ' + miles(corte) + ' rpm, que es el corte de tu mapa.',
+    );
+  if (!(typeof c === 'number' && c >= LUZ.aceiteMinimo && c <= LUZ.aceiteMaximo))
+    throw new MapaError('El aceite caliente va entre 40 y 100 °C.');
+  // Todos los puntos se mueven lo mismo: queda la separación de MS4X.
+  const mover = ({ serie }, meta) => serie.map((x, k) => (k < 6 ? x + meta - serie[5] : x));
+  const nRpm = mover(rpm, Math.max(Math.ceil(LUZ.rpmMinimas / 32), aCrudo(rpm.t, v, Math.floor))),
+    nAceite = mover(aceite, aCrudo(aceite.t, c));
+  for (const [{ t }, nuevos] of [
+    [rpm, nRpm],
+    [aceite, nAceite],
+  ]) {
+    if (nuevos.some((x, k, l) => x < 0 || x > 255 || (k && x <= l[k - 1])))
+      throw new MapaError('Los puntos de las luces no quedarían en orden. No lo aplico.');
+    nuevos.forEach((x, k) => {
+      const at = t.dir + k;
+      if (x === trabajo.b[at] || trabajo.respetar(at, 1)) return;
+      trabajo.b[at] = x;
+      trabajo.cuenta.escritas++;
+    });
+  }
+  return {
+    opcion: 'cuadro-m',
+    titulo: 'Luces del cuadro M3',
+    texto:
+      'Las luces se van encendiendo desde ' +
+      miles(aReal(rpm.t, nRpm[1])) +
+      ' rpm y están todas a ' +
+      miles(aReal(rpm.t, nRpm[5])) +
+      ', para cambiar de marcha. Al calentar se van apagando: con el aceite a unos ' +
+      Math.round(aReal(aceite.t, nAceite[5])) +
+      ' °C quedan solo las de arriba.',
+    avisos: ['Los LED solo existen en el cuadro del M3.'],
+  };
 }
 
 function salida(
@@ -1222,7 +1541,9 @@ function salida(
       throw new MapaError(
         'La lista de opciones de MS4X no trae ' + nombre + '. Búscale una versión nueva.',
       );
-    escribir(trabajo.b, t, t.dir, aCrudo(t, valor));
+    const v = aCrudo(t, valor);
+    if (v !== crudo(trabajo.b, t, t.dir) && !trabajo.respetar(t.dir, 1))
+      escribir(trabajo.b, t, t.dir, v);
   };
   fijar('c_conf_lc', boton === 'volante' ? 2 : 1);
   fijar('c_n_max_lc', rpm);
@@ -1252,7 +1573,10 @@ function construir(m, def, ops, pedido = {}, extras = {}) {
   if (!pedido || typeof pedido !== 'object' || Array.isArray(pedido))
     throw new MapaError('Pedido no válido.');
   const sobra = Object.keys(pedido).find(
-    (k) => !['rendimiento', 'mejoras', 'petardeo', 'salida', 'opciones', 'casillas'].includes(k),
+    (k) =>
+      !['rendimiento', 'mejoras', 'petardeo', 'salida', 'cuadroM', 'opciones', 'casillas'].includes(
+        k,
+      ),
   );
   if (sobra) throw new MapaError('No entiendo «' + sobra + '» en el pedido.');
   const lista = catalogo(m, ops);
@@ -1268,9 +1592,13 @@ function construir(m, def, ops, pedido = {}, extras = {}) {
     throw new MapaError('Objetivos de rendimiento: ' + Object.keys(OBJETIVOS).join(', ') + '.');
   // Casillas a mano o de la IA: van primero y con tope, para que el resto las tenga en cuenta.
   if (pedido.casillas !== undefined) {
-    if (!Array.isArray(pedido.casillas) || !pedido.casillas.length || pedido.casillas.length > 600)
-      throw new MapaError('Indica de 1 a 600 casillas.');
-    for (const c of pedido.casillas) trabajo.fijar(String(c?.tabla), c?.fila, c?.columna, c?.valor);
+    if (
+      !Array.isArray(pedido.casillas) ||
+      !pedido.casillas.length ||
+      pedido.casillas.length > MAX_CASILLAS
+    )
+      throw new MapaError('Indica de 1 a ' + MAX_CASILLAS + ' casillas.');
+    trabajo.aMano(pedido.casillas);
     partes.push({
       opcion: 'casillas',
       titulo: 'Cambios a mano',
@@ -1281,24 +1609,35 @@ function construir(m, def, ops, pedido = {}, extras = {}) {
       avisos: avisosCasillas(m, def, trabajo),
     });
   }
+  const con = {
+    ...extras,
+    petardeoSiempre: !!pedido.petardeo && (pedido.petardeo.boton ?? 'siempre') === 'siempre',
+  };
+  const hacer = (fn) => partes.push(parte(trabajo, fn));
   for (const o of Object.keys(OBJETIVOS))
-    if (objetivos.includes(o)) partes.push(rendimiento(m, def, trabajo, o, extras));
+    if (objetivos.includes(o)) hacer(() => rendimiento(m, def, trabajo, o, con));
   const mejoras = pedido.mejoras ?? [];
   if (!Array.isArray(mejoras) || new Set(mejoras).size !== mejoras.length)
     throw new MapaError('Lista de mejoras de MS4X no válida.');
-  for (const id of mejoras) partes.push(aplicarMejora(m, trabajo, String(id)));
-  if (pedido.petardeo) {
-    if (pedido.petardeo.boton === 'volante') aplicarParche(m, trabajo, lista, 'volante', puestos);
-    partes.push(petardeo(m, def, trabajo, pedido.petardeo));
-  }
-  if (pedido.salida) partes.push(salida(m, trabajo, lista, ops, puestos, pedido.salida));
+  for (const id of mejoras) hacer(() => aplicarMejora(m, trabajo, String(id)));
+  if (pedido.petardeo)
+    hacer(() => {
+      if (pedido.petardeo.boton === 'volante') aplicarParche(m, trabajo, lista, 'volante', puestos);
+      return petardeo(m, def, trabajo, pedido.petardeo);
+    });
+  if (pedido.salida) hacer(() => salida(m, trabajo, lista, ops, puestos, pedido.salida));
+  if (pedido.cuadroM) hacer(() => lucesCuadro(m, trabajo, lista, ops, puestos, pedido.cuadroM));
   if (pedido.opciones !== undefined) {
     if (!Array.isArray(pedido.opciones)) throw new MapaError('Lista de opciones no válida.');
     for (const id of pedido.opciones) {
       const o = lista.find((x) => x.id === id && !x.interna);
       if (!o) throw new MapaError('No hay una opción «' + id + '» para esta centralita.', 404);
-      aplicarParche(m, trabajo, lista, id, puestos);
-      partes.push({ opcion: id, titulo: o.titulo, texto: o.explicacion, avisos: [] });
+      // Ya va dentro de «cuadroM», con sus puntos ajustados.
+      if (id === 'cuadro-m' && pedido.cuadroM) continue;
+      hacer(() => {
+        aplicarParche(m, trabajo, lista, id, puestos);
+        return { opcion: id, titulo: o.titulo, texto: o.explicacion, avisos: [] };
+      });
     }
   }
   if (!partes.length) throw new MapaError('Elige al menos una cosa.');
@@ -1313,7 +1652,7 @@ function construir(m, def, ops, pedido = {}, extras = {}) {
   const iguales = trabajo.b.equals(m.bytes);
   const sumas = iguales
     ? { correctas: verificar(m).correcta, texto: 'No hay cambios.' }
-    : cerrarSumas(m, trabajo.b, tocaPrograma);
+    : cerrarSumas(m, trabajo.b, tocaPrograma, ops);
   const conAvance = partes.some((p) => p.avanceMaximo > 0);
   let distintos = 0;
   for (let i = 0; i < trabajo.b.length; i++) if (trabajo.b[i] !== m.bytes[i]) distintos++;
@@ -1384,9 +1723,13 @@ module.exports = {
   construir,
   crearTrabajo,
   opciones,
+  cuadroM,
   verificar,
+  sePuedeGuardar,
+  MAX_CASILLAS,
   OBJETIVOS,
   MEJORAS,
+  PIEZAS,
   NIVELES,
   BOTONES,
   GRUPOS,

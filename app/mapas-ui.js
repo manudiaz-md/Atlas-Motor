@@ -37,6 +37,7 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
     mejoras: [],
     petardeo: null,
     salida: null,
+    cuadroM: null,
     opciones: [],
     casillas: [],
   });
@@ -48,6 +49,12 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
     pedido = vacio(),
     prueba = null,
     vuelta = 0,
+    apertura = 0,
+    vistazo = 0,
+    definiciones = 0,
+    turnoMejoras = 0,
+    novedades = null,
+    guardando = false,
     temporizador,
     tablas = [],
     elegida = null,
@@ -178,9 +185,34 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
   }
 
   /* ---------- Sesión abierta ---------- */
+  /* Lo que se pidió para otra sesión o para otro pedido ya no se pinta. */
+  function olvidar() {
+    clearTimeout(temporizador);
+    vuelta++;
+    vistazo++;
+    prueba = null;
+    datos = null;
+  }
+  function soltarMejoras() {
+    mejoras = null;
+    turnoMejoras++;
+  }
+  function textoSuma(s) {
+    // Los CRC están bien, así que volver a leer no lo arregla.
+    if (s.suma.monitorizacion === false)
+      return 'la suma de monitorización no cuadra: la copia vale, pero TITÁN no prepara cambios con ella';
+    if (!s.suma.correcta) return 'la suma no cuadra: vuelve a leer';
+    return s.completo && s.suma.alcance === 'mapas'
+      ? 'suma de los mapas correcta; la del programa no se comprueba'
+      : 'suma correcta';
+  }
   async function abrir(id, numero) {
+    const mia = ++apertura,
+      conDefiniciones = definiciones;
+    olvidar();
     const r = await hacer(async () => {
       const s = await post('/mapas/sesion', { sesion: id });
+      if (mia !== apertura) return null;
       $('entrada').hidden = true;
       $('taller').hidden = false;
       $('taller-titulo').textContent = s.motor + ' · ' + s.familia + ' ' + s.version;
@@ -189,7 +221,7 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
         ' · ' +
         (s.completo ? 'lectura entera' : 'solo los mapas') +
         ' · ' +
-        (s.suma.correcta ? 'suma correcta' : 'la suma no cuadra: vuelve a leer') +
+        textoSuma(s) +
         ' · guardado en ' +
         s.carpeta;
       decir('Preparando los mapas. La primera vez trae las definiciones de MS4X…');
@@ -197,6 +229,7 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
       const t = await post('/mapas/tablas', { sesion: id });
       return { s, m, t };
     });
+    if (mia !== apertura) return;
     if (!r) {
       // Sin definiciones no hay nada que enseñar: el archivo ya está guardado en la lista.
       if (!sesion) cerrar(false);
@@ -204,7 +237,8 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
     }
     sesion = r.s;
     menu = r.m;
-    mejoras = null;
+    soltarMejoras();
+    novedades = null;
     tablas = r.t.tablas;
     grupos = r.t.grupos;
     pedido = vacio();
@@ -213,9 +247,13 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
     modo = 'ahora';
     ir(numero ? 'guardadas' : 'ver');
     pintarPropuesta();
+    // Se han actualizado mientras se abría.
+    if (conDefiniciones !== definiciones) await refrescarDefiniciones();
   }
   let grupos = {};
   function cerrar(limpiar = true) {
+    apertura++;
+    olvidar();
     sesion = null;
     if (limpiar) decir('');
     $('taller').hidden = true;
@@ -225,6 +263,8 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
   const ZONAS = { ver: verMapas, potencia, petardeo, salida, opciones, guardadas };
   function ir(nueva) {
     zona = nueva;
+    // Lo que no se pudo traer de MS4X se vuelve a pedir al entrar.
+    if (zona === 'opciones') void alVolverConexion();
     for (const b of document.querySelectorAll('[data-mapas-zona]'))
       b.setAttribute('aria-pressed', String(b.dataset.mapasZona === zona));
     pintar();
@@ -241,6 +281,7 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
     if (pedido.mejoras.length) p.mejoras = pedido.mejoras;
     if (pedido.petardeo) p.petardeo = pedido.petardeo;
     if (pedido.salida) p.salida = pedido.salida;
+    if (pedido.cuadroM) p.cuadroM = pedido.cuadroM;
     if (pedido.opciones.length) p.opciones = pedido.opciones;
     if (pedido.casillas.length) p.casillas = pedido.casillas;
     return p;
@@ -249,6 +290,7 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
   function cambiar(fn) {
     fn(pedido);
     const mio = ++vuelta;
+    vistazo++;
     prueba = null;
     clearTimeout(temporizador);
     pintarPropuesta(hayPedido() ? 'Calculando…' : '');
@@ -263,6 +305,7 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
         const r = await post('/mapas/probar', {
           sesion: sesion.sesion,
           pedido: limpio(),
+          piezas: piezas(),
           ...(elegida ? { tabla: elegida } : {}),
         });
         if (mio !== vuelta) return;
@@ -284,9 +327,12 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
     if (esperando) caja.append(node('p', esperando));
     if (fallo) caja.append(node('p', fallo, 'note'));
     const quitar = button('Empezar de cero', () => cambiar((p) => Object.assign(p, vacio())), true);
+    const aMano = pedido.casillas.length
+      ? [button('Quitar cambios a mano', () => cambiar((p) => (p.casillas = [])), true)]
+      : [];
     if (!prueba) {
       const fila = node('div', null, 'actions');
-      fila.append(quitar);
+      fila.append(...aMano, quitar);
       caja.append(fila);
       return;
     }
@@ -321,25 +367,52 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
       for (const a of prueba.avisos) avisos.append(node('li', a));
       caja.append(avisos);
     }
-    caja.append(node('p', prueba.sumas.texto, prueba.sumas.correctas ? 'good' : 'note'));
+    // «pendiente»: solo falta la suma que cierra MS4X Flasher al grabar. Lo demás no se guarda.
+    const { correctas, pendiente, texto } = prueba.sumas,
+      cerrada = correctas || pendiente === 'programa';
+    caja.append(
+      node(
+        'p',
+        (cerrada || prueba.iguales ? '' : 'No se puede guardar. ') + texto,
+        correctas ? 'good' : 'note',
+      ),
+    );
     const fila = node('div', null, 'actions'),
-      guardar = button('Guardar esta propuesta', () => void guardarPropuesta(guardar));
-    guardar.disabled = prueba.iguales;
-    fila.append(guardar, quitar);
+      guardar = button('Guardar esta propuesta', () => void guardarPropuesta());
+    guardar.disabled = prueba.iguales || !cerrada || guardando;
+    fila.append(guardar, ...aMano, quitar);
     caja.append(fila);
   }
-  async function guardarPropuesta(b) {
-    b.disabled = true;
-    const r = await hacer(() =>
-      post('/mapas/proponer', { sesion: sesion.sesion, pedido: limpio() }),
-    );
-    if (!r) {
-      b.disabled = false;
+  async function guardarPropuesta() {
+    if (guardando) return;
+    guardando = true;
+    const mia = apertura,
+      id = sesion.sesion,
+      enviado = JSON.stringify(limpio());
+    if (prueba) pintarPropuesta();
+    const s = await hacer(async () => {
+      await post('/mapas/proponer', { sesion: id, pedido: JSON.parse(enviado), piezas: piezas() });
+      return post('/mapas/sesion', { sesion: id });
+    });
+    guardando = false;
+    if (mia !== apertura) {
+      if (prueba) pintarPropuesta();
       return;
     }
-    sesion = await post('/mapas/sesion', { sesion: sesion.sesion });
+    if (s) sesion = s;
+    // Si mientras tanto ha seguido editando, eso no se tira ni se le cambia la pantalla.
+    const sigue =
+      JSON.stringify(limpio()) !== enviado || $('vista')?.querySelector('input[type="number"]');
+    if (!s || sigue) {
+      if (prueba) pintarPropuesta();
+      if (s) {
+        decir('Guardada. Lo que has cambiado mientras se guardaba sigue en tu propuesta.');
+        if (zona === 'guardadas') pintar();
+      }
+      return;
+    }
+    olvidar();
     pedido = vacio();
-    prueba = null;
     modo = 'ahora';
     pintarPropuesta();
     ir('guardadas');
@@ -381,10 +454,11 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
         q = buscar.value.trim();
       espera = setTimeout(async () => {
         if (!q) return pintarLista(tablas);
+        if (!sesion || !lista.isConnected) return;
         const r = await hacer(() =>
           post('/mapas/tablas', { sesion: sesion.sesion, buscar: q, todas: true }),
         );
-        if (r && mio === turno) pintarLista(r.tablas);
+        if (r && mio === turno && lista.isConnected) pintarLista(r.tablas);
       }, 250);
     });
     lateral.append(buscar, lista);
@@ -398,15 +472,31 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
     elegida = nombre;
     for (const b of document.querySelectorAll('[data-tabla]'))
       b.setAttribute('aria-pressed', String(b.dataset.tabla === nombre));
-    const r = await hacer(async () =>
-      hayPedido()
-        ? (await post('/mapas/probar', { sesion: sesion.sesion, pedido: limpio(), tabla: nombre }))
-            .vista
-        : post('/mapas/tabla', { sesion: sesion.sesion, tabla: nombre }),
-    );
-    if (!r || elegida !== nombre || zona !== 'ver') return;
-    datos = r;
-    pintarTabla();
+    // Cambiar de sesión, de tabla o de pedido deja vieja esta respuesta, también si es un fallo.
+    const mio = ++vistazo,
+      id = sesion.sesion;
+    decir('');
+    try {
+      const r = hayPedido()
+        ? (
+            await post('/mapas/probar', {
+              sesion: id,
+              pedido: limpio(),
+              piezas: piezas(),
+              tabla: nombre,
+            })
+          ).vista
+        : await post('/mapas/tabla', { sesion: id, tabla: nombre });
+      if (mio !== vistazo || zona !== 'ver') return;
+      if (!r) {
+        decir('MS4X ya no trae esa tabla. Elige otra.');
+        $('vista')?.replaceChildren();
+      }
+      datos = r;
+      pintarTabla();
+    } catch (e) {
+      if (mio === vistazo) decir(errText(e));
+    }
   }
   function botones(opciones, actual, alElegir) {
     const d = node('div', null, 'selector-mapa');
@@ -626,6 +716,23 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
     return [fila, zonaCurva];
   }
 
+  /* Un mando deslizante. Al soltarlo se repinta la zona: el foco vuelve a él. */
+  function mando(id, titulo, unidad, valor, min, max, paso, alCambiar) {
+    const e = node('label'),
+      rotulo = (v) => titulo + ': ' + G.numero(v, 0) + ' ' + unidad,
+      t = node('span', rotulo(valor)),
+      r = node('input');
+    Object.assign(r, { id: 'mapas-mando-' + id, type: 'range', min, max, step: paso });
+    r.value = valor;
+    r.addEventListener('input', () => (t.textContent = rotulo(Number(r.value))));
+    r.addEventListener('change', () => {
+      alCambiar(Number(r.value));
+      $('mando-' + id)?.focus();
+    });
+    e.append(t, r);
+    return e;
+  }
+
   /* ---------- Elegir ---------- */
   const DIBUJOS = {
     bajos: 'coche',
@@ -725,20 +832,6 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
       ),
     );
     if (!s) return;
-    const mando = (titulo, unidad, clave, min, max, paso) => {
-      const e = node('label'),
-        t = node('span', titulo + ': ' + G.numero(s[clave], 0) + ' ' + unidad),
-        r = node('input');
-      Object.assign(r, { type: 'range', min, max, step: paso });
-      r.value = s[clave];
-      r.addEventListener(
-        'input',
-        () => (t.textContent = titulo + ': ' + G.numero(Number(r.value), 0) + ' ' + unidad),
-      );
-      r.addEventListener('change', () => poner({ [clave]: Number(r.value) }));
-      e.append(t, r);
-      return e;
-    };
     const lag = node('label'),
       marca = node('input');
     marca.type = 'checkbox';
@@ -747,8 +840,12 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
     lag.append(marca, ' Anti-lag en marcha, manteniendo «–» en el volante');
     const fila = node('div', null, 'mandos-salida');
     fila.append(
-      mando('Vueltas de salida', 'rpm', 'rpm', 2000, 5000, 100),
-      mando('Se apaga al pasar de', 'km/h', 'velocidad', 5, 60, 5),
+      mando('salida-rpm', 'Vueltas de salida', 'rpm', s.rpm, 2000, 5000, 100, (rpm) =>
+        poner({ rpm }),
+      ),
+      mando('salida-vel', 'Se apaga al pasar de', 'km/h', s.velocidad, 5, 60, 5, (velocidad) =>
+        poner({ velocidad }),
+      ),
       lag,
     );
     caja.append(fila);
@@ -783,12 +880,97 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
     }
     texto.append(node('strong', m.titulo), node('span', m.resumen));
     if (m.motivo) texto.append(node('em', m.motivo));
+    // Las de medir tocan el programa: se dice antes de elegirlas.
+    else if (elegible && m.uso === 'medir') texto.append(node('em', m.avisos.join(' ')));
     cuerpo.append(icono(elegible && pedida(m) ? 'bien' : DIBUJO_USO[m.uso]), texto);
     const pie = node('p', null, 'mejora-pie');
     const toca = !elegible ? '' : pedida(m) ? ' · en tu propuesta' : ' · toca para añadir';
     pie.append(node('span', USO[m.uso] + toca), enlace('Lo que dice MS4X', m.fuente));
     caja.append(cuerpo, pie);
     return caja;
+  }
+  /* Qué piezas lleva el motor. Se recuerda en este navegador, sesión por sesión. */
+  const PIEZA_SERIE = { admision: 'serie', caudalimetro: 'no se', inyectores: 'no se' };
+  const NOMBRE_PIEZA = {
+    admision: ['Colector de admisión', { serie: 'El de serie', m54b30: 'El del M54B30 (330)' }],
+    caudalimetro: [
+      'Caudalímetro',
+      { 'no se': 'No lo sé', serie: 'El de serie', m54b30: 'El del 330' },
+    ],
+    inyectores: ['Inyectores', { 'no se': 'No lo sé', serie: 'Los de serie', otros: 'Otros' }],
+  };
+  const clavePiezas = () => 'titan-piezas ' + sesion.sesion;
+  // Por si el navegador no deja guardar: al menos vale mientras dura la ventana.
+  const piezasDeAhora = {};
+  function piezas() {
+    let p = piezasDeAhora[clavePiezas()];
+    if (!p)
+      try {
+        p = JSON.parse(localStorage.getItem(clavePiezas()));
+      } catch {}
+    return Object.fromEntries(
+      Object.entries(PIEZA_SERIE).map(([k, v]) => [
+        k,
+        Object.hasOwn(NOMBRE_PIEZA[k][1], p?.[k]) ? p[k] : v,
+      ]),
+    );
+  }
+  let enfocar = null;
+  function cambiarPieza(k, v) {
+    const p = { ...piezas(), [k]: v };
+    piezasDeAhora[clavePiezas()] = p;
+    try {
+      localStorage.setItem(clavePiezas(), JSON.stringify(p));
+    } catch {}
+    enfocar = 'pieza-' + k;
+    soltarMejoras();
+    // Los avisos de la propuesta también dependen de las piezas.
+    cambiar(() => {});
+  }
+  function elegirPiezas() {
+    const p = piezas(),
+      caja = node('div', null, 'piezas-motor');
+    for (const [k, [titulo, valores]] of Object.entries(NOMBRE_PIEZA)) {
+      if (k !== 'admision' && p.admision === 'serie') continue;
+      const e = node('label', titulo),
+        s = node('select');
+      s.id = 'mapas-pieza-' + k;
+      for (const [v, texto] of Object.entries(valores)) {
+        const o = node('option', texto);
+        o.value = v;
+        s.append(o);
+      }
+      s.value = p[k];
+      s.addEventListener('change', () => cambiarPieza(k, s.value));
+      e.append(s);
+      caja.append(e);
+    }
+    return [node('h2', 'Qué lleva tu motor'), caja];
+  }
+  function guiaPiezas(g) {
+    const d = node('div', null, 'sub'),
+      pasos = node('ol', null, 'guia-piezas'),
+      avisos = node('ul', null, 'note'),
+      fuentes = node('p');
+    d.append(node('h2', g.titulo), node('p', g.resumen + ' ' + g.ganancia));
+    for (const x of g.parar) d.append(node('p', 'Para antes de seguir. ' + x, 'note'));
+    for (const x of g.pasos) {
+      const li = node('li');
+      li.append(
+        node('strong', x.titulo),
+        node('span', x.bloqueado ? 'En espera. ' + x.texto : x.texto),
+        node('span', 'Hace falta: ' + x.haceFalta.join('; ') + '.', 'muted'),
+      );
+      pasos.append(li);
+    }
+    avisos.append(...g.avisos.map((x) => node('li', x)));
+    fuentes.append(
+      enlace('Del 2.5 M52TU al M54, en MS4X', g.fuentes[0]),
+      ' ',
+      enlace('MS42 explicada, en MS4X', g.fuentes[1]),
+    );
+    d.append(pasos, avisos, fuentes);
+    return d;
   }
   function grupoMejoras(titulo, lista) {
     const d = node('div', null, 'mejoras');
@@ -807,6 +989,8 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
           : 'TITÁN no reconoce el motor de este mapa. ') + mejoras.version.texto,
       ),
     );
+    if (mejoras.admitePiezas) caja.append(...elegirPiezas());
+    if (mejoras.guia) caja.append(guiaPiezas(mejoras.guia));
     if (buenas.length) {
       caja.append(...grupoMejoras('Lo que MS4X mejora en tu mapa', buenas));
       const fila = node('div', null, 'actions');
@@ -837,15 +1021,25 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
       d.append(node('summary', 'Ahora no valen para este mapa (' + no.length + ')'), l);
       caja.append(d);
     }
+    if (mejoras.incompleto)
+      caja.append(
+        node(
+          'p',
+          'Falta algo por traer de MS4X. TITÁN volverá a mirar cuando haya conexión.',
+          'note',
+        ),
+      );
     caja.append(node('p', mejoras.fuera, 'muted'));
+    if (enfocar) $(enfocar)?.focus();
+    enfocar = null;
   }
   async function verMejoras(caja) {
     if (mejoras) return pintarMejoras(caja);
-    const mia = sesion.sesion;
+    const mio = ++turnoMejoras;
     caja.append(node('p', 'Mirando tu mapa…'));
     try {
-      const r = await post('/mapas/mejoras', { sesion: mia });
-      if (sesion?.sesion !== mia) return;
+      const r = await post('/mapas/mejoras', { sesion: sesion.sesion, piezas: piezas() });
+      if (mio !== turnoMejoras) return;
       mejoras = r;
       const ahora = $('mejoras');
       if (ahora) pintarMejoras(ahora);
@@ -853,6 +1047,17 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
       caja.replaceChildren(node('p', errText(e), 'note'));
     }
   }
+  /* Vuelve la conexión: lo que faltaba de MS4X se pide otra vez. */
+  async function alVolverConexion() {
+    if (!sesion || !mejoras?.incompleto) return;
+    const mia = apertura;
+    soltarMejoras();
+    const m = await post('/mapas/menu', { sesion: sesion.sesion }).catch(() => null);
+    if (mia !== apertura) return;
+    if (m) menu = m;
+    if (zona === 'opciones') pintar();
+  }
+  window.addEventListener('online', () => void alVolverConexion());
   const ESTADO_REPO = {
     dentro: 'Dentro de TITÁN',
     aparte: 'Programa aparte',
@@ -863,6 +1068,7 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
     caja.replaceChildren(node('h2', 'Repositorio de MS4X'), node('p', 'Mirando en MS4X…'));
     try {
       const r = await post('/mapas/repositorio', { renovar });
+      if (renovar && r.conexion) void alVolverConexion();
       const rejas = node('div', null, 'mejoras'),
         guias = node('ul', null, 'guias-ms4x');
       for (const x of r.repositorios) {
@@ -913,6 +1119,48 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
       caja.replaceChildren(node('h2', 'Repositorio de MS4X'), node('p', errText(e), 'note'));
     }
   }
+  /* Las luces del cuadro M3 se eligen como las demás, y debajo se ajusta cuándo se encienden. */
+  function lucesCuadro(o) {
+    const l = menu.cuadroM,
+      p = pedido.cuadroM,
+      caja = node('div', null, 'opcion-ajustable');
+    const partida = { rpmCambio: l.rpmCambio?.valor, aceiteCaliente: l.aceiteCaliente?.valor };
+    caja.append(
+      ficha(o.titulo, o.explicacion, {
+        puesta: !!p || pedido.opciones.includes(o.id),
+        apagada: l.disponible ? null : o.explicacion + ' ' + l.motivo,
+        alPulsar: () =>
+          cambiar((x) => {
+            const estaba = x.cuadroM || x.opciones.includes(o.id);
+            x.opciones = x.opciones.filter((id) => id !== o.id);
+            x.cuadroM = estaba ? null : partida;
+          }),
+      }),
+    );
+    if (l.puesta) caja.append(node('p', 'Tu centralita ya la lleva. Puedes cambiar sus puntos.'));
+    if (!p) return caja;
+    const v = { ...partida, ...p },
+      fila = node('div', null, 'mandos-salida');
+    const uno = (id, titulo, unidad, clave) =>
+      mando(id, titulo, unidad, v[clave], l[clave].minimo, l[clave].maximo, l[clave].paso, (n) =>
+        cambiar((x) => (x.cuadroM = { ...v, [clave]: n })),
+      );
+    fila.append(
+      uno('luz-rpm', 'Todas encendidas, para cambiar', 'rpm', 'rpmCambio'),
+      uno('luz-aceite', 'Aceite caliente', '°C', 'aceiteCaliente'),
+      node(
+        'p',
+        'MS4X trae ' +
+          G.numero(l.rpmCambio.serie, 0) +
+          ' rpm y ' +
+          l.aceiteCaliente.serie +
+          ' °C. El tope de vueltas es el corte de tu mapa.',
+        'muted',
+      ),
+    );
+    caja.append(fila);
+    return caja;
+  }
   function opciones(caja) {
     const propias = node('div');
     propias.id = 'mapas-mejoras';
@@ -921,7 +1169,9 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
     // Las de medir ya salen arriba, propuestas o con el motivo por el que no valen.
     const lista = menu.opciones,
       todas = node('details'),
-      elegidas = lista.filter((o) => pedido.opciones.includes(o.id)).length;
+      elegidas = lista.filter(
+        (o) => pedido.opciones.includes(o.id) || (o.id === 'cuadro-m' && pedido.cuadroM),
+      ).length;
     todas.open = opcionesAbiertas;
     todas.addEventListener('toggle', () => (opcionesAbiertas = todas.open));
     todas.append(
@@ -937,15 +1187,17 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
       todas.append(
         rejilla(
           ...lista.map((o) =>
-            ficha(o.titulo, o.puesta ? 'Tu centralita ya la lleva.' : o.explicacion, {
-              puesta: o.puesta || pedido.opciones.includes(o.id),
-              apagada: o.puesta
-                ? 'Tu centralita ya la lleva.'
-                : o.disponible
-                  ? null
-                  : o.explicacion + ' ' + o.motivo,
-              alPulsar: () => cambiar((p) => (p.opciones = alternar(p.opciones, o.id))),
-            }),
+            o.id === 'cuadro-m'
+              ? lucesCuadro(o)
+              : ficha(o.titulo, o.puesta ? 'Tu centralita ya la lleva.' : o.explicacion, {
+                  puesta: o.puesta || pedido.opciones.includes(o.id),
+                  apagada: o.puesta
+                    ? 'Tu centralita ya la lleva.'
+                    : o.disponible
+                      ? null
+                      : o.explicacion + ' ' + o.motivo,
+                  alPulsar: () => cambiar((p) => (p.opciones = alternar(p.opciones, o.id))),
+                }),
           ),
         ),
       );
@@ -967,9 +1219,9 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
     );
     n.id = 'mapas-novedades';
     caja.append(todas, repo, n);
-    pintarNovedades(null);
-    const consultado = Date.parse(menu.ms4x.consultado ?? '');
-    if (!(Date.now() - consultado < 86400000)) void buscarNovedades(true);
+    pintarNovedades(novedades);
+    const edad = Date.now() - Date.parse(menu.ms4x.consultado ?? '');
+    if (!(edad >= 0 && edad < 86400000)) void buscarNovedades(true);
   }
   let opcionesAbiertas = false;
   function pintarNovedades(r, texto = '') {
@@ -1014,7 +1266,9 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
     pintarNovedades(null, 'Mirando en ms4x.net…');
     try {
       const r = await post('/mapas/novedades', {});
+      novedades = r;
       menu.ms4x.consultado = r.consultado;
+      void alVolverConexion();
       pintarNovedades(
         r,
         r.versiones.some((v) => v.hayNueva) ? '' : 'Tienes lo último que ha publicado MS4X.',
@@ -1026,24 +1280,50 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
       );
     }
   }
+  /* Lo calculado con las definiciones de antes ya no vale: ni se enseña ni se guarda. */
+  async function refrescarDefiniciones() {
+    if (!sesion) return;
+    const mia = apertura,
+      id = sesion.sesion;
+    soltarMejoras();
+    novedades = null;
+    olvidar();
+    pintarPropuesta(hayPedido() ? 'Calculando…' : '');
+    const [m, t] = await Promise.all(
+      ['/mapas/menu', '/mapas/tablas'].map((ruta) => post(ruta, { sesion: id }).catch(() => null)),
+    );
+    if (mia !== apertura) return;
+    if (m) menu = m;
+    if (t) {
+      ({ tablas, grupos } = t);
+      // La tabla abierta puede haber desaparecido.
+      if (!tablas.some((x) => x.tabla === elegida)) elegida = null;
+    }
+    cambiar(() => {});
+    if (zona === 'ver') pintar();
+  }
   async function actualizarMs4x() {
     pintarNovedades(null, 'Trayendo la versión nueva…');
+    const mia = apertura;
+    let r, fallo;
     try {
-      const r = await post('/mapas/actualizar', {});
-      menu = await post('/mapas/menu', { sesion: sesion.sesion });
-      mejoras = null;
-      const nuevas = r.aplicadas.flatMap((a) => a.cambios?.nuevas ?? []);
-      if (zona === 'opciones') pintar();
-      pintarNovedades(
-        null,
-        r.alDia
-          ? 'Ya estabas al día.'
-          : 'Actualizado.' +
-              (nuevas.length ? ' Nuevo: ' + nuevas.slice(0, 12).join(', ') + '.' : ''),
-      );
+      r = await post('/mapas/actualizar', {});
     } catch (e) {
-      pintarNovedades(null, errText(e));
+      // Puede haber traído una parte antes de fallar: se recalcula igual.
+      fallo = e;
     }
+    definiciones++;
+    // La sesión abierta ahora puede ser otra: también se refresca, pero sin contarle lo de esta.
+    await refrescarDefiniciones();
+    if (mia !== apertura) return;
+    if (fallo) return pintarNovedades(null, errText(fallo));
+    const nuevas = r.aplicadas.flatMap((a) => a.cambios?.nuevas ?? []);
+    pintarNovedades(
+      null,
+      r.alDia
+        ? 'Ya estabas al día.'
+        : 'Actualizado.' + (nuevas.length ? ' Nuevo: ' + nuevas.slice(0, 12).join(', ') + '.' : ''),
+    );
   }
 
   /* ---------- Propuestas guardadas ---------- */

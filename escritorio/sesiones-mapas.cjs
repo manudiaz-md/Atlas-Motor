@@ -6,7 +6,7 @@ const path = require('node:path');
 const { createHash } = require('node:crypto');
 const M = require('./mapas-dme.cjs');
 const { crearMs4x, MapaError } = require('./ms4x.cjs');
-const { proponerMejoras } = require('./mejoras-ms4x.cjs');
+const { proponerMejoras, avisosPiezas, leerPiezas, motorDe } = require('./mejoras-ms4x.cjs');
 const { crearNube } = require('./nube.cjs');
 
 const sha256 = (b) => createHash('sha256').update(b).digest('hex');
@@ -213,7 +213,9 @@ function crearMapas({ root, runMemoria, descargar, clock = Date.now, buscarDrive
       const avance = (n) => (lectura.hechos += n);
       const bytes = await tramo(PERFIL[familia], completo ? 0 : c.inicio, total, avance);
       const m = M.abrir(bytes);
-      if (!M.verificar(m).correcta)
+      // Si solo falla la de monitorización, la lectura es buena: se guarda como copia.
+      const suma = M.verificar(m);
+      if (!suma.correcta && suma.monitorizacion !== false)
         throw new MapaError(
           'La suma del mapa leído no cuadra: la lectura llegó con errores. Vuelve a leer.',
         );
@@ -260,10 +262,13 @@ function crearMapas({ root, runMemoria, descargar, clock = Date.now, buscarDrive
   }
   const quiereVanos = (p) => Array.isArray(p?.rendimiento) && p.rendimiento.includes('vanos');
   const quierePrograma = (p) =>
-    p?.salida || p?.opciones?.length || p?.petardeo?.boton === 'volante';
-  async function calcular(sesion, pedido) {
+    p?.salida || p?.cuadroM || p?.opciones?.length || p?.petardeo?.boton === 'volante';
+  async function calcular(sesion, pedido, piezas) {
     const { m, def } = await contexto(sesion);
-    const ops = quierePrograma(pedido) && m.completo ? await opcionesDe(m) : null;
+    leerPiezas(piezas);
+    let ops = quierePrograma(pedido) && m.completo ? await opcionesDe(m) : null;
+    // En una MS42 entera hay que saber si el programa ya venía cambiado, aunque no se pida nada de él.
+    if (!ops && m.familia === 'MS42' && m.completo) ops = await opcionesDe(m).catch(() => null);
     if (quierePrograma(pedido) && !m.completo)
       throw new MapaError(
         'Eso cambia el programa y necesita la lectura entera de la centralita (512 KB). Esta sesión tiene solo los mapas.',
@@ -275,6 +280,7 @@ function crearMapas({ root, runMemoria, descargar, clock = Date.now, buscarDrive
       pedido,
       quiereVanos(pedido) ? { vanos: await ms4x.vanos() } : {},
     );
+    r.avisos.push(...avisosPiezas(m, M.crearTrabajo(m, def).original, piezas, pedido));
     return { m, def, ops, r };
   }
   const publica = (r) => ({
@@ -287,14 +293,23 @@ function crearMapas({ root, runMemoria, descargar, clock = Date.now, buscarDrive
     bytesDistintos: r.bytesDistintos,
   });
   /* Sin guardar nada: para ver en gráfica qué cambiaría. */
-  async function probar({ sesion, pedido, tabla: nombre }) {
-    const { m, def, r } = await calcular(sesion, pedido);
+  async function probar({ sesion, pedido, piezas, tabla: nombre }) {
+    const { m, def, r } = await calcular(sesion, pedido, piezas);
     const elegida = nombre || r.tablas[0]?.tabla;
-    return { ...publica(r), vista: elegida ? M.comparar(m, def, r.bytes, elegida) : null };
+    let vista = null;
+    // Una tabla que MS4X ha retirado no tumba el cálculo entero: solo se queda sin gráfica.
+    if (elegida)
+      try {
+        vista = M.comparar(m, def, r.bytes, elegida);
+      } catch (e) {
+        if (e?.status !== 404) throw e;
+      }
+    return { ...publica(r), vista };
   }
-  async function proponer({ sesion, pedido, notas = '' }) {
-    const { ops, def, r } = await calcular(sesion, pedido);
+  async function proponer({ sesion, pedido, piezas, notas = '' }) {
+    const { ops, def, r } = await calcular(sesion, pedido, piezas);
     if (r.iguales) throw new MapaError(r.partes[0]?.texto ?? 'No hay ningún cambio que guardar.');
+    if (!M.sePuedeGuardar(r.sumas)) throw new MapaError('No se ha guardado. ' + r.sumas.texto);
     const dir = rutaDe(sesion);
     const siguiente = (propuestasDe(dir).at(-1)?.numero ?? 0) + 1;
     const archivo = 'propuesta ' + siguiente + '.bin';
@@ -310,6 +325,7 @@ function crearMapas({ root, runMemoria, descargar, clock = Date.now, buscarDrive
           sha256: sha256(r.bytes),
           titulo: r.partes.map((p) => p.titulo).join(' + '),
           pedido,
+          ...(piezas ? { piezas } : {}),
           notas: String(notas || '').slice(0, 2000),
           definiciones: def.archivo,
           ...(ops ? { opcionesMs4x: ops.archivo } : {}),
@@ -333,27 +349,42 @@ function crearMapas({ root, runMemoria, descargar, clock = Date.now, buscarDrive
   const archivo = ({ sesion, propuesta }) =>
     propuesta ? bytesPropuesta(sesion, propuesta) : mapaDe(sesion).bytes;
   /* Qué mejoras de MS4X le sirven a este mapa. No cambia nada: cada una dice qué hay que pedir. */
-  async function mejoras({ sesion }) {
+  async function mejoras({ sesion, piezas }) {
+    leerPiezas(piezas);
     const { m, def } = await contexto(sesion);
-    const ops = await opcionesDe(m).catch(() => null);
-    // Sin internet y sin haberlo traído antes queda en null; si no, dice si cambiaría algo.
-    const vanos = await ms4x
-      .vanos()
-      .then((v) => !M.construir(m, def, null, { rendimiento: ['vanos'] }, { vanos: v }).iguales)
-      .catch(() => null);
+    // «incompleto»: algo no se pudo traer de MS4X y conviene volver a preguntar.
+    let incompleto = false;
+    const ops = await opcionesDe(m).catch(() => {
+      incompleto = true;
+      return null;
+    });
+    const pedido = { rendimiento: ['vanos'] };
+    let vanos = null;
+    // A los demás motores no les vale: no hace falta traerlo.
+    if (motorDe(M.crearTrabajo(m, def).original)?.codigo === 'M54B30')
+      try {
+        vanos = !M.construir(m, def, null, pedido, { vanos: await ms4x.vanos() }).iguales;
+      } catch (e) {
+        vanos = e instanceof MapaError ? e.message : null;
+        incompleto ||= e?.status === 503;
+      }
     return {
       sesion,
+      incompleto,
       ...proponerMejoras({
         m,
         crearTrabajo: () => M.crearTrabajo(m, def),
         opciones: ops ? M.opciones(m, ops) : [],
         vanos,
+        piezas,
       }),
     };
   }
   async function menu({ sesion }) {
     const m = mapaDe(sesion);
     const ops = await opcionesDe(m).catch(() => null);
+    // Solo para leer el corte de vueltas; sin definiciones el resto del menú vale igual.
+    const def = await ms4x.obtener('mapas', m.familia, m.version).catch(() => null);
     const lista = ops ? M.opciones(m, ops) : [];
     const de = (id) => lista.find((o) => o.id === id);
     const estadoDe = (id) => {
@@ -378,6 +409,7 @@ function crearMapas({ root, runMemoria, descargar, clock = Date.now, buscarDrive
         })),
       },
       salida: estadoDe('salida'),
+      cuadroM: M.cuadroM(m, def, ops),
       opciones: lista.filter((o) => !['volante', 'salida'].includes(o.id)),
       ms4x: ms4x.estado(),
     };

@@ -506,27 +506,29 @@ function crearMs4x({ carpeta, descargar = descargarOficial, clock = Date.now }) 
   }
   /* Qué tiene publicado MS4X y cuándo lo tocó. Se pregunta una vez al día; sin internet, lo último. */
   async function repositorio(renovar = false) {
-    const guardado = leerIndice().repositorio;
+    const ultimo = leerIndice().repositorio;
+    const guardado = ultimo?.repos?.length ? ultimo : null;
+    // Con el reloj atrasado la edad sale negativa: también hay que volver a preguntar.
+    const edad = clock() - Date.parse(guardado?.consultado);
     let r = guardado,
       conexion = true;
-    if (renovar || !guardado || !(clock() - Date.parse(guardado.consultado) < 86400000)) {
+    if (renovar || !(edad >= 0 && edad < 86400000)) {
       try {
         const lista = JSON.parse(
           (await descargar('https://api.github.com/users/ms4x-net/repos?per_page=100')).toString(
             'utf8',
           ),
         );
-        if (!Array.isArray(lista)) throw Error();
-        r = {
-          consultado: new Date(clock()).toISOString(),
-          repos: lista
-            .filter((x) => /^[\w.-]{1,80}$/.test(x?.name || '') && x.name !== 'ms4x-net')
-            .map((x) => ({
-              nombre: x.name,
-              descripcion: String(x.description || '').slice(0, 200),
-              actualizado: Number.isNaN(Date.parse(x.pushed_at)) ? null : x.pushed_at,
-            })),
-        };
+        const repos = lista
+          .filter((x) => /^[\w.-]{1,80}$/.test(x?.name || '') && x.name !== 'ms4x-net')
+          .map((x) => ({
+            nombre: x.name,
+            descripcion: String(x.description || '').slice(0, 200),
+            actualizado: Number.isNaN(Date.parse(x.pushed_at)) ? null : x.pushed_at,
+          }));
+        // Una lista vacía no es una respuesta: se queda lo último que se sabía.
+        if (!repos.length) throw Error();
+        r = { consultado: new Date(clock()).toISOString(), repos };
         guardarIndice({ ...leerIndice(), repositorio: r });
       } catch {
         conexion = false;

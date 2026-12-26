@@ -153,13 +153,17 @@ $ini=Get-Content`,
    Se para en el primero que falle. Solo los ficheros y trabajos de esta lista. */
 const TRABAJOS_LEER = Object.freeze(['IDENT', 'C_C_LESEN', 'C_S_LESEN']);
 const TRABAJOS_GRABAR = Object.freeze(['C_C_AUFTRAG', 'C_S_AUFTRAG']);
+// El cuadro guarda una suma de control: BMW la recalcula al terminar y reinicia el módulo.
+const TRABAJOS_CUADRO = Object.freeze(['C_CHECKSUM', 'SOFTWARE_RESET']);
+const SGBD_CUADRO = Object.freeze(['C_KMB46', 'KOMBI46R']);
+const SIN_DATOS = Object.freeze(['IDENT', 'SOFTWARE_RESET']);
 const inicioTrabajo = script.indexOf('try{\n [Ediabas.API]::apiJob(');
 if (inicioTrabajo < 0) throw Error('Guarda de codificación ausente.');
 const scriptCodificacion =
   sustituir(script.slice(0, inicioTrabajo), [
     [
       "$job -cnotmatch '\\A[A-Z0-9_]{1,48}\\z'",
-      "$job -cne 'IDENT' -or $env:TITAN_COD_TRABAJOS -cnotmatch '\\A(IDENT:|C_[CS]_(LESEN|AUFTRAG):([0-9A-F]{2}){23,276})(;(IDENT:|C_[CS]_(LESEN|AUFTRAG):([0-9A-F]{2}){23,276})){0,95}\\z'",
+      "$job -cne 'IDENT' -or $env:TITAN_COD_TRABAJOS -cnotmatch '\\A(IDENT:|C_[CS]_(LESEN|AUFTRAG):([0-9A-F]{2}){23,276})(;(IDENT:|SOFTWARE_RESET:|C_CHECKSUM:([0-9A-F]{2}){24}|C_[CS]_(LESEN|AUFTRAG):([0-9A-F]{2}){23,276})){0,95}\\z' -or ($env:TITAN_COD_TRABAJOS -cmatch 'C_CHECKSUM|SOFTWARE_RESET' -and $unit -cnotin @('C_KMB46','KOMBI46R'))",
     ],
   ]) +
   String.raw`try{
@@ -276,24 +280,38 @@ async function runMemoria(sgbd, { desde, trozo = 128, veces = 32 }) {
     bytes: Buffer.from(r.datos, 'hex'),
   };
 }
+const listaTrabajos = (trabajos) =>
+  trabajos
+    .map(({ job, datos }) => job + ':' + (datos ? datos.toString('hex').toUpperCase() : ''))
+    .join(';');
 async function runCodificacion(sgbd, trabajos, { grabar = false } = {}) {
   const hash = config.sgbd.codificacion[sgbd];
   if (!Object.hasOwn(config.sgbd.codificacion, sgbd) || !hash)
     throw Error('Fichero de codificación fuera de lista.');
-  const permitidos = grabar ? [...TRABAJOS_LEER, ...TRABAJOS_GRABAR] : TRABAJOS_LEER;
+  const permitidos = !grabar
+    ? TRABAJOS_LEER
+    : [
+        ...TRABAJOS_LEER,
+        ...TRABAJOS_GRABAR,
+        ...(SGBD_CUADRO.includes(sgbd) ? TRABAJOS_CUADRO : []),
+      ];
   if (
     !Array.isArray(trabajos) ||
     !trabajos.length ||
     trabajos.length > 96 ||
     trabajos.some(
-      ({ job, datos }) => !permitidos.includes(job) || (job === 'IDENT') !== (datos === undefined),
+      ({ job, datos }) =>
+        !permitidos.includes(job) || SIN_DATOS.includes(job) !== (datos === undefined),
     )
   )
     throw Error('Trabajo de codificación fuera de lista.');
-  const lista = trabajos
-    .map(({ job, datos }) => job + ':' + (datos ? datos.toString('hex').toUpperCase() : ''))
-    .join(';');
-  const r = await ejecutar({ sgbd, hash, job: 'IDENT', args: '', lista });
+  const r = await ejecutar({
+    sgbd,
+    hash,
+    job: 'IDENT',
+    args: '',
+    lista: listaTrabajos(trabajos),
+  });
   if (r.exit !== 0) return r;
   const hechos = Array.isArray(r.trabajos) ? r.trabajos : [];
   if (
@@ -570,6 +588,7 @@ module.exports = {
   runLsz,
   runGrupo,
   runCodificacion,
+  listaTrabajos,
   runMemoria,
   scriptMemoria,
   scriptCodificacion,

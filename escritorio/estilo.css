@@ -1277,6 +1277,14 @@ body:has(.agent-hero) .app-sidebar .app-nav {
 .opcion-coche small {
   grid-row: 2;
 }
+@media (max-width: 560px) {
+  .opcion-coche label {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .opcion-coche small {
+    grid-row: auto;
+  }
+}
 .opcion-coche.cambiada {
   box-shadow: inset 3px 0 var(--accent);
 }
@@ -1673,6 +1681,34 @@ button.icono-boton:disabled {
 input[type='range'] {
   padding: 0;
   accent-color: var(--accent);
+}
+.opcion-ajustable {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+}
+.piezas-motor {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+  max-width: 760px;
+}
+.piezas-motor label {
+  display: grid;
+  gap: 4px;
+}
+.piezas-motor select {
+  width: 100%;
+  min-width: 0;
+}
+.guia-piezas {
+  display: grid;
+  gap: 12px;
+  padding-left: 24px;
+}
+.guia-piezas span {
+  display: block;
+  overflow-wrap: anywhere;
 }
 /* Mejoras y repositorio de MS4X: tarjeta con su explicación siempre a la vista. */
 .mejoras {
@@ -2376,5 +2412,545 @@ h2.grupo {
   }
   .titan-app .module-nav.en-fila a {
     flex-shrink: 0;
+  }
+}
+
+/* Placas de los iconos: un color para cada dibujo, con luz arriba y sombra debajo. */
+:root {
+  --placa: #68758a;
+  --placa-honda: #2c3442;
+}
+.icono:has(> [href='#i-motor']),
+:has(> .icono > [href='#i-motor']),
+section:has(> .cabecera-zona > .icono > [href='#i-motor']) {
+  --placa: #e0453a;
+  --placa-honda: #961a17;
+}
+.icono:has(> [href='#i-freno']),
+:has(> .icono > [href='#i-freno']),
+section:has(> .cabecera-zona > .icono > [href='#i-freno']) {
+  --placa: #d63a5e;
+  --placa-honda: #851334;
+}
+.icono:has(> [href='#i-airbag']),
+:has(> .icono > [href='#i-airbag']),
+section:has(> .cabecera-zona > .icono > [href='#i-airbag']) {
+  --placa: #d13f9b;
+  --placa-honda: #801763;
+}
+.icono:has(> [href='#i-candado']),
+:has(> .icono > [href='#i-candado']),
+section:has(> .cabecera-zona > .icono > [href='#i-candado']) {
+  --placa: #1b9656;
+  --placa-honda: #0a5530;
+}
+.icono:has(> [href='#i-sesion']),
+:has(> .icono > [href='#i-sesion']),
+section:has(> .cabecera-zona > .icono > [href='#i-sesion']) {
+  --placa: #0d8f80;
+  --placa-honda: #08524b;
+}
+.icono:has(> [href='#i-llama']),
+:has(> .icono > [href='#i-llama']),
+section:has(> .cabecera-zona > .icono > [href='#i-llama']) {
+  --placa: #e2580c;
+  --placa-honda: #8f2f08;
+}
+.icono:has(> [href='#i-gota']),
+:has(> .icono > [href='#i-gota']),
+section:has(> .cabecera-zona > .icono > [href='#i-gota']) {
+  --placa: #0a8bab;
+  --placa-honda: #094c5f;
+}
+.icono:has(> [href='#i-clima']),
+:has(> .icono > [href='#i-clima']),
+section:has(> .cabecera-zona > .icono > [href='#i-clima']) {
+  --placa: #1f86e0;
+  --placa-honda: #0c4789;
+}
+.icono:has(> [href='#i-inicio']),
+:has(> .icono > [href='#i-inicio']),
+section:has(> .cabecera-zona > .icono > [href='#i-inicio']) {
+  --placa: #68758a;
+  --placa-honda: #2c3442;
+}
+.icono:has(> [href='#i-coche']),
+:has(> .icono > [href='#i-coche']),
+section:has(> .cabecera-zona > .icono > [href='#i-coche']) {
+  --placa: #dc6510;
+  --placa-honda: #8a3a08;
+}
+.icono:has(> [href='#i-averia']),
+:has(> .icono > [href='#i-averia']),
+section:has(> .cabecera-zona > .icono > [href='#i-averia']) {
+  --placa: #dc2f2f;
+  --placa-honda: #861313;
+}
+.icono:has(> [href='#i-opciones']),
+:has(> .icono > [href='#i-opciones']),
+section:has(> .cabecera-zona > .icono > [href='#i-opciones']) {
+  --placa: #2f6fe4;
+  --placa-honda: #163b91;
+}
+.icono:has(> [href='#i-mapa']),
+:has(> .icono > [href='#i-mapa']),
+section:has(> .cabecera-zona > .icono > [href='#i-mapa']) {
+  --placa: #8250e6;
+  --placa-honda: #46218f;
+}
+.icono:has(> [href='#i-ia']),
+:has(> .icono > [href='#i-ia']),
+section:has(> .cabecera-zona > .icono > [href='#i-ia']) {
+  --placa: #b03fd8;
+  --placa-honda: #5e1982;
+}
+.icono:has(> [href='#i-mas']),
+:has(> .icono > [href='#i-mas']),
+section:has(> .cabecera-zona > .icono > [href='#i-mas']) {
+  --placa: #2b9348;
+  --placa-honda: #115327;
+}
+.icono:has(> [href='#i-luz']),
+:has(> .icono > [href='#i-luz']),
+section:has(> .cabecera-zona > .icono > [href='#i-luz']) {
+  --placa: #bd8600;
+  --placa-honda: #744d00;
+}
+.icono:has(> [href='#i-llave']),
+:has(> .icono > [href='#i-llave']),
+section:has(> .cabecera-zona > .icono > [href='#i-llave']) {
+  --placa: #128b98;
+  --placa-honda: #094d56;
+}
+.icono:has(> [href='#i-chip']),
+:has(> .icono > [href='#i-chip']),
+section:has(> .cabecera-zona > .icono > [href='#i-chip']) {
+  --placa: #5661ea;
+  --placa-honda: #282c93;
+}
+.icono:has(> [href='#i-copia']),
+:has(> .icono > [href='#i-copia']),
+section:has(> .cabecera-zona > .icono > [href='#i-copia']) {
+  --placa: #4b7f97;
+  --placa-honda: #234555;
+}
+.icono:has(> [href='#i-abrir']),
+:has(> .icono > [href='#i-abrir']),
+section:has(> .cabecera-zona > .icono > [href='#i-abrir']) {
+  --placa: #b5760b;
+  --placa-honda: #714405;
+}
+.icono:has(> [href='#i-comparar']),
+:has(> .icono > [href='#i-comparar']),
+section:has(> .cabecera-zona > .icono > [href='#i-comparar']) {
+  --placa: #7261d6;
+  --placa-honda: #372a85;
+}
+.icono:has(> [href='#i-etiqueta']),
+:has(> .icono > [href='#i-etiqueta']),
+section:has(> .cabecera-zona > .icono > [href='#i-etiqueta']) {
+  --placa: #c2476b;
+  --placa-honda: #73203c;
+}
+.icono:has(> [href='#i-bien']),
+:has(> .icono > [href='#i-bien']),
+section:has(> .cabecera-zona > .icono > [href='#i-bien']) {
+  --placa: #14926a;
+  --placa-honda: #09543b;
+}
+.icono:has(> [href='#i-probar']),
+:has(> .icono > [href='#i-probar']),
+section:has(> .cabecera-zona > .icono > [href='#i-probar']) {
+  --placa: #3b9432;
+  --placa-honda: #1c5518;
+}
+.icono:has(> [href='#i-potencia']),
+:has(> .icono > [href='#i-potencia']),
+section:has(> .cabecera-zona > .icono > [href='#i-potencia']) {
+  --placa: #dd4a2c;
+  --placa-honda: #87220e;
+}
+.icono:has(> [href='#i-grafica']),
+:has(> .icono > [href='#i-grafica']),
+section:has(> .cabecera-zona > .icono > [href='#i-grafica']) {
+  --placa: #0f8ab8;
+  --placa-honda: #094b69;
+}
+.icono:has(> [href='#i-lista']),
+:has(> .icono > [href='#i-lista']),
+section:has(> .cabecera-zona > .icono > [href='#i-lista']) {
+  --placa: #648a2c;
+  --placa-honda: #334819;
+}
+.icono:has(> [href='#i-repro']),
+:has(> .icono > [href='#i-repro']),
+section:has(> .cabecera-zona > .icono > [href='#i-repro']) {
+  --placa: #a3683b;
+  --placa-honda: #573319;
+}
+.icono:has(> [href='#i-ventana']),
+:has(> .icono > [href='#i-ventana']),
+section:has(> .cabecera-zona > .icono > [href='#i-ventana']) {
+  --placa: #3b7cc9;
+  --placa-honda: #1a4078;
+}
+.icono:has(> [href='#i-ayuda']),
+:has(> .icono > [href='#i-ayuda']),
+section:has(> .cabecera-zona > .icono > [href='#i-ayuda']) {
+  --placa: #6b7689;
+  --placa-honda: #363d4b;
+}
+.icono:has(> [href='#i-bajar']),
+:has(> .icono > [href='#i-bajar']),
+section:has(> .cabecera-zona > .icono > [href='#i-bajar']) {
+  --placa: #2783a5;
+  --placa-honda: #134a5f;
+}
+.icono:has(> [href='#i-cable']),
+:has(> .icono > [href='#i-cable']),
+section:has(> .cabecera-zona > .icono > [href='#i-cable']) {
+  --placa: #516c99;
+  --placa-honda: #233552;
+}
+.icono .masa,
+symbol .masa {
+  fill: currentColor;
+  fill-opacity: 0.34;
+  stroke: none;
+}
+.icono-boton .icono,
+.cabecera-zona > .icono,
+.titan-app .module-nav .icono,
+.app-tabs a svg.icono {
+  border-radius: 24%;
+  background:
+    radial-gradient(120% 80% at 30% 0%, #ffffff5c, #ffffff00 60%),
+    linear-gradient(155deg, var(--placa), var(--placa-honda));
+  box-shadow:
+    inset 0 1px 0 #ffffff80,
+    inset 0 -3px 5px #00000040,
+    0 1px 2px #14141466,
+    0 7px 14px -5px var(--placa-honda);
+  color: #ffffff;
+}
+.icono-boton .icono use,
+.cabecera-zona > .icono use,
+.module-nav .icono use {
+  filter: drop-shadow(0 1px 0.7px #00000073);
+}
+.icono-boton {
+  border-color: color-mix(in srgb, var(--placa-honda) 34%, #ffffff);
+  border-bottom: 4px solid var(--placa);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--placa) 26%, #ffffff),
+    color-mix(in srgb, var(--placa) 7%, #ffffff) 96px,
+    #ffffff 150px
+  );
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 1px 2px #1414142e,
+    0 8px 18px -8px #14141452;
+  transition:
+    transform 0.14s ease,
+    box-shadow 0.14s ease;
+}
+.icono-boton .icono,
+.grande .icono-boton .icono {
+  width: 76px;
+  height: 76px;
+  margin: 16px 16px 10px;
+  padding: 14px;
+}
+.grande .icono-boton .icono {
+  width: 88px;
+  height: 88px;
+  padding: 16px;
+}
+.icono-boton:hover:not(:disabled) {
+  border-color: var(--placa);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 2px 4px #14141433,
+    0 16px 28px -10px #1414146b;
+  transform: translateY(-2px);
+}
+.icono-boton:active:not(:disabled) {
+  box-shadow: inset 0 2px 6px #14141440;
+  transform: none;
+}
+#portada .icono-boton {
+  border: 1px solid color-mix(in srgb, var(--placa-honda) 34%, #ffffff);
+  border-bottom: 5px solid var(--placa);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--placa) 30%, #ffffff),
+    color-mix(in srgb, var(--placa) 9%, #ffffff) 62%,
+    #ffffff
+  );
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 2px 3px #1414142e,
+    0 12px 24px -12px #1414146b;
+}
+#portada .icono-boton .icono {
+  width: 96px;
+  height: 96px;
+  padding: 17px;
+  border-radius: 24%;
+  background:
+    radial-gradient(120% 80% at 30% 0%, #ffffff5c, #ffffff00 60%),
+    linear-gradient(155deg, var(--placa), var(--placa-honda));
+  color: #ffffff;
+}
+.app-tabs a svg.icono {
+  width: 30px;
+  height: 30px;
+  padding: 5px;
+}
+.app-tabs a[aria-current] svg.icono {
+  color: #ffffff;
+}
+.titan-app .module-nav a {
+  grid-template-columns: 82px minmax(0, 1fr);
+  border-color: color-mix(in srgb, var(--placa-honda) 34%, #ffffff);
+  border-inline-start: 5px solid var(--placa);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--placa) 24%, #ffffff), #ffffff 55%);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 1px 2px #1414142e,
+    0 8px 18px -8px #14141452;
+}
+.titan-app .module-nav .icono {
+  width: 58px;
+  height: 58px;
+  padding: 10px;
+}
+.titan-app .module-nav.en-fila a {
+  grid-template-columns: 44px auto;
+  padding-inline: 4px 12px;
+  background: #ffffff;
+}
+.titan-app .module-nav.en-fila .icono {
+  width: 34px;
+  height: 34px;
+  padding: 6px;
+}
+.iconos-rejilla:has(> [aria-pressed='true']) > .icono-boton {
+  padding: 6px 14px 6px 6px;
+}
+.iconos-rejilla:has(> [aria-pressed='true']) > .icono-boton .icono {
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 8px;
+}
+.iconos-rejilla > .icono-boton[aria-pressed='true'] {
+  border-color: var(--placa);
+  background: color-mix(in srgb, var(--placa) 24%, #ffffff);
+  box-shadow: inset 0 0 0 2px var(--placa);
+}
+/* Cada pantalla toma el color de su icono, de la cabecera a los recuadros. */
+.titan-app section:has(> .cabecera-zona > .icono):not(#sin-color) {
+  --accent: var(--placa-honda);
+  --tono: color-mix(in srgb, var(--placa) 58%, #ffffff);
+}
+.cabecera-zona {
+  border-bottom: 1px solid #00000059;
+  background:
+    linear-gradient(180deg, #ffffff2e, #ffffff00 45%),
+    linear-gradient(
+      100deg,
+      var(--placa-honda),
+      color-mix(in srgb, var(--placa) 62%, var(--placa-honda))
+    );
+  box-shadow: inset 0 1px 0 #ffffff59;
+  color: #ffffff;
+}
+.cabecera-zona p {
+  color: #ffffff;
+}
+.cabecera-zona .volver {
+  border-color: #ffffffb3;
+  background: #00000033;
+  color: #ffffff;
+}
+.cabecera-zona .volver:hover {
+  background: #ffffff;
+  color: #141414;
+}
+.app-tabs a[aria-current] {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--placa) 30%, #ffffff), #ffffff);
+  box-shadow: inset 0 3px 0 var(--placa);
+  color: #141414;
+}
+.titan-app .module-nav.en-fila a[aria-current] {
+  border-color: var(--placa-honda);
+  background: color-mix(in srgb, var(--placa) 45%, var(--placa-honda));
+  color: #ffffff;
+}
+.titan-app .module-nav::before {
+  border-color: #dc6510;
+}
+.titan-app button:not(.icono-boton, [role='tab'], .mejora-cuerpo):not(:disabled) {
+  box-shadow:
+    inset 0 1px 0 #ffffff4d,
+    0 1px 2px #1414143d,
+    0 3px 7px -3px #1414144d;
+}
+.titan-app .app-main .sub {
+  box-shadow:
+    0 1px 2px #14141421,
+    0 8px 18px -12px #14141459;
+}
+/* Formularios de Aprendizaje: cada dato con su nombre encima y las casillas como fichas. */
+#aprendizaje-panel .control-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  align-items: end;
+  gap: 12px 16px;
+}
+#aprendizaje-panel .control-row label {
+  display: grid;
+  gap: 5px;
+  color: var(--ink);
+  font-weight: 600;
+}
+#aprendizaje-panel .control-row :is(select, input:not([type='checkbox'])) {
+  width: 100%;
+  margin: 0;
+}
+#aprendizaje-panel .control-row label:has(> [type='checkbox']) {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  min-height: 46px;
+  padding: 6px 12px;
+  border: 1px solid var(--field-line);
+  border-radius: 10px;
+  background: var(--field);
+  cursor: pointer;
+}
+#aprendizaje-panel .control-row label:has(> :checked) {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--tono) 22%, #ffffff);
+}
+#aprendizaje-panel h3 {
+  margin: 18px 0 10px;
+}
+#aprendizaje-panel summary {
+  font: 700 1.08rem/1.4 var(--headline);
+}
+#aprendizaje-panel details[open] > summary {
+  margin-bottom: 12px;
+}
+@media (max-width: 720px) {
+  .iconos-rejilla:not(.grande):not(:has(> [aria-pressed='true'])) .icono-boton {
+    padding: 12px 10px 12px 88px;
+    background: linear-gradient(100deg, color-mix(in srgb, var(--placa) 24%, #ffffff), #ffffff 60%);
+  }
+  .iconos-rejilla:not(.grande):not(:has(> [aria-pressed='true'])) .icono-boton .icono {
+    inset-block: 14px auto;
+    inset-inline-start: 13px;
+    width: 62px;
+    height: 62px;
+    padding: 11px;
+  }
+  .iconos-rejilla:not(.grande) .icono-boton > :is(h2, h3, p, .marca) {
+    margin-inline: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .icono-boton {
+    transition: none;
+  }
+}
+/* Fin de las placas. */
+
+/* Mods y upgrades: filtros, tarjetas, listas que se marcan y ficha imprimible. */
+.mods-filtros {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px 16px;
+  margin-bottom: 18px;
+}
+.mods-filtros label {
+  display: grid;
+  gap: 5px;
+  font-weight: 600;
+}
+.mods-filtros :is(select, input) {
+  width: 100%;
+  margin: 0;
+}
+#mods-panel button.icono-boton {
+  text-align: start;
+}
+#mods-panel .icono-boton > .chip {
+  justify-self: start;
+  align-self: start;
+  margin: 4px 16px 0;
+}
+@media (max-width: 720px) {
+  #mods-panel .icono-boton > .chip {
+    margin-inline: 0;
+  }
+}
+.mods-marcas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+#mods-panel .mods-lista {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+.mods-lista label {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 1px solid var(--field-line);
+  border-radius: 10px;
+  background: var(--field);
+  cursor: pointer;
+}
+.mods-lista label:has(> :checked) {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--tono) 22%, #ffffff);
+}
+.mods-lista input {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  margin: 1px 0 0;
+}
+#mods-panel .sub {
+  margin-block: 16px;
+  overflow-wrap: anywhere;
+}
+@media print {
+  .app-header,
+  .skip-link,
+  .no-imprimir {
+    display: none !important;
+  }
+  .titan-app .app-main,
+  .app-layout {
+    display: block;
+    height: auto;
+    padding: 0;
+    overflow: visible;
+  }
+  .mods-lista label,
+  #mods-panel .sub {
+    break-inside: avoid;
+    box-shadow: none;
   }
 }

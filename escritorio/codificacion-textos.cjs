@@ -63,6 +63,8 @@ const valores = Object.freeze({
   diesel: 'Diésel',
 });
 
+// Lo que hace falta tocar para que un cuadro de M3 marque bien en otro E46.
+const ADAPTAR = 'Adaptar cuadro M3';
 // función: [tema, título, explicación]
 const funciones = Object.freeze({
   // Cierre, mando y ventanillas (GM5)
@@ -214,11 +216,50 @@ const funciones = Object.freeze({
   WEG_REICHWEITE: ['Unidades', 'Autonomía'],
   WEG_DURCHSCHNITT: ['Unidades', 'Velocidad media'],
   VERBRAUCH_D1: ['Unidades', 'Consumo'],
+  K_ZAHL_TACHO: [
+    ADAPTAR,
+    'Aguja de velocidad',
+    'Impulsos por kilómetro. Más impulsos: la aguja marca menos. No cambia los kilómetros.',
+  ],
+  K_ZAHL_WEG: [
+    ADAPTAR,
+    'Cuenta de distancia',
+    'Desde que lo grabes, los kilómetros se cuentan con este valor. Los ya marcados no cambian.',
+  ],
   BC_V_KORREKTUR: [
-    'Pantalla',
+    ADAPTAR,
     'Corregir la velocidad del ordenador',
     'Activado muestra lo mismo que el velocímetro, que marca de más.',
   ],
+  BC_V_KORREKTUR_FACTOR: [
+    ADAPTAR,
+    'Factor de esa corrección',
+    'Solo cuenta si la corrección está activada. BMW da dos valores.',
+  ],
+  KALIBRIERFAKTOR_VERBRAUCH: [
+    ADAPTAR,
+    'Corrección del consumo',
+    '1000 no corrige nada. El trabajo de taller de BMW solo admite hasta 1000: por encima, compruébalo repostando.',
+  ],
+  KUEHLMITTELTEMP_WERT: [
+    ADAPTAR,
+    'Aguja de temperatura',
+    'Los seis puntos en los que se mueve la aguja. Entre el tercero y el cuarto se queda en el centro. Parecen grados: compruébalo con la temperatura del motor.',
+  ],
+  DREHZAHL_KENNLINIE: [
+    'Agujas',
+    'Curva del cuentavueltas',
+    'Relación entre vueltas y giro de la aguja. Si está mal, la aguja puede irse al fondo.',
+  ],
+  TANK_KENNLINIE: ['Agujas', 'Curva del depósito'],
+  KUEHLMITTELTEMP_ANZEIGEWI: ['Agujas', 'Giro de la aguja de temperatura'],
+  TACHO_SKALA_ENDWERT: ['Agujas', 'Final de la escala de velocidad'],
+  TACHO_SKALA_ENDWERT_KOMPL: ['Agujas', 'Comprobación del final de la escala'],
+  KUEHLMITTEL_G_GRENZE: ['Agujas', 'Límite de la temperatura del motor'],
+  KM_SERVICE_INTERVALL: ['Servicio', 'Kilómetros entre servicios'],
+  LITER_SERVICE_INTERVALL: ['Servicio', 'Litros entre servicios', 'Depende del motor.'],
+  SIA_LITER_GRENZE: ['Servicio', 'Litros para avisar del servicio', 'Depende del motor.'],
+  SIA_GRENZE_ZEIT: ['Servicio', 'Días entre servicios'],
   ANZEIGE_UHR_IM_DISPLAY: ['Pantalla', 'Hora en la pantalla'],
   GETRIEBE_ANZEIGE_GANG: ['Pantalla', 'Mostrar la marcha', 'Para cambio automático o SMG.'],
   GETRIEBEART: ['Equipamiento', 'Tipo de cambio', 'Cámbialo si has pasado el coche a manual.'],
@@ -291,6 +332,8 @@ function nombreValor(v) {
   if (n) return n[1].replace('.', ',') + ' ' + (LLANO[n[2]] ?? n[2]);
   const w = /^wert_(\d+)$/.exec(v);
   if (w) return 'Valor ' + Number(w[1]) + ' de BMW';
+  const k = /^kennlinie_(\d+)$/.exec(v);
+  if (k) return 'Curva ' + Number(k[1]) + ' de BMW';
   return v.replaceAll('_', ' ');
 }
-module.exports = { funciones, nombreValor, moduloDe };
+module.exports = { ADAPTAR, funciones, nombreValor, moduloDe };
