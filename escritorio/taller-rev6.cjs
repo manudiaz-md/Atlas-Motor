@@ -370,7 +370,10 @@ function makeWorkshop({
         if (result?.origin === 'sintetico') refuse('La respuesta no procede del coche.', 502);
         if (result?.exit === 0 && !m.variantes.some((v) => v.sgbd === result.resolvedVariant))
           refuse('El coche lleva una variante de este módulo que TITÁN no reconoce.', 502);
-      } else if (r.modo === 'fisico' && (result?.origin === 'sintetico' || result?.unit !== sgbd))
+      } else if (
+        r.modo === 'fisico' &&
+        (result?.origin === 'sintetico' || (result?.unit !== undefined && result.unit !== sgbd))
+      )
         refuse('El módulo de la respuesta no coincide con el catálogo.', 502);
       result = payload(job, result);
       for (const set of result.rows) {

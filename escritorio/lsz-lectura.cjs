@@ -51,6 +51,20 @@ function motivoSinDatos(d) {
   // 19 es IFH-0009: la centralita no contesta.
   if (d?.exit === 5 || (d?.exit === 6 && d.error === 19))
     return 'La centralita no responde. Revisa el contacto, el conector OBD y el interruptor del cable.';
+  // Códigos que no son fallos de cable y tienen causa propia: no deben llevar «revisa el cable».
+  if (d?.exit === 4)
+    return 'La configuración de EDIABAS no es válida (interfaz, ruta de centralitas o modo simulación). Revisa EDIABAS.INI / OBD; no es el cable.';
+  if (d?.exit === 8)
+    return 'La librería de EDIABAS (API32) no es la esperada. Revisa la instalación de EDIABAS; no es el cable.';
+  if (d?.exit === 9)
+    return 'TITÁN rechazó la petición por seguridad (argumentos no válidos). Es un fallo interno, no del cable.';
+  // exit 10 es la respuesta ilegible o truncada; cualquier otro código distinto de 0 sin motivo
+  // propio es una comunicación incompleta o inestable. Se dejan fuera los códigos que ya salieron
+  // por ramas anteriores (2, 3 y 5 del cable; 4, 8 y 9 por causa propia; el subcaso 6+error 19) y
+  // los que tienen su mensaje más abajo: 6 (contestación de la ECU), 7 (fichero no original) y
+  // 11 (código de EDIABAS).
+  if (typeof d?.exit === 'number' && ![0, 6, 7, 11].includes(d.exit))
+    return 'La centralita respondió de forma incompleta. Revisa el cable y el contacto y vuelve a intentarlo.';
   return null;
 }
 function estadoFallo(data) {
