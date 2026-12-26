@@ -10,6 +10,7 @@ const { demoActions } = require('../../escritorio/simulacion-rev6.cjs');
 const { isWrite } = require('../../escritorio/seguridad-e46.cjs');
 const { crearCodificacionCoche } = require('../../escritorio/codificacion-coche.cjs');
 const { crearMapas } = require('../../escritorio/sesiones-mapas.cjs');
+const { crearServicioAprendizaje } = require('../../escritorio/aprendizaje-servicio.cjs');
 const { crearSesionCompleta } = require('../../escritorio/sesion-completa.cjs');
 const { crearInformes } = require('../../escritorio/informes.cjs');
 const trabajosPrg = require('../../escritorio/trabajos-prg.cjs');
@@ -33,6 +34,7 @@ function crearMotor({
   runCodificacion,
   runMemoria,
   runTrabajo,
+  runRegistro,
   descargarMs4x,
   buscarDrive,
 } = {}) {
@@ -152,6 +154,22 @@ function crearMotor({
     enCola(() => mapas.leerCoche(pedido)).catch(() => {});
   }
 
+  const aprendizaje = crearServicioAprendizaje({
+    root: datos,
+    clock,
+    mapas,
+    runRegistro: conEspera(runRegistro || require('../../escritorio/registro-marcha.cjs').grabar),
+    runGrupo: conEspera(runGrupo || directo('runGrupo')),
+  });
+  /* Grabar en marcha dura lo que diga el conductor: se deja en marcha y se pregunta cómo va. */
+  function grabarMarcha(pedido, cliente) {
+    puedeLeer(cliente);
+    if (aprendizaje.registro.progreso().activa)
+      fallar('Ya hay una grabación en marcha.', 'ocupado', 409);
+    aprendizaje.memoria.abrir({ coche: pedido.coche });
+    enCola(() => aprendizaje.grabar(pedido)).catch(() => {});
+  }
+
   const sesionCompleta = crearSesionCompleta({
     root: datos,
     clock,
@@ -257,6 +275,8 @@ function crearMotor({
     grabarCodificacion,
     mapas,
     leerMapa,
+    aprendizaje,
+    grabarMarcha,
     sesionCompleta,
     leerSesion,
     puedeLeer,

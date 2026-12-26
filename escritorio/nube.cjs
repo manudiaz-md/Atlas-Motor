@@ -6,7 +6,15 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { MapaError } = require('./ms4x.cjs');
 
-const RAICES = Object.freeze(['Sesiones', 'copias', 'capturas', 'informes', 'pruebas de banco']);
+const RAICES = Object.freeze([
+  'Sesiones',
+  'copias',
+  'capturas',
+  'informes',
+  'pruebas de banco',
+  'Aprendizaje',
+  'Grabaciones',
+]);
 
 function buscarDrive(existe = fs.existsSync) {
   const casa = process.env.USERPROFILE || '';
