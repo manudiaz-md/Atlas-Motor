@@ -348,6 +348,14 @@ function crearMapas({ root, runMemoria, descargar, clock = Date.now, buscarDrive
   }
   const archivo = ({ sesion, propuesta }) =>
     propuesta ? bytesPropuesta(sesion, propuesta) : mapaDe(sesion).bytes;
+  /* El mapa abierto (bytes + familia + versión) con su definición XDF, igual que lo obtienen
+     get_map y preview_map_changes. Lo usa el banco virtual: nunca sube un BIN, trabaja sobre una
+     sesión ya abierta en el PC. Con «propuesta» devuelve esa propuesta en vez del original. */
+  async function obtenerMapa({ sesion, propuesta = null }) {
+    const base = mapaDe(sesion);
+    const def = await ms4x.obtener('mapas', base.familia, base.version);
+    return { m: propuesta ? M.abrir(bytesPropuesta(sesion, propuesta)) : base, def };
+  }
   /* Qué mejoras de MS4X le sirven a este mapa. No cambia nada: cada una dice qué hay que pedir. */
   async function mejoras({ sesion, piezas }) {
     leerPiezas(piezas);
@@ -448,6 +456,7 @@ function crearMapas({ root, runMemoria, descargar, clock = Date.now, buscarDrive
     probar,
     proponer,
     archivo,
+    obtenerMapa,
     novedades,
     actualizar,
     repositorio,

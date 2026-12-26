@@ -23,10 +23,32 @@ const IGA98 = 'ip_iga_ron_98_pl_ivvt__n__maf',
 const MODELO = Object.freeze({
   gravedad: 9.80665, // m/s², valor normal.
   gasAire: 287.05, // J/(kg·K), gas ideal, aire seco.
-  // Rozamiento en motores de 4 cilindros, bar. Según el buscador, la da el artículo
-  // dergipark.org.tr/en/download/article-file/1989326; no se ha podido leer la ecuación en él.
-  // Aquí se aplica a un seis cilindros: es una aproximación.
+  /* ROZAMIENTO (FMEP) — criterio propio, SIN fuente verificable. Léelo entero antes de fiarte del par.
+     Fórmula del par de rozamiento: T = pme · Vd / (4·π). El 4·π vale para cualquier número de
+     cilindros (es el par medio de un cuatro tiempos por vuelta); la FMEP (pme de rozamiento) es
+     específica de la cilindrada. Unidades aquí: FMEP en bar, n = rpm/1000, cilindrada en cc, par en Nm.
+       FMEP(bar) = a + b·n + c·n²  con [a,b,c] = [0.97, 0.15, 0.05].
+     Da ~1.17 bar a 1000, 2.37 a 4000, 3.67 a 6000 y 4.47 a 7000 rpm.
+     Contraste (revisor técnico): el ejemplo Chen-Flynn de un 2.0L de 4 cil de x-engineer.org da
+     ~0.60 a 1000, 1.48 a 4000 y 2.22 a 6000: MISMA tendencia cuadrática (tfmep = a + b·N + c·N², como
+     en MIT OCW 2.61 y en.wikipedia.org/wiki/Mean_effective_pressure), pero ESTE vector corre ALTO a
+     altas vueltas (sobreestima el rozamiento, no lo infraestima). No hay FMEP-vs-rpm publicada del
+     M52TU/M54 y el artículo que se citaba no se pudo leer: el vector es una aproximación de cuatro a
+     seis cilindros en línea, válida como ORDEN DE MAGNITUD y forma, no como medida.
+     LÍMITES DE APLICACIÓN: pensado para ~1000-7000 rpm. SESGO CONOCIDO (sistemático, no ruido): a
+     alto régimen puede quedarse alto. Por eso el par absoluto lleva una incertidumbre que CRECE con
+     las rpm (dudaFriccion) además de la de masa/pendiente/viento (dudaAbsoluta); no se declara una
+     precisión física medida. NO cambies estos números sin una fuente verificable: para fijarlos hace
+     falta calibración física (ver calibracionFriccion y FALTA_CALIBRAR_FRICCION). */
   rozamiento: [0.97, 0.15, 0.05],
+  /* Incertidumbre RELATIVA del par de rozamiento mientras no esté calibrado: 0.25 + 0.05·n
+     (n = rpm/1000). Crece con las rpm porque ahí el rozamiento pesa más y el vector es menos fiable.
+     Criterio propio, honesto a falta de FMEP medida: no es una precisión demostrada. */
+  dudaFriccion: [0.25, 0.05],
+  /* Punto de calibración física del rozamiento. null = SIN calibrar (lo normal hoy). Cuando se mida
+     en banco, poner aquí { factor, dudaRelativa }: «factor» multiplica la FMEP (1 = sin corrección) y
+     «dudaRelativa» sustituye a dudaFriccion por el error medido. No se toca el vector; se corrige aquí. */
+  calibracionFriccion: null,
   // Masa de lo que gira: 1,04 + 0,0025·desarrollo². swash17.github.io/SwashSim/ChapterMaxAccel.html,
   // que sigue a Mannering y Washburn (2019).
   inercia: [0.04, 0.0025],
@@ -37,6 +59,7 @@ const MODELO = Object.freeze({
   dudaCurvaPropia: 0.5, // Error admitido en la curva de reserva. Criterio propio.
   dudaOptimo: 2, // ° de error admitido en el óptimo de BMW para este motor. Criterio propio.
   dudaAbsoluta: 0.05, // Masa, pendiente y viento sobre el par absoluto. Criterio propio.
+  dudaRendimiento: 0.05, // Incertidumbre del rendimiento de transmisión (rueda↔motor). Criterio propio.
   nmPorMg: [0.3, 0.65], // Fuera de aquí el rendimiento no es creíble: datos mal. Criterio propio.
   margenCarga: 0.1, // Cuánto se puede salir de la carga medida. Criterio propio.
   mejoraVersion: 0.05, // Un modelo nuevo tiene que fallar un 5 % menos. Criterio propio.
@@ -294,22 +317,53 @@ function fisicaDe(ficha, vehiculo) {
     avisos,
   };
 }
-/* Par que se comen rozamiento y bombeo: pme (bar) × cilindrada / 4π. */
+/* Qué mediciones faltan para fijar el rozamiento (y, con él, el par absoluto). Aparece en la salida
+   siempre que se den cifras absolutas: el usuario tiene que saber que todavía es una estimación. */
+const FALTA_CALIBRAR_FRICCION = Object.freeze([
+  'FMEP real frente a rpm del motor en banco de arrastre, para fijar el rozamiento del seis.',
+  'o un coast-down del coche para separar rodadura (Crr) y Cd·A de la masa.',
+  'o una tirada en banco de potencia con par y CV de referencia para sacar un factor de banco.',
+]);
+/* Calibración de fricción vigente: la del propio modelo (medida en banco para ESTE coche) y, si no,
+   la global de MODELO. null = sin calibrar. Así el banco de potencia puede mejorar el par absoluto. */
+const calFriccion = (f) => f?.calibracionFriccion ?? MODELO.calibracionFriccion ?? null;
+/* Par que se comen rozamiento y bombeo: FMEP (bar) × cilindrada / 4π. «factor» sale de la
+   calibración física si la hay (1 = sin corrección). Ver la nota del vector MODELO.rozamiento. */
 function parRozamiento(f, rpm) {
   const n = rpm / 1000,
-    [a, b, c] = MODELO.rozamiento;
-  return ((a + b * n + c * n * n) * 1e5 * f.cilindradaCc * 1e-6) / (4 * Math.PI);
+    [a, b, c] = MODELO.rozamiento,
+    factor = calFriccion(f)?.factor ?? 1;
+  return (factor * (a + b * n + c * n * n) * 1e5 * f.cilindradaCc * 1e-6) / (4 * Math.PI);
 }
-/* Par del motor con lo que acelera el coche. «relacion» son rpm por km/h, medidas en la tirada. */
-function parMedido(f, { rpm, rpmPorSegundo, relacion, exterior }) {
+/* Incertidumbre RELATIVA del par de rozamiento en ese régimen. Si hay calibración física, la suya;
+   si no, la banda que crece con las rpm. No es una precisión medida: es honestidad sobre el modelo. */
+function friccionDuda(f, rpm) {
+  const cal = calFriccion(f);
+  if (cal && Number.isFinite(cal.dudaRelativa)) return cal.dudaRelativa;
+  const n = rpm / 1000,
+    [a, b] = MODELO.dudaFriccion;
+  return a + b * n;
+}
+/* Par a las ruedas y al motor con lo que acelera el coche. «relacion» son rpm por km/h, medidas en
+   la tirada. «pendiente» va en % (positiva = subida): en subida se suma m·g·senθ a la fuerza
+   resistente, para que el par inferido no se infle ni se infravalore. La fuerza de inercia usa la
+   masa con inercia de lo que gira; el peso y la rodadura, la masa real. El par a las ruedas se
+   refiere al régimen del cigüeñal y NO lleva rendimiento; el del motor lo divide por el rendimiento
+   de la transmisión, de modo que la pérdida de transmisión = motor − ruedas (estimación). */
+function parMedido(f, { rpm, rpmPorSegundo, relacion, exterior, pendiente = 0 }) {
   const v = rpm / relacion / 3.6,
     a = rpmPorSegundo / relacion / 3.6,
     // rpm del motor por cada rpm de la rueda.
     total = relacion * f.rodaduraM * 0.06,
     masa = f.masaKg * (1 + MODELO.inercia[0] + MODELO.inercia[1] * total ** 2),
     aire = (f.presionKpa * 1000) / (MODELO.gasAire * ((exterior ?? 20) + 273.15)),
-    fuerza = masa * a + 0.5 * aire * f.cdA * v * v + f.crr * f.masaKg * MODELO.gravedad;
-  return (fuerza * v) / f.rendimiento / ((rpm * 2 * Math.PI) / 60);
+    fuerza =
+      masa * a +
+      0.5 * aire * f.cdA * v * v +
+      f.crr * f.masaKg * MODELO.gravedad +
+      f.masaKg * MODELO.gravedad * Math.sin(Math.atan((pendiente ?? 0) / 100)),
+    rueda = (fuerza * v) / ((rpm * 2 * Math.PI) / 60);
+  return { rueda, motor: rueda / f.rendimiento };
 }
 /* Una fila por franja de cada tirada buena, sin repetir grabaciones. */
 function filasDe(pruebas, fisica) {
@@ -322,11 +376,13 @@ function filasDe(pruebas, fisica) {
       for (const f of t.franjas) {
         if (!(f.rpmPorSegundo > 0) || !(f.carga > 0)) continue;
         const rpm = (f.desde + f.hasta) / 2,
-          par = parMedido(fisica, {
+          pendiente = p.condiciones?.pendiente ?? 0,
+          { rueda, motor } = parMedido(fisica, {
             rpm,
             rpmPorSegundo: f.rpmPorSegundo,
             relacion: t.relacion,
             exterior: p.condiciones?.temperaturaExterior,
+            pendiente,
           });
         filas.push({
           tirada: t.inicio,
@@ -336,8 +392,12 @@ function filasDe(pruebas, fisica) {
           rpm,
           carga: f.carga,
           avance: f.avance > -30 && f.avance < 60 ? f.avance : null,
-          par,
-          indicado: par + parRozamiento(fisica, rpm),
+          // «par» = par al motor (para el ajuste del modelo); rueda y pérdida, para las lanzadas.
+          par: motor,
+          ruedaNm: rueda,
+          perdidaNm: motor - rueda,
+          pendiente,
+          indicado: motor + parRozamiento(fisica, rpm),
         });
       }
     }
@@ -515,9 +575,9 @@ function calibrarModelo({
     correcciones: aprenderDe(historial, modelo.configuracion),
     avisos: [
       ...fisica.avisos,
-      'El par absoluto depende de la masa, la pendiente y el viento: súmale un ' +
+      'El ' +
         MODELO.dudaAbsoluta * 100 +
-        ' % de duda.',
+        ' % de duda por masa, pendiente y viento es SOLO UN COMPONENTE del error del par absoluto, no el total: la incertidumbre real es mayor porque añade el rozamiento sin calibrar y CRECE con las rpm. Míralo en la banda que calcula cada simulación (parNm.duda y cv.dudaNivel por franja), no como un 5 % fijo.',
       ...(calibrado ? [] : ['Sin calibrar: solo se dan tendencias, nunca CV ni Nm.']),
     ],
   };
@@ -783,9 +843,14 @@ function simular({ modelo, mapaA, mapaB, def, puntos }) {
         par = parDe(modelo.parametros.nmPorMg, f, p.rpm, p.carga, eta(avA, 0, 1)),
         // Lo que cambia es el par indicado; el rozamiento es el mismo.
         indicado = par + parRozamiento(f, p.rpm),
-        e = Math.hypot(conocida.error / 100, MODELO.dudaAbsoluta);
+        // Incertidumbre ABSOLUTA del NIVEL de par (no del cambio): masa/pendiente/viento/validación,
+        // más el rozamiento sin calibrar, que crece con las rpm. Es distinta del margen de la ganancia.
+        eRel = Math.hypot(conocida.error / 100, MODELO.dudaAbsoluta),
+        dudaFric = parRozamiento(f, p.rpm) * friccionDuda(f, p.rpm),
+        dudaNivel = Math.hypot(par * eRel, dudaFric);
       absoluto = {
-        parNm: { a: par, b: par + indicado * ganancia, duda: par * e },
+        parNm: { a: par, b: par + indicado * ganancia, duda: dudaNivel },
+        // Cambio de par por el mapa y su margen: sale de la ganancia RELATIVA, no del nivel absoluto.
         diferenciaNm: indicado * ganancia,
         dudaNm: Math.abs(indicado) * incertidumbre,
       };
@@ -793,7 +858,8 @@ function simular({ modelo, mapaA, mapaB, def, puntos }) {
         a: cv(par, p.rpm),
         b: cv(absoluto.parNm.b, p.rpm),
         diferencia: cv(absoluto.diferenciaNm, p.rpm),
-        duda: cv(absoluto.dudaNm, p.rpm),
+        duda: cv(absoluto.dudaNm, p.rpm), // margen del CAMBIO (ganancia), en CV
+        dudaNivel: cv(absoluto.parNm.duda, p.rpm), // incertidumbre del NIVEL absoluto, en CV
       };
       const corto = (o) =>
         Object.fromEntries(
@@ -835,6 +901,35 @@ function simular({ modelo, mapaA, mapaB, def, puntos }) {
     };
   });
   const buenas = franjas.filter((f) => f.estimable);
+  const hayAbsoluto = buenas.some((f) => f.parNm);
+  // Procedencia de la curva de encendido: de dónde sale, su versión, confianza y cuánto ensancha.
+  const deBin = curva.origen === 'BIN';
+  const procedenciaCurva = {
+    origen: curva.origen,
+    fuente: curva.fuente,
+    version: deBin ? (a.version ?? null) : null,
+    confianza: deBin ? 'alta' : 'baja',
+    contrastada: deBin,
+    duda: curva.duda,
+    efecto:
+      'Ensancha la incertidumbre de la ganancia hasta un ±' +
+      pct(curva.duda) +
+      ' % por cada grado de retraso' +
+      (deBin
+        ? ', con la propia tabla del BIN.'
+        : '. Es la parábola de reserva de TITÁN, sin contrastar: estimación NO contrastada.'),
+  };
+  // Procedencia del par/CV absolutos: el rozamiento del seis es criterio propio sin calibrar.
+  const procedenciaRozamiento = hayAbsoluto
+    ? {
+        origen: 'criterio propio',
+        aproximacion: 'cuatro a seis cilindros en línea (FMEP del vector, sin fuente verificable)',
+        calibrado: !!calFriccion(modelo?.fisica),
+        dudaAltas: redondear(friccionDuda(modelo?.fisica, 6000), 2),
+        sesgo: 'Puede sobreestimar el rozamiento a alto régimen (sesgo sistemático, no ruido).',
+        faltaMedir: [...FALTA_CALIBRAR_FRICCION],
+      }
+    : null;
   return {
     formato: 'titan-banco-virtual-simulacion/1',
     estado: calibrado ? 'calibrado' : 'sin calibrar',
@@ -852,7 +947,8 @@ function simular({ modelo, mapaA, mapaB, def, puntos }) {
           incertidumbre: redondear(media(buenas.map((f) => f.relativo.incertidumbre)), 2),
         }
       : null,
-    curvaEncendido: { origen: curva.origen, fuente: curva.fuente },
+    curvaEncendido: procedenciaCurva,
+    rozamiento: procedenciaRozamiento,
     avisos: [
       ...(franjas.length ? [] : ['No hay ninguna carga medida: graba tiradas o indica puntos.']),
       ...(calibrado
@@ -861,6 +957,15 @@ function simular({ modelo, mapaA, mapaB, def, puntos }) {
       ...(buenas.some((f) => Math.abs(f.avance.cambio) > 1e-6)
         ? ['El modelo no sabe si el motor pica. Eso solo lo dice la medida.']
         : []),
+      ...(deBin
+        ? []
+        : ['La curva de encendido es de reserva: trata la ganancia como estimación no contrastada.']),
+      ...(hayAbsoluto
+        ? [
+            'El par y los CV absolutos son estimación con el rozamiento sin calibrar; su incertidumbre crece con las rpm. Para cerrarla falta: ' +
+              FALTA_CALIBRAR_FRICCION.join(' '),
+          ]
+        : []),
     ],
   };
 }
@@ -868,22 +973,48 @@ function simular({ modelo, mapaA, mapaB, def, puntos }) {
 /* ---------- 4. Congelar y contrastar ---------- */
 /* Deja la predicción cerrada antes de la prueba. La huella descubre un retoque; quien la guarde
    tiene que hacerlo en un archivo que solo se añade, como los de Aprendizaje. */
-function congelarPrediccion({ simulacion, modelo, fecha, evidencia = null }) {
+function congelarPrediccion({
+  simulacion,
+  modelo,
+  fecha,
+  evidencia = null,
+  revision = 1,
+  anterior = null,
+  condiciones = null,
+  aceptacion = null,
+}) {
   if (simulacion?.formato !== 'titan-banco-virtual-simulacion/1' || !simulacion.estimable)
     throw new MapaError('Esa simulación no predice nada que se pueda contrastar.');
   if (simulacion.modelo !== modelo?.version)
     throw new MapaError('La simulación no es de este modelo.');
   if (!Number.isFinite(Date.parse(fecha))) throw new MapaError('Falta la fecha de la predicción.');
+  if (!Number.isInteger(revision) || revision < 1) throw new MapaError('Revisión no válida.');
+  if (anterior !== null && !/^[0-9a-f]{64}$/.test(anterior))
+    throw new MapaError('Enlace a la revisión anterior no válido.');
   const p = {
     formato: 'titan-banco-virtual-prediccion/1',
+    // Fecha del reloj del SERVIDOR en UTC (toISOString siempre da el sufijo Z); nunca de la interfaz.
     fecha: new Date(fecha).toISOString(),
+    // Revisión inmutable: cada congelación es nueva y enlaza con la huella de la anterior (o null la
+    // primera). No se reescribe ni se antedata; ajustar a posteriori crea otra revisión, no borra esta.
+    revision,
+    anterior,
     mapaA: simulacion.mapaA,
     mapaB: simulacion.mapaB,
     modelo: modelo.version,
+    // Parámetros del modelo DENTRO de la huella (no solo su versión): nmPorMg, física y correcciones.
+    parametros: modelo.parametros,
     correcciones: huellaDe(modelo.correcciones),
     configuracion: modelo.configuracion,
     fisica: modelo.fisica,
     tipo: simulacion.tipo,
+    // Procedencia sellada con la predicción: de dónde salió la curva de encendido y el rozamiento.
+    curvaEncendido: simulacion.curvaEncendido ?? null,
+    rozamiento: simulacion.rozamiento ?? null,
+    // Condiciones del ensayo (marcha, pendiente, superficie, temperatura…) y criterio de aceptación
+    // y cobertura, fijados ANTES de medir. Quedan dentro de la huella: no se pueden cambiar luego.
+    condiciones: condiciones ?? null,
+    aceptacion: aceptacion ?? null,
     // Informe del emulador externo, si lo hay: acompaña, pero no cambia ninguna cifra.
     evidencia,
     franjas: simulacion.franjas
@@ -895,6 +1026,8 @@ function congelarPrediccion({ simulacion, modelo, fecha, evidencia = null }) {
         carga: f.carga,
         grados: f.avance.cambio,
         ...f.relativo,
+        // Nivel absoluto previsto y su banda, para contrastarlo con el banco de potencia.
+        ...(f.parNm ? { parNm: f.parNm, diferenciaNm: f.diferenciaNm, dudaNm: f.dudaNm } : {}),
       })),
   };
   // Pasar por JSON deja la misma huella antes y después de guardarla.
@@ -1405,6 +1538,299 @@ function casillasCambiadas(a, b, def) {
   );
 }
 
+/* ---------- 6. Validación en banco y campo ---------- */
+/* 6A. Lanzadas instrumentadas (circuito cerrado, SIN dinamómetro). Estima par y CV a las RUEDAS y
+   AL MOTOR por separado, con la pérdida de transmisión y la incertidumbre de cada uno, y la
+   reproducibilidad entre lanzadas. Las ganancias relativas (%) no necesitan banco; el par/CV
+   absolutos son estimación. Reutiliza filasDe/parMedido (que ya meten pendiente y rueda/motor). */
+function estimarLanzadas({ ficha, vehiculo, pruebas, antes = null, despues = null }) {
+  const fisica = fisicaDe(ficha, vehiculo ?? ficha?.vehiculo),
+    base = {
+      formato: 'titan-banco-virtual-lanzadas/1',
+      metodo: 'lanzadas',
+      origen: 'estimado por lanzadas',
+      autorizaEscritura: false,
+    };
+  if (!fisica.datos)
+    return {
+      ...base,
+      estado: 'sin datos',
+      motivo: fisica.motivo,
+      porMapa: [],
+      comparacion: null,
+      avisos: fisica.avisos,
+    };
+  const rend = fisica.datos.rendimiento,
+    buenas = utiles(ficha, pruebas),
+    filas = filasDe(buenas, fisica.datos),
+    sellos = [...new Set(filas.map((f) => f.mapa))];
+  const resumirMapa = (sha) => {
+    const fs = filas.filter((f) => !sha || f.mapa === sha),
+      grupos = [...new Set(fs.map((f) => f.desde))].sort((a, b) => a - b);
+    return {
+      mapa: sha ?? null,
+      franjas: grupos.map((desde) => {
+        const l = fs.filter((f) => f.desde === desde),
+          tiradas = [...new Set(l.map((f) => f.tirada))],
+          porTirada = tiradas.map((t) =>
+            media(l.filter((f) => f.tirada === t).map((f) => f.ruedaNm)),
+          ),
+          ruedaNm = media(l.map((f) => f.ruedaNm)),
+          motorNm = media(l.map((f) => f.par)),
+          rpm = l[0].rpm,
+          repro = ruedaNm ? desviacion(porTirada) / Math.abs(ruedaNm) : 0,
+          eRueda = Math.hypot(MODELO.dudaAbsoluta, repro),
+          eMotor = Math.hypot(eRueda, MODELO.dudaRendimiento);
+        const nmCv = (nm, duda) => ({
+          nm: redondear(nm, 1),
+          cv: redondear(cv(nm, rpm), 1),
+          duda: redondear(Math.abs(duda), 1),
+          dudaCv: redondear(cv(Math.abs(duda), rpm), 1),
+        });
+        return {
+          desde,
+          hasta: l[0].hasta,
+          rpm,
+          tiradas: tiradas.length,
+          rueda: nmCv(ruedaNm, Math.abs(ruedaNm) * eRueda),
+          motor: nmCv(motorNm, Math.abs(motorNm) * eMotor),
+          perdidaTransmision: {
+            nm: redondear(motorNm - ruedaNm, 1),
+            duda: redondear(Math.abs(motorNm) * MODELO.dudaRendimiento, 1),
+            rendimiento: rend,
+          },
+          reproducibilidad: pct(repro),
+        };
+      }),
+    };
+  };
+  let comparacion = null;
+  if (antes && despues) {
+    const A = resumirMapa(antes).franjas,
+      B = new Map(resumirMapa(despues).franjas.map((f) => [f.desde, f]));
+    comparacion = {
+      antes,
+      despues,
+      // La ganancia relativa en par a las ruedas cancela el rendimiento: es válida sin dinamómetro.
+      franjas: A.filter((f) => B.has(f.desde)).map((a) => {
+        const b = B.get(a.desde),
+          g = a.rueda.nm ? b.rueda.nm / a.rueda.nm - 1 : null,
+          duda = Math.hypot(a.reproducibilidad / 100, b.reproducibilidad / 100);
+        return {
+          desde: a.desde,
+          hasta: a.hasta,
+          rpm: a.rpm,
+          gananciaRueda: g === null ? null : pct(g),
+          incertidumbre: pct(duda),
+          reproducible: g !== null && Math.abs(g) > duda,
+        };
+      }),
+    };
+  }
+  const cond = buenas.map((p) => p.condiciones ?? {}),
+    temps = cond.map((c) => c.temperaturaExterior).filter((x) => Number.isFinite(x)),
+    pends = cond.map((c) => c.pendiente ?? 0),
+    difTemp = temps.length ? Math.max(...temps) - Math.min(...temps) : 0,
+    difPend = pends.length ? Math.max(...pends) - Math.min(...pends) : 0,
+    equivalentes = difTemp <= 5 && difPend <= 2;
+  return {
+    ...base,
+    estado: filas.length ? 'estimado' : 'sin tiradas',
+    unidad: 'Nm y CV a las ruedas y al motor (estimados por lanzadas)',
+    rendimiento: rend,
+    mapas: sellos,
+    porMapa: sellos.map(resumirMapa),
+    comparacion,
+    condicionesEquivalentes: equivalentes,
+    criterioEquivalencia:
+      'Misma marcha y carretera; temperatura exterior dentro de 5 °C y pendiente dentro de 2 %.',
+    avisos: [
+      'Estimación por lanzadas instrumentadas, SIN dinamómetro: la ganancia relativa (%) es fiable si las condiciones son equivalentes; el par y los CV absolutos son estimación.',
+      'La pérdida de transmisión sale del rendimiento supuesto (' +
+        rend +
+        '): es una estimación, no una medida.',
+      ...(equivalentes
+        ? []
+        : ['Las lanzadas no están en condiciones equivalentes: ' +
+          (difTemp > 5 ? 'más de 5 °C de diferencia de temperatura. ' : '') +
+          (difPend > 2 ? 'más de 2 % de diferencia de pendiente.' : '')]),
+      ...fisica.avisos,
+    ],
+    faltaMedir: [...FALTA_CALIBRAR_FRICCION],
+  };
+}
+/* 6B. Banco de potencia (dinamómetro). Mide par/CV frente a rpm con su propia calibración. Es un
+   dato MEDIDO, no firmware ni lectura de cable. Aquí se valida la forma; el guardado es append-only. */
+const interpolarCurva = (puntos, rpm) => {
+  if (rpm < puntos[0].rpm || rpm > puntos.at(-1).rpm) return null;
+  for (let i = 1; i < puntos.length; i++)
+    if (rpm <= puntos[i].rpm) {
+      const a = puntos[i - 1],
+        b = puntos[i],
+        t = b.rpm === a.rpm ? 0 : (rpm - a.rpm) / (b.rpm - a.rpm);
+      return a.parNm + (b.parNm - a.parNm) * t;
+    }
+  return null;
+};
+function validarMedicionBanco(medicion) {
+  const m = medicion ?? {};
+  const lugar = m.lugar === 'motor' ? 'motor' : m.lugar === 'rueda' ? 'rueda' : null;
+  if (!lugar) throw new MapaError('Indica si el banco mide en la rueda o en el motor.');
+  if (!Array.isArray(m.puntos) || m.puntos.length < 4 || m.puntos.length > 400)
+    throw new MapaError('La medición del banco necesita entre 4 y 400 puntos.');
+  const puntos = m.puntos.map((p, i) => {
+    const rpm = Number(p?.rpm),
+      parNm = Number(p?.parNm);
+    if (!(rpm >= 500 && rpm <= 10000) || !(parNm > 0 && parNm < 3000))
+      throw new MapaError('Punto ' + (i + 1) + ': rpm 500–10000 y par en Nm > 0.');
+    if (i && !(rpm > m.puntos[i - 1].rpm))
+      throw new MapaError('Las rpm del banco deben crecer sin repetir.');
+    return { rpm, parNm, cv: redondear(cv(parNm, rpm), 1) };
+  });
+  const dudaRelativa = Number(m.dudaRelativa ?? m.calibracion?.dudaRelativa);
+  if (!(dudaRelativa >= 0 && dudaRelativa <= 1))
+    throw new MapaError('La incertidumbre del banco (dudaRelativa) va entre 0 y 1.');
+  const texto = (x, n) => (typeof x === 'string' ? x.slice(0, n) : null);
+  return {
+    formato: 'titan-banco-virtual-dyno/1',
+    origen: 'BANCO',
+    lugar,
+    banco: texto(m.banco, 80),
+    dudaRelativa,
+    rendimiento: Number.isFinite(Number(m.rendimiento)) ? Number(m.rendimiento) : null,
+    calibracion: {
+      norma: texto(m.calibracion?.norma, 40),
+      fecha: Number.isFinite(Date.parse(m.calibracion?.fecha))
+        ? new Date(m.calibracion.fecha).toISOString()
+        : null,
+    },
+    condiciones: m.condiciones && typeof m.condiciones === 'object' ? m.condiciones : null,
+    mapa: /^[0-9a-f]{64}$/.test(m.mapa ?? '') ? m.mapa : null,
+    puntos,
+  };
+}
+/* Identifica una medición por sus puntos (el dato medido), no por metadatos: dos importaciones de la
+   misma curva dan la misma huella, y eso basta para saber que NO son independientes. */
+const huellaMedicion = (med) => huellaDe(med?.puntos ?? null);
+
+/* Contrasta la estimación ABSOLUTA (parNm por franja) contra la curva medida en banco. No calibra
+   con lo mismo que valida. Inmutable, con huella. «lado» dice qué mapa midió el banco (a o b). */
+function contrastarBanco({ simulacion, medicion, lado = 'b', fisica = null, aceptacion = null }) {
+  if (simulacion?.formato !== 'titan-banco-virtual-simulacion/1')
+    throw new MapaError('Hace falta una simulación del banco virtual.');
+  const med = medicion?.formato === 'titan-banco-virtual-dyno/1' ? medicion : validarMedicionBanco(medicion);
+  if (lado !== 'a' && lado !== 'b') throw new MapaError('«lado» es a o b.');
+  const rend = fisica?.rendimiento ?? med.rendimiento ?? null,
+    aMotor = med.lugar === 'motor';
+  if (!aMotor && !(rend > 0))
+    throw new MapaError('Para contrastar en la rueda hace falta el rendimiento de transmisión.');
+  const conPar = simulacion.franjas.filter((f) => f.estimable && f.parNm);
+  if (!conPar.length) throw new MapaError('La simulación no trae par absoluto que contrastar.');
+  const zonas = [];
+  for (const f of conPar) {
+    const medido = interpolarCurva(med.puntos, f.rpm);
+    if (medido === null) continue; // el banco no cubre esta franja
+    // La predicción da par al MOTOR; si el banco mide en la rueda, se lleva a la rueda con el rendimiento.
+    const k = aMotor ? 1 : rend,
+      estimado = (lado === 'a' ? f.parNm.a : f.parNm.b) * k,
+      banda = f.parNm.duda * k,
+      dudaMedida = Math.abs(medido) * med.dudaRelativa,
+      error = medido - estimado,
+      dentro = Math.abs(error) <= Math.hypot(banda, dudaMedida);
+    zonas.push({
+      rpm: f.rpm,
+      estimadoNm: redondear(estimado, 1),
+      medidoNm: redondear(medido, 1),
+      bandaNm: redondear(banda, 1),
+      dudaMedidaNm: redondear(dudaMedida, 1),
+      errorNm: redondear(error, 1),
+      dentro,
+    });
+  }
+  /* Train/test por código: si se contrasta con la MISMA medición que calibró el rozamiento vigente,
+     no es validación independiente y no puede contar como acierto, aunque caiga dentro de banda. */
+  const huellaCal = fisica?.calibracionFriccion?.medicion ?? null,
+    independiente = !(huellaCal && huellaCal === huellaMedicion(med));
+  const fueraDeBanda = zonas.filter((z) => !z.dentro),
+    cobertura = conPar.length ? zonas.length / conPar.length : 0,
+    cubreBien = !aceptacion?.cobertura || cobertura >= aceptacion.cobertura,
+    aceptado = independiente && zonas.length > 0 && !fueraDeBanda.length && cubreBien;
+  const c = JSON.parse(
+    JSON.stringify({
+      formato: 'titan-banco-virtual-contraste-banco/1',
+      origen: 'BANCO',
+      lado,
+      lugar: med.lugar,
+      banco: med.banco,
+      mapa: lado === 'a' ? simulacion.mapaA : simulacion.mapaB,
+      zonas,
+      cobertura: pct(cobertura),
+      aceptacion: aceptacion ?? null,
+      independiente,
+      aceptado,
+      revisar: fueraDeBanda.length > 0,
+      fueraDeBanda,
+      autorizaEscritura: false,
+      avisos: [
+        'Contraste del par ABSOLUTO estimado contra una medición de banco; es un dato MEDIDO, no una lectura del coche.',
+        ...(independiente
+          ? []
+          : [
+              'No vale para validar: es la misma medición con la que se calibró el rozamiento; usa una medición INDEPENDIENTE.',
+            ]),
+        ...(zonas.length ? [] : ['El banco no cubre ninguna de las franjas estimadas.']),
+        ...(fueraDeBanda.length
+          ? [
+              'Hay zonas fuera de banda: revisa y valida una NUEVA versión del modelo con una medición INDEPENDIENTE; no se cambia esta predicción.',
+            ]
+          : []),
+        ...(cubreBien ? [] : ['No se alcanza la cobertura exigida.']),
+      ],
+    }),
+  );
+  return { ...c, huella: huellaDe(c) };
+}
+/* Propone una calibración de fricción (factor y dudaRelativa) a partir de una medición de banco de
+   MOTOR. No la aplica sola ni usa la misma medición para validar: hay que contrastar con otra. */
+function calibrarFriccionDesdeBanco({ simulacion, medicion, fisica }) {
+  const med = medicion?.formato === 'titan-banco-virtual-dyno/1' ? medicion : validarMedicionBanco(medicion);
+  if (med.lugar !== 'motor')
+    throw new MapaError('Para calibrar el rozamiento hace falta una medición de banco de MOTOR.');
+  if (!fisica?.cilindradaCc) throw new MapaError('Falta la física del coche (cilindrada).');
+  const conPar = (simulacion?.franjas ?? []).filter((f) => f.estimable && f.parNm);
+  if (conPar.length < 3) throw new MapaError('Hacen falta al menos 3 franjas con par estimado.');
+  const factores = [];
+  for (const f of conPar) {
+    const medido = interpolarCurva(med.puntos, f.rpm);
+    if (medido === null) continue;
+    // Atribuir TODA la diferencia al rozamiento es un supuesto fuerte: factor = 1 − (medido−estimado)/Tf0.
+    const tf0 = parRozamiento({ ...fisica, calibracionFriccion: null }, f.rpm);
+    if (!(Math.abs(tf0) > 1e-6)) continue;
+    factores.push({ rpm: f.rpm, factor: 1 - (medido - f.parNm.a) / tf0 });
+  }
+  if (factores.length < 3)
+    throw new MapaError('El banco no cubre suficientes franjas para calibrar.');
+  const fs = factores.map((x) => x.factor),
+    factor = media(fs),
+    residuo = desviacion(fs),
+    dudaRelativa = Math.max(0.1, redondear(residuo, 3));
+  return {
+    formato: 'titan-banco-virtual-calibracion-friccion/1',
+    origen: 'BANCO',
+    banco: med.banco,
+    /* Se guarda la huella de la medición que calibró: así un contraste con ESA MISMA medición se
+       detecta y no cuenta como validación (hay que validar con una medición independiente). */
+    calibracionFriccion: { factor: redondear(factor, 3), dudaRelativa, medicion: huellaMedicion(med) },
+    puntos: factores.length,
+    cobertura: pct(conPar.length ? factores.length / conPar.length : 0),
+    autorizaEscritura: false,
+    avisos: [
+      'Calibración SUGERIDA del rozamiento desde banco de motor: atribuye toda la diferencia al rozamiento (supuesto fuerte).',
+      'Valídala con una medición INDEPENDIENTE antes de darla por buena; no uses la misma para calibrar y validar.',
+    ],
+  };
+}
+
 module.exports = {
   evaluarMapa,
   calibrarModelo,
@@ -1412,6 +1838,10 @@ module.exports = {
   simular,
   congelarPrediccion,
   contrastar,
+  estimarLanzadas,
+  validarMedicionBanco,
+  contrastarBanco,
+  calibrarFriccionDesdeBanco,
   resumenHistorial: (historial, config) =>
     resumenHistorial(historial, config).map(({ claros, ...z }) => z),
   buscarVariantes,

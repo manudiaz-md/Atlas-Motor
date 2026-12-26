@@ -615,3 +615,164 @@ test('calcular no cambia el mapa abierto', () => {
   buscar(z);
   assert.ok(z.m.bytes.equals(copia));
 });
+
+/* ---------- 6. Validación: incertidumbre absoluta, lanzadas y banco de potencia ---------- */
+test('el par absoluto separa el margen del cambio del error del nivel, con procedencia', () => {
+  const z = mapaInventado(),
+    modelo = calibrar(z, [prueba(z.m, 15, { tiradas: 5 })]),
+    s = V.simular({ modelo, mapaA: z.m, mapaB: conAvance(z, 18), def: z.def });
+  const f = s.franjas.find((x) => x.parNm);
+  assert.ok(f, 'debe haber al menos una franja con par absoluto');
+  // El error del NIVEL absoluto es mayor que el ±5% de masa/pendiente/viento: suma el rozamiento.
+  assert.ok(f.parNm.duda > Math.abs(f.parNm.a) * 0.05, 'el nivel incluye el rozamiento');
+  // El margen del CAMBIO (ganancia) y el del NIVEL son cosas distintas.
+  assert.ok('dudaNivel' in f.cv && f.cv.duda !== f.cv.dudaNivel);
+  // La incertidumbre absoluta crece con las rpm (el rozamiento pesa más arriba).
+  const porRpm = s.franjas
+    .filter((x) => x.parNm)
+    .map((x) => ({ rpm: x.rpm, rel: x.parNm.duda / Math.abs(x.parNm.a) }));
+  if (porRpm.length >= 2) assert.ok(porRpm.at(-1).rel >= porRpm[0].rel - 1e-9);
+  // Procedencia de la curva y del rozamiento.
+  assert.equal(s.curvaEncendido.confianza, 'alta');
+  assert.equal(s.curvaEncendido.contrastada, true);
+  assert.ok(s.curvaEncendido.version && s.curvaEncendido.efecto);
+  assert.equal(s.rozamiento.calibrado, false);
+  assert.ok(s.rozamiento.faltaMedir.length && /sobreestimar/.test(s.rozamiento.sesgo));
+  assert.ok(s.avisos.some((a) => /sin calibrar|falta/i.test(a)));
+});
+test('la curva de reserva marca la estimación como no contrastada', () => {
+  const z = mapaInventado({ sin: ['ip_iga_dif_tqr__tqd_fac'] }),
+    s = V.simular({
+      modelo: null,
+      mapaA: z.m,
+      mapaB: conAvance(z, 18),
+      def: z.def,
+      puntos: { rpm: 3000, carga: 480 },
+    });
+  assert.equal(s.curvaEncendido.origen, 'criterio propio');
+  assert.equal(s.curvaEncendido.confianza, 'baja');
+  assert.equal(s.curvaEncendido.contrastada, false);
+  assert.ok(s.avisos.some((a) => /reserva|no contrastada/i.test(a)));
+});
+test('congelar sella la revisión, el enlace a la anterior y las condiciones', () => {
+  const z = mapaInventado(),
+    modelo = calibrar(z, [prueba(z.m, 15)]),
+    s = V.simular({ modelo, mapaA: z.m, mapaB: conAvance(z, 18), def: z.def });
+  const uno = V.congelarPrediccion({ simulacion: s, modelo, fecha: ahora() });
+  assert.equal(uno.revision, 1);
+  assert.equal(uno.anterior, null);
+  assert.equal(uno.fecha.slice(-1), 'Z'); // UTC
+  assert.deepEqual(uno.parametros, modelo.parametros);
+  const dos = V.congelarPrediccion({
+    simulacion: s,
+    modelo,
+    fecha: ahora(),
+    revision: 2,
+    anterior: uno.huella,
+    condiciones: { marcha: 3, pendiente: 0 },
+    aceptacion: { criterio: 'dentro de banda', cobertura: 0.8 },
+  });
+  assert.equal(dos.revision, 2);
+  assert.equal(dos.anterior, uno.huella);
+  assert.equal(dos.aceptacion.cobertura, 0.8);
+  assert.throws(
+    () => V.congelarPrediccion({ simulacion: s, modelo, fecha: ahora(), anterior: 'xx' }),
+    /anterior/,
+  );
+});
+test('lanzadas: par a la rueda y al motor, pérdida de transmisión y pendiente', () => {
+  const z = mapaInventado(),
+    llano = V.estimarLanzadas({ ficha: FICHA, vehiculo: VEHICULO, pruebas: [prueba(z.m, 15)] });
+  assert.equal(llano.estado, 'estimado');
+  assert.equal(llano.origen, 'estimado por lanzadas');
+  const f = llano.porMapa[0].franjas[0];
+  assert.ok(f.rueda.nm > 0 && f.motor.nm > f.rueda.nm, 'el motor da más par que la rueda');
+  assert.ok(f.perdidaTransmision.nm > 0 && f.perdidaTransmision.duda > 0);
+  assert.ok(f.rueda.cv > 0 && f.motor.cv > 0 && f.rueda.duda > 0);
+  assert.ok(llano.avisos.some((a) => /relativa|pérdida de transmisión/i.test(a)));
+  // Una lanzada en subida infiere más par que en llano (misma aceleración).
+  const subida = V.estimarLanzadas({
+    ficha: FICHA,
+    vehiculo: VEHICULO,
+    pruebas: [prueba(z.m, 15, { mas: { condiciones: { marcha: 3, temperaturaExterior: 20, averias: 0, avisoPicado: 'apagado', pendiente: 12 } } })],
+  });
+  assert.ok(subida.porMapa[0].franjas[0].rueda.nm > f.rueda.nm, 'la subida resta par a ruedas');
+});
+test('lanzadas: ganancia reproducible antes → después sin dinamómetro', () => {
+  const z = mapaInventado(),
+    a = prueba(z.m, 15, { tiradas: 3 }),
+    b = prueba(conAvance(z, 20), 20, { tiradas: 3 }),
+    r = V.estimarLanzadas({
+      ficha: FICHA,
+      vehiculo: VEHICULO,
+      pruebas: [a, b],
+      antes: a.mapa.sha256,
+      despues: b.mapa.sha256,
+    });
+  assert.ok(r.comparacion && r.comparacion.franjas.length);
+  assert.ok(r.comparacion.franjas.some((x) => x.gananciaRueda !== null));
+});
+test('banco de potencia: importar, contrastar dentro y fuera de banda, y calibrar', () => {
+  const z = mapaInventado(),
+    modelo = calibrar(z, [prueba(z.m, 15, { tiradas: 5 })]),
+    s = V.simular({ modelo, mapaA: z.m, mapaB: conAvance(z, 18), def: z.def }),
+    franjas = s.franjas.filter((f) => f.parNm);
+  assert.ok(franjas.length >= 4, 'hacen falta franjas con par para el banco');
+  const puntos = franjas.map((f) => ({ rpm: f.rpm, parNm: f.parNm.a }));
+  const medicion = V.validarMedicionBanco({ lugar: 'motor', banco: 'Banco X', dudaRelativa: 0.05, puntos });
+  assert.equal(medicion.formato, 'titan-banco-virtual-dyno/1');
+  assert.equal(medicion.origen, 'BANCO');
+  assert.throws(() => V.validarMedicionBanco({ lugar: 'motor', dudaRelativa: 2, puntos }), /0 y 1/);
+  // Medición que coincide con la estimación: dentro de banda.
+  const dentro = V.contrastarBanco({ simulacion: s, medicion, lado: 'a' });
+  assert.equal(dentro.origen, 'BANCO');
+  assert.equal(dentro.aceptado, true, JSON.stringify(dentro.zonas));
+  assert.equal(dentro.revisar, false);
+  assert.match(dentro.huella, /^[0-9a-f]{64}$/);
+  // Medición muy distinta: fuera de banda y marca revisar.
+  const lejos = V.validarMedicionBanco({
+    lugar: 'motor',
+    dudaRelativa: 0.05,
+    puntos: puntos.map((p) => ({ rpm: p.rpm, parNm: p.parNm * 1.5 })),
+  });
+  const fuera = V.contrastarBanco({ simulacion: s, medicion: lejos, lado: 'a' });
+  assert.equal(fuera.aceptado, false);
+  assert.equal(fuera.revisar, true);
+  assert.ok(fuera.fueraDeBanda.length);
+  // Calibración desde banco de motor: factor cerca de 1 si coincide.
+  const cal = V.calibrarFriccionDesdeBanco({ simulacion: s, medicion, fisica: modelo.fisica });
+  assert.ok(Math.abs(cal.calibracionFriccion.factor - 1) < 0.2, 'factor ' + cal.calibracionFriccion.factor);
+  assert.ok(cal.calibracionFriccion.dudaRelativa >= 0.1);
+  assert.throws(
+    () => V.calibrarFriccionDesdeBanco({ simulacion: s, medicion: lejos, fisica: null }),
+    /física|MOTOR/,
+  );
+});
+test('banco: contrastar con la misma medición que calibró no es independiente ni se acepta', () => {
+  const z = mapaInventado(),
+    modelo = calibrar(z, [prueba(z.m, 15, { tiradas: 5 })]),
+    s = V.simular({ modelo, mapaA: z.m, mapaB: conAvance(z, 18), def: z.def }),
+    franjas = s.franjas.filter((f) => f.parNm);
+  assert.ok(franjas.length >= 4);
+  const puntos = franjas.map((f) => ({ rpm: f.rpm, parNm: f.parNm.a }));
+  const medicion = V.validarMedicionBanco({ lugar: 'motor', banco: 'Banco X', dudaRelativa: 0.05, puntos });
+  // Se calibra el rozamiento con esta medición y se enchufa en la física (como hace el servicio).
+  const cal = V.calibrarFriccionDesdeBanco({ simulacion: s, medicion, fisica: modelo.fisica });
+  assert.match(cal.calibracionFriccion.medicion, /^[0-9a-f]{64}$/);
+  const fisicaCal = { ...modelo.fisica, calibracionFriccion: cal.calibracionFriccion };
+  // Contraste con la MISMA medición: no vale para validar aunque caiga dentro de banda.
+  const mismo = V.contrastarBanco({ simulacion: s, medicion, lado: 'a', fisica: fisicaCal });
+  assert.equal(mismo.independiente, false);
+  assert.equal(mismo.aceptado, false);
+  assert.ok(mismo.avisos.some((a) => /misma medición|independiente/i.test(a)));
+  // Contraste con una medición INDEPENDIENTE (otros puntos): sí es independiente.
+  const otra = V.validarMedicionBanco({
+    lugar: 'motor',
+    dudaRelativa: 0.05,
+    puntos: puntos.map((p) => ({ rpm: p.rpm, parNm: p.parNm })),
+  });
+  otra.banco = 'Banco Y';
+  otra.puntos = otra.puntos.map((p) => ({ ...p, parNm: p.parNm + 0.01 }));
+  const indep = V.contrastarBanco({ simulacion: s, medicion: otra, lado: 'a', fisica: fisicaCal });
+  assert.equal(indep.independiente, true);
+});

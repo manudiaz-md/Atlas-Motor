@@ -12,9 +12,13 @@ const {
 const { esPerfil, perfilDeclarado } = require('./perfil-inmovilizador.cjs');
 const { textoTension } = require('./primeros-pasos.cjs');
 const { semanaBorrado, perfilGm5 } = require('./recoger-vehiculo.cjs');
-const TITULOS = { vehiculo: 'Informe del vehículo', conexion: 'Informe de conexión' };
+const TITULOS = {
+  vehiculo: 'Informe del vehículo',
+  conexion: 'Informe de conexión',
+  banco: 'Informe del banco virtual',
+};
 const NOMBRE_SEGURO =
-  /^\d{4}-\d{2}-\d{2} \d{4} Informe (?:del vehículo|de conexión)(?: \((?:[2-9]|[1-9]\d+)\))?\.(?:html|pdf)$/;
+  /^\d{4}-\d{2}-\d{2} \d{4} Informe (?:del vehículo|de conexión|del banco virtual)(?: \((?:[2-9]|[1-9]\d+)\))?\.(?:html|pdf)$/;
 const CLAVE_PRIVADA =
   /(?:\b(?:vin|bastidor|chassis|chasis|fahrgestell(?:nummer)?|fg[_ -]?(?:nr|nummer)|fgstnr)\b|ID_FG_NR)/i;
 const VIN = /(?<![A-Z0-9])[A-HJ-NPR-Z0-9]{17}(?![A-Z0-9])/gi;
@@ -542,6 +546,146 @@ function prepararConexion(entrada, ahora) {
   seccion(doc, 'Últimos errores', lista(errores).map(textoDeError).filter(Boolean));
   return doc;
 }
+function notaBanco() {
+  return 'Banco virtual: estimaciones en simulación, pendientes de contraste con el coche y el banco de potencia. No corresponden a una medición del vehículo, salvo donde se indique «medido en dinamómetro». No se graba nada en el coche.';
+}
+function prepararBanco(entrada, ahora) {
+  const e = objeto(entrada);
+  const doc = crearDocumento('banco', notaBanco(), ahora);
+  const estado = objeto(e.estado);
+  const ficha = objeto(estado.ficha);
+  seccion(doc, 'Resumen', [
+    'Coche: ' + mostrar(ficha.nombre ?? estado.coche),
+    'Motor: ' + mostrar(ficha.motor) + ' · centralita ' + mostrar(ficha.familia),
+    'Modelo del motor: ' + (estado.calibrado ? 'calibrado' : 'sin calibrar'),
+    'Rozamiento (par absoluto): ' +
+      (estado.calibracionAbsoluta ? 'calibrado en banco' : 'criterio propio, sin calibrar'),
+    'Pruebas reales útiles: ' +
+      (Number.isFinite(estado.pruebasVigentes) ? estado.pruebasVigentes : 0),
+  ]);
+  const preds = lista(estado.prediccionesCongeladas);
+  if (preds.length)
+    seccion(
+      doc,
+      'Predicciones congeladas (revisiones inmutables, fecha UTC)',
+      preds.map((p) => {
+        const o = objeto(p);
+        const curva = objeto(o.curvaEncendido);
+        // Misma honestidad que en interfaz y MCP: si la curva es la parábola de reserva, el resultado
+        // va marcado como estimación NO contrastada también aquí, en el informe impreso.
+        const proc =
+          curva.origen === undefined
+            ? ''
+            : ' · curva ' +
+              mostrar(curva.origen) +
+              (curva.version ? ' v' + String(curva.version).slice(0, 8) : '') +
+              ' (confianza ' +
+              mostrar(curva.confianza) +
+              (curva.contrastada === false ? '; estimación NO contrastada' : '') +
+              ')';
+        return (
+          'Rev. ' +
+          mostrar(o.revision ?? 1) +
+          ' · ' +
+          mostrar(o.fecha) +
+          ' · ' +
+          mostrar(o.tipo) +
+          ' · huella ' +
+          String(o.huella ?? '').slice(0, 12) +
+          (o.anterior ? ' · tras ' + String(o.anterior).slice(0, 12) : '') +
+          (objeto(o.aceptacion).cobertura !== undefined
+            ? ' · cobertura exigida ' + mostrar(objeto(o.aceptacion).cobertura)
+            : '') +
+          proc
+        );
+      }),
+    );
+  const contr = lista(estado.contrastes);
+  if (contr.length)
+    seccion(
+      doc,
+      'Contrastes con pruebas reales',
+      contr.map((c) => {
+        const o = objeto(c);
+        return mostrar(o.resultado) + ' · ' + mostrar(o.porque);
+      }),
+    );
+  const lz = objeto(e.lanzadas);
+  if (lz.estado === 'estimado') {
+    const lineas = [
+      'Estimado por lanzadas, sin dinamómetro. Rendimiento de transmisión supuesto: ' +
+        mostrar(lz.rendimiento) +
+        '.',
+    ];
+    for (const m of lista(lz.porMapa))
+      for (const f of lista(objeto(m).franjas)) {
+        const o = objeto(f),
+          rueda = objeto(o.rueda),
+          motor = objeto(o.motor),
+          perd = objeto(o.perdidaTransmision);
+        lineas.push(
+          mostrar(o.desde) +
+            '-' +
+            mostrar(o.hasta) +
+            ' rpm: rueda ' +
+            mostrar(rueda.nm) +
+            '±' +
+            mostrar(rueda.duda) +
+            ' Nm, motor ' +
+            mostrar(motor.nm) +
+            '±' +
+            mostrar(motor.duda) +
+            ' Nm, pérdida transmisión ' +
+            mostrar(perd.nm) +
+            '±' +
+            mostrar(perd.duda) +
+            ' Nm, reproducibilidad ±' +
+            mostrar(o.reproducibilidad) +
+            ' %',
+        );
+      }
+    seccion(doc, 'Validación por lanzadas (estimado)', lineas);
+  }
+  const med = lista(estado.banco),
+    cb = lista(estado.contrastesBanco);
+  if (med.length || cb.length) {
+    const lineas = med.map((m) => {
+      const o = objeto(m);
+      return (
+        'Medición (' +
+        mostrar(o.lugar) +
+        ') de ' +
+        mostrar(o.banco) +
+        ', ' +
+        mostrar(o.puntos) +
+        ' puntos, incertidumbre ±' +
+        mostrar(o.dudaRelativa) +
+        '.'
+      );
+    });
+    for (const c of cb) {
+      const o = objeto(c);
+      lineas.push(
+        'Contraste: ' +
+          (o.aceptado ? 'dentro de banda' : 'fuera de banda') +
+          ', cobertura ' +
+          mostrar(o.cobertura) +
+          ' %' +
+          (o.revisar ? ' (revisar modelo y validar nueva versión con otra medición)' : '') +
+          '.',
+      );
+    }
+    seccion(doc, 'Validación en banco de potencia (medido en dinamómetro)', lineas);
+  }
+  seccion(doc, 'Alcance y qué falta para la validación absoluta', [
+    'El par y los CV absolutos son estimación, no medida de banco: su incertidumbre crece con las rpm por el rozamiento sin calibrar.',
+    'Las ganancias relativas (%) no necesitan dinamómetro.',
+    'Para cerrar la validación absoluta: FMEP frente a rpm en banco de motor, o un coast-down para rodadura y Cd·A, o una tirada en banco de potencia con par y CV de referencia.',
+    'Operativo en simulación, preparado para las pruebas físicas.',
+  ]);
+  doc.secciones.at(-1).tecnica = true;
+  return doc;
+}
 const escapar = (s) =>
   s.replace(
     /[&<>"']/g,
@@ -875,6 +1019,7 @@ function crearInformes({ root = path.join(__dirname, '..', 'informes'), clock = 
   return Object.freeze({
     vehiculo: (e) => guardar(prepararVehiculo, e, metaVehiculo(e)),
     conexion: (e) => guardar(prepararConexion, e),
+    banco: (e) => guardar(prepararBanco, e),
     leer: (nombre) => leer(nombre),
   });
 }

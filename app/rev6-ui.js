@@ -1903,6 +1903,7 @@ crearControlAprendizaje({
   ocupar: lock,
   clave: key,
 });
+crearControlBanco({ byId, enviar, node, button, errText });
 crearControlMods({ byId, enviar, node, button, errText });
 crearControlSesion({
   byId,
