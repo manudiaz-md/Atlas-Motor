@@ -4,8 +4,6 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const { randomUUID, randomBytes } = require('node:crypto');
-const { StreamableHTTPServerTransport } = require('@modelcontextprotocol/sdk/server/streamableHttp.js');
-const { isInitializeRequest } = require('@modelcontextprotocol/sdk/types.js');
 const Ajv = require('ajv');
 const { rutas, leerJson, escribirJson, crearRegistro, ErrorTitan, fallar, asegurar } = require('./base.cjs');
 const { crearSeguridad } = require('./seguridad.cjs');
@@ -191,6 +189,9 @@ function crearServicio({ env = process.env, puerto = Number(env.TITAN_IA_PUERTO 
   };
 
   async function atenderMcp(req, res, cliente, body) {
+    // El SDK de MCP se carga solo al atender una sesión MCP: la API REST y las pruebas no lo necesitan.
+    const { StreamableHTTPServerTransport } = require('@modelcontextprotocol/sdk/server/streamableHttp.js');
+    const { isInitializeRequest } = require('@modelcontextprotocol/sdk/types.js');
     const id = req.headers['mcp-session-id'];
     let s = id ? mcpSesiones.get(id) : null;
     if (s && s.cliente !== cliente.id) fallar('La sesión pertenece a otro cliente.', 'permiso', 403);

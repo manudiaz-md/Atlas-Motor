@@ -1,12 +1,7 @@
 'use strict';
 // Servidor MCP con el SDK oficial. «invocar» decide si se ejecuta aquí o a través de la API.
-const { Server } = require('@modelcontextprotocol/sdk/server/index.js');
-const {
-  ListToolsRequestSchema,
-  CallToolRequestSchema,
-  ListResourcesRequestSchema,
-  ReadResourceRequestSchema,
-} = require('@modelcontextprotocol/sdk/types.js');
+// El SDK se carga solo al crear un servidor MCP, para que requerir este archivo no lo exija
+// (las pruebas y la API REST funcionan sin el SDK instalado).
 
 const INSTRUCCIONES =
   'TITÁN, taller BMW E46. Todas las lecturas son libres y van al coche real salvo que pidas «simulacion»: ' +
@@ -29,6 +24,13 @@ const RECURSOS = [
 ];
 
 function crearServidorMcp({ listar, invocar }) {
+  const { Server } = require('@modelcontextprotocol/sdk/server/index.js');
+  const {
+    ListToolsRequestSchema,
+    CallToolRequestSchema,
+    ListResourcesRequestSchema,
+    ReadResourceRequestSchema,
+  } = require('@modelcontextprotocol/sdk/types.js');
   const server = new Server(
     { name: 'titan', version: '8.1.0' },
     { capabilities: { tools: {}, resources: {} }, instructions: INSTRUCCIONES },
