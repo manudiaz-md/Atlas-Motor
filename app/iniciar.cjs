@@ -32,6 +32,7 @@ const {
   crearServicioAprendizaje,
   rutasAprendizaje,
 } = require('../escritorio/aprendizaje-servicio.cjs');
+const { crearServicioBanco, rutasBanco } = require('../escritorio/banco-servicio.cjs');
 const { crearSesionCompleta, SesionError } = require('../escritorio/sesion-completa.cjs');
 const { catalogoMods } = require('../escritorio/mods-e46.cjs');
 const { crearActualizador } = require('../escritorio/actualizador.cjs');
@@ -48,6 +49,7 @@ const uiAssets = Object.freeze({
   'app/mapas-ui.js': 'text/javascript; charset=utf-8',
   'app/sesion-ui.js': 'text/javascript; charset=utf-8',
   'app/aprendizaje-ui.js': 'text/javascript; charset=utf-8',
+  'app/banco-ui.js': 'text/javascript; charset=utf-8',
   'app/mods-ui.js': 'text/javascript; charset=utf-8',
   'app/mapas-grafica.js': 'text/javascript; charset=utf-8',
   'app/banco-dme.js': 'text/javascript; charset=utf-8',
@@ -187,6 +189,7 @@ function start(options = {}) {
     runRegistro: options.runRegistro,
     runGrupo: options.runGrupo,
   });
+  const banco = crearServicioBanco({ aprendizaje, mapas, clock: options.clock || Date.now });
   // Las trazas de NCS son del coche: no completan la cobertura de una simulación ni del banco.
   const estadoCopias = ({ modo, destino }) => {
     if (!['demo', 'fisico'].includes(modo) || !['coche', 'banco'].includes(destino))
@@ -800,6 +803,39 @@ function start(options = {}) {
         : send(500, { error: 'No se completó el trabajo de aprendizaje.' });
     }
   }
+  /* Banco virtual: cálculo sobre copias en memoria. No usa el cable ni graba en el coche. */
+  async function gestionarBanco(req, send, len) {
+    if (agent) return send(403, { error: 'El banco virtual se trabaja desde el taller local.' });
+    try {
+      const body = await parseBody(req, len, 65536);
+      if (!body || typeof body !== 'object' || Array.isArray(body))
+        return send(400, { error: 'Solicitud no válida.' });
+      return send(200, await rutasBanco[req.url](banco, body));
+    } catch (e) {
+      return e instanceof MapaError
+        ? send(e.status, { error: e.message })
+        : send(500, { error: 'No se completó el trabajo del banco virtual.' });
+    }
+  }
+  /* Informe del banco virtual: estado, predicciones, lanzadas y banco de potencia, con su
+     incertidumbre y procedencia. Es un informe local; no graba nada en el coche. */
+  async function informeBanco(req, send, len) {
+    if (agent) return send(403, { error: 'El banco virtual se trabaja desde el taller local.' });
+    try {
+      const body = await parseBody(req, len, 65536);
+      if (!body || typeof body.coche !== 'string') return send(400, { error: 'Indica el coche.' });
+      const estado = await banco.get({ coche: body.coche });
+      const lanzadas = await banco.lanzadas({ coche: body.coche }).catch(() => null);
+      return send(
+        200,
+        registrarInformes(reportStore.banco({ origen: 'fisico', estado, lanzadas })),
+      );
+    } catch (e) {
+      return e instanceof MapaError
+        ? send(e.status, { error: e.message })
+        : send(500, { error: 'No se generó el informe del banco virtual.' });
+    }
+  }
   async function importarRegistro(req, send) {
     const len = Number(req.headers['content-length']);
     if (
@@ -1095,6 +1131,8 @@ function start(options = {}) {
     ...Object.fromEntries(
       [...Object.keys(rutasMapas), '/mapas/archivo'].map((ruta) => [ruta, gestionarMapas]),
     ),
+    ...Object.fromEntries(Object.keys(rutasBanco).map((ruta) => [ruta, gestionarBanco])),
+    '/banco/informe': informeBanco,
   });
   const server = http.createServer(async (req, res) => {
     const host = '127.0.0.1:' + server.address().port;
@@ -1139,7 +1177,7 @@ function start(options = {}) {
       if (
         !Number.isSafeInteger(len) ||
         len < 2 ||
-        len > (/^\/(?:mapas|aprendizaje|codificacion)\//.test(req.url) ? 65536 : 4096) ||
+        len > (/^\/(?:mapas|aprendizaje|codificacion|banco)\//.test(req.url) ? 65536 : 4096) ||
         req.headers['content-type'] !== 'application/json'
       )
         return send(403, { error: 'Formato de solicitud no permitido.' });

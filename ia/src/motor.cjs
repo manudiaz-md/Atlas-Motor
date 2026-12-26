@@ -11,6 +11,7 @@ const { isWrite } = require('../../escritorio/seguridad-e46.cjs');
 const { crearCodificacionCoche } = require('../../escritorio/codificacion-coche.cjs');
 const { crearMapas } = require('../../escritorio/sesiones-mapas.cjs');
 const { crearServicioAprendizaje } = require('../../escritorio/aprendizaje-servicio.cjs');
+const { crearServicioBanco } = require('../../escritorio/banco-servicio.cjs');
 const { crearSesionCompleta } = require('../../escritorio/sesion-completa.cjs');
 const { crearInformes } = require('../../escritorio/informes.cjs');
 const trabajosPrg = require('../../escritorio/trabajos-prg.cjs');
@@ -161,6 +162,8 @@ function crearMotor({
     runRegistro: conEspera(runRegistro || require('../../escritorio/registro-marcha.cjs').grabar),
     runGrupo: conEspera(runGrupo || directo('runGrupo')),
   });
+  // Banco virtual: calcula sobre los mapas abiertos y la memoria de aprendizaje. No usa el cable.
+  const banco = crearServicioBanco({ aprendizaje, mapas, clock });
   /* Grabar en marcha dura lo que diga el conductor: se deja en marcha y se pregunta cómo va. */
   function grabarMarcha(pedido, cliente) {
     puedeLeer(cliente);
@@ -276,6 +279,7 @@ function crearMotor({
     mapas,
     leerMapa,
     aprendizaje,
+    banco,
     grabarMarcha,
     sesionCompleta,
     leerSesion,

@@ -775,6 +775,69 @@ function crearAprendizaje({ root, clock = Date.now, mapas = null }) {
     return { nombre: 'aprendizaje ' + coche + '.json', texto: t, sha256: sha256(t) };
   }
 
+  /* ---------- Banco virtual ---------- */
+  /* El banco guarda su modelo, sus predicciones y sus contrastes junto al coche, en una carpeta
+     aparte de solo añadir, con la misma integridad por huella que el resto de Aprendizaje. Aquí no
+     se graba nada en el coche: son cálculos sobre copias en memoria. */
+  const BANCO = Object.freeze({
+    modelo: 'modelo',
+    prediccion: 'prediccion',
+    contraste: 'contraste',
+    dyno: 'dyno', // mediciones de banco de potencia importadas (dato MEDIDO)
+    dynocontraste: 'dynocontraste', // contrastes contra el banco de potencia
+    calibracion: 'calibracion', // calibraciones de fricción sugeridas desde banco
+  });
+  function leerSellado(file) {
+    const { huella, datos } = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!datos || sha256(JSON.stringify(datos)) !== huella) throw Error('La huella no coincide.');
+    return datos;
+  }
+  /* Almacén append-only del banco, en Aprendizaje/<coche>/banco. «guardar» añade un archivo nuevo
+     y nunca pisa los anteriores; «leer» devuelve los datos tal cual, en orden, saltando los dañados. */
+  function registroBanco({ coche }) {
+    const dir = path.join(rutaDe(coche), 'banco');
+    const guardar = (prefijo, datos) => {
+      if (!Object.hasOwn(BANCO, prefijo)) throw new MapaError('Registro de banco no válido.', 500);
+      fs.mkdirSync(dir, { recursive: true });
+      return anadir(dir, prefijo, TOPES.pruebas, () => datos);
+    };
+    const leer = (prefijo) => {
+      if (!carpetaReal(dir)) return [];
+      return numerados(dir, prefijo).flatMap((n) => {
+        try {
+          return [
+            leerSellado(path.join(dir, prefijo + '-' + String(n).padStart(4, '0') + '.json')),
+          ];
+        } catch {
+          return [];
+        }
+      });
+    };
+    return { guardar, leer };
+  }
+  /* Lo que el banco necesita del coche: ficha, pruebas (todas y las vigentes con estas piezas) y su
+     propio historial guardado. Las muestras no hacen falta: el banco trabaja con el análisis fijo. */
+  function bancoDatos({ coche }) {
+    const danados = [],
+      ficha = fichaDe(coche, danados),
+      pruebas = leerPruebas(coche, danados, false),
+      { huella } = configuracionDe(ficha),
+      reg = registroBanco({ coche });
+    return {
+      ficha,
+      pruebas,
+      vigentes: pruebas.filter((p) => p.cuenta && p.configuracion.huella === huella),
+      modelo: reg.leer('modelo').at(-1) ?? null,
+      predicciones: reg.leer('prediccion'),
+      historial: reg.leer('contraste'),
+      dyno: reg.leer('dyno'),
+      dynoContrastes: reg.leer('dynocontraste'),
+      calibraciones: reg.leer('calibracion'),
+      puesto: puesto({ coche }),
+      danados,
+    };
+  }
+
   return {
     crearCoche,
     editarCoche,
@@ -784,6 +847,8 @@ function crearAprendizaje({ root, clock = Date.now, mapas = null }) {
     comparar,
     marcarPuesto,
     puesto,
+    bancoDatos,
+    registroBanco,
     anadirLeccion,
     anotarEvidencia,
     descartarLeccion,
