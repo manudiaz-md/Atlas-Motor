@@ -825,19 +825,32 @@ function crearCodificacionCoche({
       soloConsulta: l.soloConsulta,
       ...(l.suma ? { sumaCorrecta: l.suma.correcta } : {}),
       copia: l.copia,
-      copias: intentar(avisos, AVISO_LISTA, () => copias(l.modulo), []).filter(
+      copias: intentar(avisos, AVISO_LISTA, () => copias(l.modulo, l), []).filter(
         (c) => c.archivo !== l.copia,
       ),
       funciones: l.rescate ? [] : explicar(l.ficha, l.zonas, l.soloConsulta),
       ...(l.rescate ? { rescate: l.rescate } : {}),
     };
   }
-  function copias(modulo) {
+  function coincideCopia(c, l) {
+    return (
+      !!c.ficha &&
+      CLAVES_IDENTIDAD.every((k) => String(c.identidad?.[k] ?? '').trim()) &&
+      c.ficha === l.ficha?.archivo &&
+      mismoModulo(c.identidad, l.identidad)
+    );
+  }
+  function copias(modulo, l) {
     moduloValido(modulo);
-    return copiasDe(modulo).map(({ archivo, fecha, identidad }) => ({
-      archivo,
-      fecha,
-      referencia: identidad.ID_BMW_NR,
+    return copiasDe(modulo).map((c) => ({
+      archivo: c.archivo,
+      fecha: c.fecha,
+      referencia: c.identidad?.ID_BMW_NR,
+      origen: 'ARCHIVO',
+      integra: true,
+      alcance: 'opciones de codificación',
+      restaurada: false,
+      identidadCompatible: l ? coincideCopia(c, l) : null,
     }));
   }
   /* «modulo» es su nombre. Para reparar un cuadro es { id: 'cuadro', rescate: true } y, si se
@@ -1335,10 +1348,15 @@ function crearCodificacionCoche({
     const l = lecturaVigente(modulo),
       c = copiasDe(modulo).find((x) => x.archivo === copia);
     if (!c) rechazar('Esa copia no existe o está dañada.', 404);
-    if (c.ficha !== l.ficha.archivo || !mismoModulo(c.identidad, l.identidad))
-      rechazar('Esa copia es de otro módulo. No se puede grabar en este.');
+    if (!coincideCopia(c, l)) rechazar('Esa copia es de otro módulo. No se puede grabar en este.');
     const zonas = copiarZonas(l.zonas);
     if (l.memoria) return prepararCopiaCuadro(l, c, zonas);
+    if (
+      !Array.isArray(c.bloques) ||
+      c.bloques.length !== zonas.length ||
+      c.bloques.some((b) => typeof b.datos !== 'string' || !/^([a-f0-9]{2})+$/i.test(b.datos))
+    )
+      rechazar('La copia no tiene todos los bloques del módulo.');
     for (const z of zonas) {
       const b = c.bloques.find((x) => x.bloque === z.bloque && x.direccion === z.direccion);
       const d = Buffer.from(b?.datos ?? '', 'hex');

@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { fallar, noDisponible, rutas, asegurar, sha256, raizApp } = require('./base.cjs');
+const {alcance}=require('../../escritorio/alcance-copia.cjs');
 const analisis = require('./analisis.cjs');
 const diagnostico = require('./diagnostico.cjs');
 const config = require('../../escritorio/config.cjs');
@@ -310,7 +311,10 @@ function crearHerramientas({ motor, sesiones, biblioteca, operaciones, seguridad
   // ---------- Copias ----------
   herramienta('copias', 'backup_module', 'Lee identificación y averías y guarda una copia de diagnóstico (no es copia de codificación ni de firmware). Para la codificación usa read_car_coding y para los mapas read_car_map: cada una guarda su copia.', obj(lectura, ['modulo']), async (a, c) => {
     const r = await accion(a, c, 'identificar');
-    return { origen: r.origen, tipoDeCopia: 'diagnóstico e identificación', copia: r.copia, incluyeCodificacion: false, incluyeFirmware: false };
+    if(!r.copia?.archivo)fallar('No se guardó la copia diagnóstica.');
+    const verificacion=biblioteca.verificarCopia(r.copia.archivo);
+    if(!verificacion.integra||verificacion.sha256!==r.copia.sha256||verificacion.clase!=='diagnóstico e identificación')fallar('No se pudo verificar la copia diagnóstica guardada.');
+    return { verificacion, restaurable:false, origen: r.origen, tipoDeCopia: 'diagnóstico e identificación', copia: r.copia, incluyeCodificacion: false, incluyeFirmware: false };
   });
   deArchivo('copias', 'read_coding', 'Lee una traza de codificación FSW_PSW ya exportada por NCS Expert e importada en la biblioteca.', obj({ archivo: ARCHIVO, modulo: MODULO }, ['archivo', 'modulo']), (a) => ({
     ...analisis.leerTraza(leer(a.archivo), a.modulo),
@@ -321,26 +325,32 @@ function crearHerramientas({ motor, sesiones, biblioteca, operaciones, seguridad
   herramienta('copias', 'verify_backup', 'Comprueba la huella de una copia o de un archivo de la biblioteca.', obj({ copia: txt('Ruta relativa de list_backups, o identificador de la biblioteca') }, ['copia']), (a) => {
     if (/^[0-9a-f]{64}$/.test(a.copia)) {
       // leer() falla si los bytes ya no coinciden con su huella.
-      const { ficha } = biblioteca.leer(a.copia);
-      return { origen: 'ARCHIVO', archivo: ficha.nombre, sha256: ficha.id, integra: true };
+      const { ficha,bytes } = biblioteca.leer(a.copia);
+      const v=alcance(path.basename(ficha.nombre),bytes);
+      return {...v,huellaBiblioteca:true,integridadInterna:v.integra,integra:true,nota:v.integra===false?'Huella de importación coincidente. Formato o contenido interno no válido para recuperar.':'Bytes coincidentes con la importación. Compatibilidad pendiente.'};
     }
     return { origen: origenCopia(a.copia), ...biblioteca.verificarCopia(a.copia) };
   });
   herramienta('copias', 'compare_backups', 'Compara dos copias (JSON campo a campo; binarios por regiones).', obj({ a: txt('Copia A'), b: txt('Copia B') }, ['a', 'b']), async (x) => {
+    const va=biblioteca.verificarCopia(x.a),vb=biblioteca.verificarCopia(x.b);
+    if(va.integra===false||vb.integra===false||['modulo','variante','version','clase','origen','modo','destino','procedenciaOriginal'].some(k=>va[k]!==vb[k]))fallar('Integridad, procedencia o variante incompatible.');
     const a = biblioteca.leerCopia(x.a),
       b = biblioteca.leerCopia(x.b);
+    if(sha256(a)!==va.sha256||sha256(b)!==vb.sha256)fallar('Los archivos han cambiado.');
     if (!x.a.endsWith('.json') || !x.b.endsWith('.json')) {
       const { a: _a, b: _b, ...r } = await analisis.compararBin(a, b);
       return r;
     }
     const cambios = [];
     const ver = (p, q, ruta) => {
+      if(['bruto','identidad'].includes(ruta)){if(JSON.stringify(p)!==JSON.stringify(q))cambios.push({campo:ruta});return}
       if (cambios.length >= 200 || JSON.stringify(p) === JSON.stringify(q)) return;
       if (p && q && typeof p === 'object' && typeof q === 'object')
         for (const k of new Set([...Object.keys(p), ...Object.keys(q)])) ver(p[k], q[k], ruta ? ruta + '.' + k : k);
-      else cambios.push({ campo: ruta, antes: p ?? null, despues: q ?? null });
+      else cambios.push({ campo: ruta });
     };
-    ver(JSON.parse(a).datos, JSON.parse(b).datos, '');
+    const contenido=b=>{const v=JSON.parse(b);if(v.formato==='titan-codificacion/1')return {bloques:v.bloques,identidad:v.identidad,bruto:v.bruto};return v.datos??v};
+    ver(contenido(a), contenido(b), '');
     return { iguales: !cambios.length, cambios };
   });
   herramienta('copias', 'prepare_restore', 'Prepara una restauración sin escribirla. Codificación: indica original, actual y modulo (trazas de la biblioteca) y genera el FSW_PSW.MAN que devuelve los valores originales. Copia de TITÁN: indica copia (ruta de list_backups).', obj({ copia: txt('Ruta relativa de la copia'), original: ARCHIVO, actual: ARCHIVO, modulo: MODULO }), (a, c) => {
@@ -349,16 +359,17 @@ function crearHerramientas({ motor, sesiones, biblioteca, operaciones, seguridad
       if (!a.original || !a.actual || !a.modulo || a.copia)
         fallar('Para restaurar codificación indica original, actual y modulo, sin copia.');
       const r = analisis.prepararRestauracion(leer(a.original), leer(a.actual), a.modulo);
-      if (!r.man) return { origen: 'ARCHIVO', ejecutablePorTitan: false, ...r };
+      const plan={restaurada:false,restaurable:false,alcance:'opciones de traza NCS',compatibilidad:'pendiente de identificar la unidad',verificacionFisica:'pendiente'};
+      if (!r.man) return { origen: 'ARCHIVO', ejecutablePorTitan: false, ...r,...plan,estado:'sin archivo generado',nota:'Una comparación sin diferencias no acredita restauración.' };
       const { man, ...resto } = r;
       const f = biblioteca.guardar(Buffer.from(man, 'latin1'), 'FSW_PSW.MAN', { procedencia: 'generado', basadoEn: a.original, modulo: a.modulo });
       return {
         origen: 'ARCHIVO',
         ejecutablePorTitan: false,
-        ...resto,
+        ...resto, ...plan,
         archivo: f,
         ruta: biblioteca.leer(f.id).ruta,
-        instrucciones: 'Copia este FSW_PSW.MAN en la carpeta WORK de NCS Expert, revísalo y codifica desde NCS Expert.',
+        instrucciones: 'Plan de opciones únicamente. Verifica identidad, variante, cobertura y valores antes de usarlo.',
       };
     }
     if (!a.copia) fallar('Indica copia, o bien original, actual y modulo.');
@@ -366,12 +377,9 @@ function crearHerramientas({ motor, sesiones, biblioteca, operaciones, seguridad
       fallar('Eso es un archivo de la biblioteca, no una copia. Usa original, actual y modulo.');
     const v = biblioteca.verificarCopia(a.copia);
     return {
-      origen: origenCopia(a.copia),
-      verificacion: v,
-      ejecutablePorTitan: false,
-      instrucciones: a.copia.endsWith('.trc')
-        ? 'Copia esta traza como FSW_PSW.MAN en la carpeta WORK de NCS Expert, revísala y codifica desde NCS Expert.'
-        : 'Esta copia es de diagnóstico: documenta el estado, pero no permite restaurar un módulo.',
+      origen:v.origen,verificacion:v,restaurada:false,restaurable:false,ejecutablePorTitan:false,
+      alcance:v.clase,estado:v.integra===false?'bloqueada':'solo revisión',
+      instrucciones:v.integra===false?v.nota:v.clase==='bloques de codificación'?'Contrastar identidad y bloques en la pantalla de codificación y verificar con una nueva lectura.':'Conservar como referencia. El archivo por sí solo no acredita recuperación de la unidad.',
     };
   });
 

@@ -58,6 +58,7 @@ function leerZcs(x) {
 
 /* Copias de codificación hechas por NCS Expert en esta sesión. Nunca abre NCS ni usa el cable. */
 function crearCopiasNcs({ store, rutaTraza = rutaTrazaNcs, nombres = {} }) {
+  const comprobar = (ref) => (ref ? { ...ref, integra: store.verificarReferencia(ref) } : null);
   const trazas = new Map(),
     ordenes = new Map();
   let espera = null;
@@ -115,12 +116,11 @@ function crearCopiasNcs({ store, rutaTraza = rutaTrazaNcs, nombres = {} }) {
       const [a, b] = conZcs.map((x) => ordenes.get(x)?.huella);
       return a && b ? a === b : null;
     },
-    traza: (modulo) => trazas.get(modulo) ?? null,
-    zcs: (modulo) => ordenes.get(modulo)?.copia ?? null,
+    traza: (modulo) => comprobar(trazas.get(modulo)),
+    zcs: (modulo) => comprobar(ordenes.get(modulo)?.copia),
   };
 }
 
-/* Una fila por módulo. «restaurable» exige la codificación, no solo identificación y averías. */
 function cobertura({ catalogo, taller, ncs = null }) {
   const modulos = catalogo.map(({ id, nombre }) => {
     const { leido, copia, codificacion } = taller[id];
@@ -131,7 +131,9 @@ function cobertura({ catalogo, taller, ncs = null }) {
     const faltan = [];
     if (usaTraza && !traza && !codificacion) faltan.push('codificación');
     if (usaZcs && !zcs) faltan.push('ZCS');
-    const restaurable = faltan.length === 0;
+    const danada = !!taller[id].danada || traza?.integra === false || zcs?.integra === false;
+    const componentesReunidos =
+      !danada && !faltan.length && (!usaZcs || ncs?.zcsCoinciden() === true);
     return {
       id,
       nombre,
@@ -141,13 +143,31 @@ function cobertura({ catalogo, taller, ncs = null }) {
       zcs,
       usaTraza,
       usaZcs,
-      tipo: restaurable ? 'restaurable' : copia ? 'solo diagnóstico' : 'sin copia',
+      componentesReunidos,
+      restaurable: false,
+      modo: taller[id].modo,
+      destino: taller[id].destino,
+      origen: taller[id].origen ?? 'ARCHIVO',
+      danada: taller[id].danada,
+      compatibilidad: 'Pendiente de contrastar con la unidad',
+      tipo: danada
+        ? 'copia dañada'
+        : traza
+          ? 'traza NCS'
+          : zcs
+            ? 'orden ZCS'
+            : codificacion
+              ? 'datos de codificación'
+              : copia
+                ? 'solo diagnóstico'
+                : 'sin copia',
       falta: faltan.length ? 'Falta ' + faltan.join(' y ') + '.' : null,
     };
   });
   return {
     modulos,
-    completa: modulos.every((m) => m.tipo === 'restaurable'),
+    completa: false,
+    componentesReunidos: modulos.every((m) => m.componentesReunidos),
     zcsCoinciden: ncs?.zcsCoinciden() ?? null,
   };
 }

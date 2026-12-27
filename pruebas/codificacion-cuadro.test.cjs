@@ -168,7 +168,14 @@ const PISADO = () => memoriaDe('KMB_E46.C06', memoriaDe('KMBE46M3.C22'));
 /* Un cuadro que contesta como C_KMB46: dirección de palabra (o de byte), suma y reinicio. */
 function cuadro(memoria, indice = '22', porPalabra = true) {
   const c = {
-    campos: { ID_BMW_NR: '6900000', ID_HW_NR: '01', ID_COD_INDEX: indice, ID_LIEF_TEXT: 'BOSCH' },
+    campos: {
+      ID_BMW_NR: '6900000',
+      ID_HW_NR: '01',
+      ID_DIAG_INDEX: '02',
+      ID_SW_NR: '03',
+      ID_COD_INDEX: indice,
+      ID_LIEF_TEXT: 'BOSCH',
+    },
     memoria: Buffer.from(memoria),
     ordenes: [],
     escritas: [],
@@ -856,7 +863,14 @@ test('En otro módulo, una copia no repone contadores y el disco no oculta el re
       unit: sgbd,
       trabajos: trabajos.map(({ job, datos: d }) => {
         const uno = { job, estado: 'OKAY', error: 0, campos: {} };
-        if (job === 'IDENT') uno.campos = { ID_BMW_NR: '6901234', ID_COD_INDEX: '34' };
+        if (job === 'IDENT')
+          uno.campos = {
+            ID_BMW_NR: '6901234',
+            ID_HW_NR: '01',
+            ID_DIAG_INDEX: '02',
+            ID_SW_NR: '03',
+            ID_COD_INDEX: '34',
+          };
         else if (job === 'C_C_AUFTRAG') d.copy(bloque, 0, 21, 23);
         else {
           uno.datos = Buffer.from(d);

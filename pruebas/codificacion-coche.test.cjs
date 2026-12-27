@@ -90,7 +90,13 @@ function datos(t) {
 /* Un módulo que guarda sus bloques y contesta como los ficheros C_* de BMW. */
 function modulo(indice = '34') {
   const m = {
-    campos: { ID_BMW_NR: '6901234', ID_HW_NR: '01', ID_COD_INDEX: indice },
+    campos: {
+      ID_BMW_NR: '6901234',
+      ID_HW_NR: '01',
+      ID_DIAG_INDEX: '02',
+      ID_SW_NR: '03',
+      ID_COD_INDEX: indice,
+    },
     memoria: [Buffer.from([0xa0, 0x01, 0xf1, 0x55]), Buffer.from([1, 2, 3, 0xf7])],
     grabados: [],
     pedidos: [],
@@ -134,7 +140,10 @@ const opcion = (l, clave) => l.funciones.find((f) => f.clave === clave);
 
 test('El bloque binario lleva la cabecera que pide BMW', () => {
   const b = bufer({ bloques: true, bloque: 5, direccion: 0, datos: Buffer.from([1, 2]) });
-  assert.equal(b.toString('hex'), '01010001' + '00'.repeat(9) + '02000200' + '0005' + '0000' + '010203');
+  assert.equal(
+    b.toString('hex'),
+    '01010001' + '00'.repeat(9) + '02000200' + '0005' + '0000' + '010203',
+  );
   const p = bufer({ palabras: true, direccion: 0x1a, datos: Buffer.alloc(8) });
   assert.deepEqual([...p.subarray(0, 4), p[13], p[15], p[17]], [1, 2, 1, 0, 8, 4, 0x1a]);
   assert.deepEqual([...extraer(b, b)], [1, 2]);
@@ -164,6 +173,16 @@ test('Lee el módulo, explica sus opciones y guarda la copia una sola vez', asyn
   assert.deepEqual(m.pedidos[1], ['C_LSZA', 'IDENT', 'C_C_LESEN', 'C_C_LESEN']);
   await c.leer({ modulo: 'luces' });
   assert.equal(store.codificacionesGuardadas('luces').length, 1);
+  assert.deepEqual(m.grabados, []);
+});
+
+test('B0.3 rechaza la recuperación si faltan índices en ambas lecturas', async (t) => {
+  const m = modulo();
+  delete m.campos.ID_SW_NR;
+  const { c } = montar(t, m);
+  const l = await c.leer({ modulo: 'luces' });
+  await c.leer({ modulo: 'luces' });
+  assert.throws(() => c.prepararCopia({ modulo: 'luces', copia: l.copia }), /otro módulo/);
   assert.deepEqual(m.grabados, []);
 });
 
@@ -226,8 +245,7 @@ test('Protegidas, lecturas viejas, otro módulo y módulos de consulta se rechaz
   const m = modulo(),
     { c } = montar(t, m);
   const l = await c.leer({ modulo: 'luces' });
-  const con = (cambios, lectura = l.lectura) =>
-    c.preparar({ modulo: 'luces', lectura, cambios });
+  const con = (cambios, lectura = l.lectura) => c.preparar({ modulo: 'luces', lectura, cambios });
   assert.throws(() => con([{ clave: 'EINKLEMMSCHUTZ', valor: 'nicht_aktiv' }]), /no disponible/);
   assert.throws(() => con([{ clave: 'LUZ_DIA', valor: 'inventado' }]), /no disponible/);
   assert.throws(() => con([{ clave: 'LUZ_DIA', valor: 'aktiv' }], 'otra'), /Lee otra vez/);

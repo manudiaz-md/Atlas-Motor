@@ -296,13 +296,27 @@ function crearControlCodificacion({ byId, post, node, errText, confirmar }) {
     copias.hidden =
       !lectura || !!lectura.rescate || !!lectura.soloConsulta || !lectura.copias.length;
     if (copias.hidden) return;
-    copias.append(node('summary', 'Volver a como estaba antes'));
+    copias.append(node('summary', 'Recuperar opciones de codificación compatibles'));
     for (const c of lectura.copias.slice(0, 10)) {
       const fila = node('p'),
         b = node('button', 'Volver a esta copia', 'alt');
       b.type = 'button';
       b.addEventListener('click', () => void volver(c));
-      fila.append(node('span', fecha(c.fecha) + ' '), b);
+      b.disabled = c.identidadCompatible === false;
+      fila.append(
+        node(
+          'span',
+          fecha(c.fecha) +
+            ' · ' +
+            c.archivo +
+            ' · ' +
+            (b.disabled
+              ? 'Identidad incompleta o incompatible'
+              : 'Huella comprobada. Revisar bloques') +
+            ' ',
+        ),
+        b,
+      );
       copias.append(fila);
     }
   }
@@ -457,7 +471,7 @@ function crearControlCodificacion({ byId, post, node, errText, confirmar }) {
                 (lectura.rescate.deshacer?.posible
                   ? ' Si no te convence, usa «Deshacer la última reparación».'
                   : '')
-            : 'Quita y pon el contacto. Si no te convence, usa «Volver a como estaba antes».',
+            : 'Quita y pon el contacto. Si no te convence, usa «Recuperar opciones de codificación compatibles».',
         ),
       );
     });

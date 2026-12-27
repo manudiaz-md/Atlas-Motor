@@ -21,19 +21,29 @@ function crearControlCopias({ byId, post, node, modo, destino }) {
     return td;
   }
   function detalle(m) {
-    const partes = [];
-    if (m.codificacion)
+    const partes = [m.origen, m.modo, m.destino, m.compatibilidad].filter(Boolean);
+    for (const ref of new Set([m.diagnostico, m.codificacion, m.zcs, m.danada].filter(Boolean)))
+      partes.push(
+        ref.archivo +
+          ' · ' +
+          (ref.integra === true ? 'huella comprobada' : 'integridad sin acreditar'),
+      );
+    if (m.codificacion?.integra)
       partes.push(
         'Codificación guardada' +
           (m.codificacion.opciones ? ' (' + 'opciones: ' + m.codificacion.opciones + ').' : '.'),
       );
-    if (m.zcs) partes.push('ZCS guardado.');
+    if (m.zcs?.integra) partes.push('ZCS guardado.');
     if (m.diagnostico) partes.push('Identificación y averías guardadas.');
     if (m.falta) partes.push(m.falta);
     return partes.join(' ');
   }
-  function pintar({ modulos, completa, zcsCoinciden }) {
-    const estilos = { restaurable: 'ok', 'solo diagnóstico': 'warning', 'sin copia': 'unread' };
+  function pintar({ modulos, componentesReunidos, zcsCoinciden }) {
+    const estilos = {
+      'copia dañada': 'warning',
+      'solo diagnóstico': 'warning',
+      'sin copia': 'unread',
+    };
     tabla.replaceChildren(
       ...modulos.map((m) => {
         const tr = node('tr');
@@ -56,16 +66,15 @@ function crearControlCopias({ byId, post, node, modo, destino }) {
             return opcion;
           }),
       );
-    const pendientes = modulos.filter((m) => m.tipo !== 'restaurable').length;
+    const pendientes = modulos.filter((m) => !m.componentesReunidos).length;
     resumen.textContent = !enCoche()
       ? 'Estás practicando sin coche. Las copias de codificación son del coche.'
       : zcsCoinciden === false
         ? 'El ZCS del EWS y el del cuadro no coinciden. Vuelve a leer los dos antes de codificar.'
-        : completa
-          ? 'Los ocho módulos tienen copia restaurable en esta sesión.'
-          : 'Faltan ' +
-            pendientes +
-            ' módulos por completar. No codifiques los que no tengan copia restaurable.';
+        : componentesReunidos
+          ? 'Archivos reunidos. Restauración física sin verificar.'
+          : pendientes +
+            ' módulos con archivos pendientes. No hay una copia completa restaurable acreditada.';
   }
   function controles(esperando) {
     esperar.disabled = selector.disabled = esperando || !enCoche();

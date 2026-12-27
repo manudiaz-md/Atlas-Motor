@@ -209,7 +209,7 @@ function start(options = {}) {
       runLsz: options.runLsz,
       runGrupo: options.runGrupo,
       copiaRestaurable: ({ modulo, ...sesion }) =>
-        estadoCopias(sesion).modulos.find((m) => m.id === modulo)?.tipo === 'restaurable',
+        estadoCopias(sesion).modulos.find((m) => m.id === modulo)?.restaurable === true,
       store,
       clock: options.clock || Date.now,
     });

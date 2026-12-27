@@ -679,6 +679,14 @@ function makeStore({ root = pathRoot, clock = Date.now } = {}) {
     return { sha256: huella, version, existente, archivo: 'copias/Originales MS43/' + nombre };
   }
   return {
+    verificarReferencia(ref) {
+      try {
+        releida(ref);
+        return true;
+      } catch {
+        return false;
+      }
+    },
     historialBanco,
     conservarOriginalDme,
     guardarCopia,

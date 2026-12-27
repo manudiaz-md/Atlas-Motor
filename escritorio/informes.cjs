@@ -347,6 +347,9 @@ function prepararVehiculo(entrada, ahora, cambiosPrevios = []) {
       typeof copia.sha256 === 'string' &&
       SHA.test(copia.sha256.toLowerCase())
     ) {
+      lineas.push(
+        'Alcance de la copia de diagnóstico limitado a la lectura documentada. Restauración sin verificar.',
+      );
       lineas.push('Copia guardada: ' + copia.sha256.slice(0, 12));
       datosTitan.push(nombre + ' · Copia guardada (SHA-256): ' + copia.sha256);
     }

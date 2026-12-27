@@ -134,7 +134,15 @@ test('leer averías sin identificar guarda una sola copia de diagnóstico, que n
     [motor.leido, motor.copia.archivo, motor.codificacion],
     [true, primera.copia.archivo, false],
   );
-  assert.deepEqual(sinLeer, { leido: false, copia: null, codificacion: false });
+  assert.deepEqual(sinLeer, {
+    modo: 'fisico',
+    destino: 'coche',
+    origen: 'ARCHIVO',
+    danada: null,
+    leido: false,
+    copia: null,
+    codificacion: false,
+  });
   await assert.rejects(
     w.action({ ...lectura, accion: 'borrar-averias', confirmado: false }),
     /onfirma/,
@@ -143,7 +151,7 @@ test('leer averías sin identificar guarda una sola copia de diagnóstico, que n
   assert.equal(w.estadoCopias({ modo: 'fisico', destino: 'coche' }).motor.copia, null);
 });
 
-test('la cobertura distingue copia restaurable, solo diagnóstico y sin copia', (t) => {
+test('la cobertura distingue archivos reunidos, solo diagnóstico y sin copia', (t) => {
   const e = taller(t);
   const catalogo = Object.values(modules);
   const vacio = { leido: false, copia: null, codificacion: false };
@@ -159,11 +167,14 @@ test('la cobertura distingue copia restaurable, solo diagnóstico y sin copia', 
   assert.equal(ver().modulos.find((m) => m.id === 'cuadro').falta, 'Falta ZCS.');
   e.ncs.guardarZcs({ origen: 'cuadro', ...ZCS });
   e.ncs.guardarZcs({ origen: 'ews', ...ZCS });
-  assert.deepEqual([ver().tipo.cuadro, ver().tipo.ews], ['restaurable', 'restaurable']);
+  assert.deepEqual([ver().tipo.cuadro, ver().tipo.ews], ['traza NCS', 'orden ZCS']);
   assert.equal(ver().completa, false);
   for (const id of ['motor', 'dsc', 'clima', 'luces', 'confort', 'airbag'])
     guardar(e, id, 'OPCION_' + id.toUpperCase() + '\r\n\testado\r\n');
-  assert.deepEqual([ver().completa, ver().zcsCoinciden], [true, true]);
+  assert.deepEqual(
+    [ver().completa, ver().componentesReunidos, ver().zcsCoinciden],
+    [false, true, true],
+  );
 });
 
 test('el panel gestiona las copias por rutas locales y la simulación no cuenta como coche', async (t) => {

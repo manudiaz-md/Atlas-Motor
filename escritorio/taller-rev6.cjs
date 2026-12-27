@@ -878,7 +878,13 @@ function makeWorkshop({
             id,
             {
               leido: s?.leido === true,
-              copia: integra ? { archivo: d.copia.archivo, sha256: d.copia.sha256 } : null,
+              modo,
+              destino,
+              origen: modo === 'demo' ? 'SIMULADO' : 'ARCHIVO',
+              danada: d && !integra ? d.copia : null,
+              copia: integra
+                ? { integra: true, archivo: d.copia.archivo, sha256: d.copia.sha256 }
+                : null,
               codificacion: integra && s.codificacion,
             },
           ];

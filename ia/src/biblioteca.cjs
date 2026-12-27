@@ -6,7 +6,9 @@ const { rutas, sha256, asegurar, leerJson, escribirJson, fallar } = require('./b
 
 const MAX = 16 * 1024 * 1024;
 const EXTENSIONES = new Set(['.bin', '.trc', '.man', '.json', '.csv', '.txt', '.hex', '.ori', '.mod']);
-const CARPETAS_COPIA = ['copias', 'capturas', 'pruebas de banco'];
+const {alcance}=require('../../escritorio/alcance-copia.cjs');
+const mapa=/^Sesiones\/[^/]+\/(mapa actual|propuesta [0-9]+)\.bin$/;
+const CARPETAS_COPIA = ['Sesiones','copias', 'capturas', 'pruebas de banco'];
 const idRe = /^[0-9a-f]{64}$/;
 
 function crearBiblioteca({ env = process.env, clock = Date.now } = {}) {
@@ -100,6 +102,7 @@ function crearBiblioteca({ env = process.env, clock = Date.now } = {}) {
     const recorrer = (rel) => {
       let entradas;
       try {
+        if(fs.lstatSync(path.join(datos,rel)).isSymbolicLink())return;
         entradas = fs.readdirSync(path.join(datos, rel), { withFileTypes: true });
       } catch (e) {
         if (e.code === 'ENOENT') return;
@@ -109,31 +112,19 @@ function crearBiblioteca({ env = process.env, clock = Date.now } = {}) {
         const sub = rel + '/' + e.name;
         if (e.isDirectory()) recorrer(sub);
         else if (e.isFile() && !e.name.endsWith('.tmp') && out.length < 5000) {
-          const bytes = fs.readFileSync(path.join(datos, sub));
-          out.push({
-            archivo: sub,
-            sha256: sha256(bytes),
-            bytes: bytes.length,
-            clase: clasificar(sub, bytes.length),
-            simulada: sub.includes('/Simulación/'),
-          });
+          if(sub.startsWith('Sesiones/')&&!mapa.test(sub))continue;
+          try{out.push(verificarCopia(sub))}catch(e){out.push({archivo:sub,integra:false,restaurable:false,error:e.code||e.message})}
         }
       }
     };
     CARPETAS_COPIA.forEach(recorrer);
     return out;
   }
-  function clasificar(rel, n) {
-    if (rel.endsWith('.trc')) return 'codificación (traza NCS)';
-    if (rel.includes('Originales MS43'))
-      return n === 524288 ? 'firmware completo' : 'firmware parcial';
-    if (rel.includes('Orden ZCS')) return 'configuración (ZCS)';
-    if (rel.startsWith('capturas/'))
-      return rel.endsWith('.csv') ? 'datos en vivo' : 'historial de averías';
-    if (rel.startsWith('copias/')) return 'diagnóstico e identificación';
-    return 'prueba de banco';
-  }
   function leerCopia(archivo) {
+    if(typeof archivo==='string'&&archivo.startsWith('Sesiones/')&&!mapa.test(archivo))fallar('Ruta de mapa no válida.');
+    return leerSeguro(archivo);
+  }
+  function leerSeguro(archivo){
     if (
       typeof archivo !== 'string' ||
       !CARPETAS_COPIA.some((c) => archivo.startsWith(c + '/')) ||
@@ -142,27 +133,24 @@ function crearBiblioteca({ env = process.env, clock = Date.now } = {}) {
       fallar('Ruta de copia no válida.');
     const file = path.join(datos, archivo);
     if (!fs.existsSync(file)) fallar('No existe esa copia.', 'no_encontrado', 404);
+    let p=datos;
+    for(const nombre of archivo.split('/')){
+      p=path.join(p,nombre);
+      if(!nombre||fs.lstatSync(p).isSymbolicLink())fallar('Enlace no permitido.');
+    }
+    const st=fs.statSync(file);
+    if(!st.isFile()||st.nlink!==1||st.size>MAX)fallar('Archivo no válido.');
     return fs.readFileSync(file);
   }
   /* Las copias del motor llevan la huella de sus datos: detecta alteraciones. */
   function verificarCopia(archivo) {
-    const bytes = leerCopia(archivo);
-    const huella = sha256(bytes);
-    if (archivo.includes('Originales MS43'))
-      return { archivo, sha256: huella, integra: path.basename(archivo) === huella + '.bin' };
-    if (!archivo.endsWith('.json'))
-      return {
-        archivo,
-        sha256: huella,
-        integra: null,
-        nota: 'Sin huella interna. Compara este SHA-256 con el anotado al guardarla.',
-      };
-    let integra = false;
-    try {
-      const v = JSON.parse(bytes.toString('utf8'));
-      integra = v.huellaDatos ? v.huellaDatos === sha256(JSON.stringify(v.datos)) : null;
-    } catch {}
-    return { archivo, sha256: huella, integra };
+    const bytes=leerCopia(archivo);
+    let meta=null;
+    if(mapa.test(archivo)){
+      try{meta=JSON.parse(leerSeguro(archivo.replace(/mapa actual\.bin$/,'sesion.json').replace(/\.bin$/,'.json')))}
+      catch(e){return {...alcance(archivo,bytes),integra:false,error:e.code||e.message}}
+    }
+    return alcance(archivo,bytes,meta);
   }
 
   return {

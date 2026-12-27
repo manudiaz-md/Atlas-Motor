@@ -234,7 +234,10 @@ test('una IA no puede confundir archivos o simulación con lecturas del coche', 
   assert.match((await bien('analyze_bin', { archivo: bin.id })).avisoContenido, /casi vacío/);
   assert.match((await bien('verify_checksum', { archivo: bin.id })).avisoContenido, /casi vacío/);
   assert.match((await bien('identify_firmware', { archivo: bin.id })).avisoContenido, /casi vacío/);
-  assert.equal((await bien('verify_backup', { copia: bin.id })).integra, true);
+  const verificacion = await bien('verify_backup', { copia: bin.id });
+  assert.equal(verificacion.integra, true);
+  assert.equal(verificacion.integridadInterna, false);
+  assert.equal(verificacion.restaurable, false);
   const lectura = await bien('read_faults', { modulo: 'motor', modo: 'simulacion' });
   assert.equal(lectura.modo, 'simulacion');
   const { modulos } = await bien('list_modules');
