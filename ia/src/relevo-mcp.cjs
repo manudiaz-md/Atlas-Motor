@@ -32,6 +32,9 @@ function servidorRelevo(cola, clienteVigente, permisos) {
   };
   const tools = Object.entries({
     list_tasks: 'Lista tareas asignadas. Con id devuelve el criterio y entradas autorizadas.',
+    get_task: 'Detalle e historial reciente para el titular activo.',
+    release_task: 'Devuelve la tarea con una nota para el siguiente titular.',
+    task_updates: 'Hasta 20 cambios desde el cursor indicado. Empezar en cero.',
     claim_task: 'Reclama en exclusiva una tarea libre.',
     submit_proposal:
       'Entrega una propuesta estructurada, pruebas declaradas y relevo. Nunca se ejecuta.',
@@ -40,15 +43,19 @@ function servidorRelevo(cola, clienteVigente, permisos) {
     name,
     description,
     annotations: {
-      readOnlyHint: ['list_tasks', 'get_review'].includes(name),
+      readOnlyHint: ['list_tasks', 'get_review', 'get_task', 'task_updates'].includes(name),
       destructiveHint: false,
       openWorldHint: false,
     },
     inputSchema: {
       type: 'object',
       additionalProperties: false,
-      properties: name === 'submit_proposal' ? { id, entrega } : { id },
+      properties: name === 'submit_proposal' ? { id, entrega } :
+        name === 'release_task' ? { id, relevo: entrega.properties.relevo } :
+        name === 'task_updates' ? { id, desde: { type: 'integer', minimum: 0 } } : { id },
       required:
+        name === 'release_task' ? ['id', 'relevo'] :
+        name === 'task_updates' ? ['id', 'desde'] :
         name === 'list_tasks' ? [] : name === 'submit_proposal' ? ['id', 'entrega'] : ['id'],
     },
   }));

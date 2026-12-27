@@ -67,7 +67,7 @@ test('MCP en memoria, dos conexiones SQLite, único titular y revisión local tr
   c.crear(ficha);
   const x = await conectar(c, { id: 'uno' }),
     y = await conectar(e.abrir(), { id: 'dos' });
-  a.equal((await x.cli.listTools()).tools.length, 4);
+  a.equal((await x.cli.listTools()).tools.length, 7);
   a.equal((await x.call('list_tasks', {})).structuredContent.tareas.length, 1);
   a.deepEqual((await x.call('list_tasks')).structuredContent.entradas, ficha.entradas);
   const resultados = await Promise.all([x.call('claim_task'), y.call('claim_task')]);
@@ -136,4 +136,54 @@ test('Esquema cerrado, rechazo de datos privados y aprobación sin ejecución', 
   c.revisar(id, revisor, { estado: 'aceptada', motivo: 'Solo prueba estructural' });
   a.equal(c.operar('get_review', { id }, autor).estado, 'aceptada');
   a.throws(() => c.operar('claim_task', { id }, autor));
+});
+
+test('Lista local exacta, separadores literales y rechazo de rutas', () => {
+  const { crearPoliticas } = require('../src/relevo-gm5.cjs');
+  const lista = structuredClone(ficha.entradas);
+  const par = (clave) => ({ clave, aleman: clave });
+  lista[0] = par('TEST_A/B');
+  lista[1] = par('TEST_0.2_S');
+  const validar = (items) => crearPoliticas(items.map(x => x.clave)).get(ficha.tipo);
+  const p = validar(lista);
+  p.validarEntradas(lista);
+  a.throws(() => politicas.get(ficha.tipo).validarEntradas(lista));
+  for (const clave of ['TEST_A/C', 'TEST_0.3_S', 'OTRA', '../A', 'A/../B', 'A..B', 'A\\B']) {
+    const mal = [par(clave), ...lista.slice(1)];
+    a.throws(() => p.validarEntradas(mal));
+    if (clave.includes('..') || clave.includes('\\'))
+      a.throws(() => validar(mal).validarEntradas(mal));
+  }
+});
+
+test('MCP devolución exclusiva, historial persistente y cuota de novedades independiente', async (t) => {
+  const e = entorno(t), c = e.abrir();
+  c.crear(ficha);
+  const x = await conectar(c, { id: 'uno' }), y = await conectar(e.abrir(), { id: 'dos' });
+  const nota = { id, relevo: 'Revisar contexto' };
+  await x.call('claim_task');
+  a.ok((await y.call('get_task')).isError);
+  a.ok((await y.call('release_task', nota)).isError);
+  a.ok((await x.call('release_task', { id, relevo: '../ruta' })).isError);
+  const carrera = await Promise.all([x.call('release_task', nota), x.call('release_task', nota)]);
+  a.equal(carrera.filter(r => r.isError).length, 1);
+  a.ok((await x.call('get_task')).isError);
+  await x.close();
+  await y.close();
+  e.reiniciar();
+  e.reiniciar();
+  const z = await conectar(e.abrir(), { id: 'dos' });
+  await z.call('claim_task');
+  const detalle = (await z.call('get_task')).structuredContent;
+  a.equal(detalle.historial.at(-2).relevo, nota.relevo);
+  const consultar = (desde) => z.call('task_updates', { id, desde });
+  const cambios = (await consultar(0)).structuredContent;
+  a.deepEqual(cambios.eventos.map(x => x.estado), ['libre', 'reclamada', 'libre', 'reclamada']);
+  a.ok(!JSON.stringify(cambios).includes(nota.relevo));
+  for (let i = 1; i < 30; i++)
+    a.deepEqual((await consultar(cambios.cursor)).structuredContent.eventos, []);
+  a.ok((await consultar(0)).isError);
+  a.equal((await z.call('submit_proposal', { id, entrega })).structuredContent.estado, 'entregada');
+  a.ok((await z.call('release_task', nota)).isError);
+  await z.close();
 });

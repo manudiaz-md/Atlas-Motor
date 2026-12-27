@@ -45,6 +45,24 @@ function abrirCola(dir, politicas) {
   db.exec(
     'PRAGMA busy_timeout=3000; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS tareas(id TEXT PRIMARY KEY,estado TEXT NOT NULL, titular TEXT, sujeto TEXT, ficha TEXT NOT NULL, entrega TEXT, revision TEXT) STRICT',
   );
+  db.exec(`CREATE TABLE IF NOT EXISTS eventos(
+    cursor INTEGER PRIMARY KEY, id TEXT NOT NULL, estado TEXT NOT NULL,
+    autor TEXT, relevo TEXT, fecha TEXT DEFAULT CURRENT_TIMESTAMP) STRICT;
+    CREATE INDEX IF NOT EXISTS por_tarea ON eventos(id,cursor)`);
+  const cuotas = new Map();
+  function transicion(id, autor, relevo, fn) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const resultado = fn();
+      cambiar('INSERT INTO eventos(id,estado,autor,relevo) SELECT id,estado,?,? FROM tareas WHERE id=?',
+        autor, relevo, id);
+      db.exec('COMMIT');
+      return resultado;
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  }
   const fila = (id) => {
     exigir(idValido(id));
     const r = db.prepare('SELECT * FROM tareas WHERE id=?').get(id);
@@ -64,6 +82,12 @@ function abrirCola(dir, politicas) {
     );
   }
   function operar(op, a, actor) {
+    if (['claim_task', 'release_task', 'submit_proposal'].includes(op))
+      return transicion(a?.id, actor?.alias, op === 'release_task' ? a?.relevo : null,
+        () => ejecutar(op, a, actor));
+    return ejecutar(op, a, actor);
+  }
+  function ejecutar(op, a, actor) {
     exigir(
       actor &&
         idValido(actor.alias) &&
@@ -82,7 +106,21 @@ function abrirCola(dir, politicas) {
           .filter((r) => actor.tareas.includes(r.id)),
       };
     }
-    exacto(a, op === 'submit_proposal' ? ['id', 'entrega'] : ['id']);
+    if (op === 'task_updates') {
+      exacto(a, ['id', 'desde']);
+      exigir(idValido(a.id) && actor.tareas.includes(a.id));
+      exigir(Number.isSafeInteger(a.desde) && a.desde >= 0);
+      const ahora = Date.now();
+      const cuota = cuotas.get(actor.sujeto);
+      if (!cuota || ahora >= cuota.fin) cuotas.set(actor.sujeto, { fin: ahora + 60000, n: 1 });
+      else exigir(++cuota.n <= 30);
+      const eventos = db.prepare(
+        'SELECT cursor,estado,autor,fecha FROM eventos WHERE id=? AND cursor>? ORDER BY cursor LIMIT 20',
+      ).all(a.id, a.desde);
+      return { version, id: a.id, eventos, cursor: eventos.at(-1)?.cursor ?? a.desde };
+    }
+    exacto(a, op === 'submit_proposal' ? ['id', 'entrega'] :
+      op === 'release_task' ? ['id', 'relevo'] : ['id']);
     const { id } = a;
     exigir(actor.tareas.includes(id));
     const r = fila(id);
@@ -96,7 +134,18 @@ function abrirCola(dir, politicas) {
     if (op === 'get_review')
       return { version, id, estado: r.estado, revision: JSON.parse(r.revision) };
     exigir(actor.rol === 'autor');
-    if (op === 'claim_task') {
+    if (op === 'get_task' || op === 'release_task') {
+      exigir(r.estado === 'reclamada' && r.sujeto === actor.sujeto && r.titular === actor.alias);
+      if (op === 'get_task') {
+        const historial = db.prepare(
+          'SELECT cursor,estado,autor,fecha,relevo FROM eventos WHERE id=? ORDER BY cursor DESC LIMIT 20',
+        ).all(id).reverse();
+        return { ...JSON.parse(r.ficha), estado: r.estado, titular: r.titular, historial };
+      }
+      texto(a.relevo);
+      cambiar("UPDATE tareas SET estado='libre', titular=NULL, sujeto=NULL WHERE id=? AND estado='reclamada' AND sujeto=? AND titular=?",
+        id, actor.sujeto, actor.alias);
+    } else if (op === 'claim_task') {
       cambiar(
         "UPDATE tareas SET estado='reclamada',titular=?, sujeto=? WHERE id=? AND estado='libre' AND titular IS NULL",
         actor.alias,
@@ -123,10 +172,11 @@ function abrirCola(dir, politicas) {
       }
       politicas.get(f.tipo).validarPropuesta(e.propuesta, f.entradas);
       cambiar(
-        "UPDATE tareas SET estado='entregada',entrega=? WHERE id=? AND estado='reclamada' AND titular=?",
+        "UPDATE tareas SET estado='entregada',entrega=? WHERE id=? AND estado='reclamada' AND titular=? AND sujeto=?",
         JSON.stringify(e),
         id,
         actor.alias,
+        actor.sujeto,
       );
     }
     return resumen();
@@ -152,6 +202,13 @@ function abrirCola(dir, politicas) {
       id,
     );
   }
-  return { crear, operar, revisar, cerrar: () => db.close() };
+  return {
+    crear: (f) => transicion(f?.id, null, null, () => crear(f)),
+    operar,
+    revisar: (id, actor, decision) => decision
+      ? transicion(id, actor?.alias, null, () => revisar(id, actor, decision))
+      : revisar(id, actor),
+    cerrar: () => db.close(),
+  };
 }
 module.exports = { abrirCola, version, texto, exacto, exigir };

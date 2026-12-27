@@ -22,3 +22,9 @@ No hay vencimiento automático de reclamos. Tras un reinicio se respeta el titul
 Usar cola.crear(piloto(entradas)) únicamente tras la revisión local de las 154 parejas clave y aleman. ID titan-gm5-c05-154. Entrega con cada pareja original una sola vez y campos espanol, fuente y confianza. Si falta evidencia, usar Sin traducción verificada y pendiente. No inferir significados de índices wert_N. El revisor debe verificar fuentes y traducciones. La lista real no se incluye. Las 154 entradas de prueba son inventadas.
 
 Desde la raíz con dependencias ya disponibles, ejecutar node --test ia/pruebas/relevo.test.cjs. Las pruebas usan SQLite temporal, dos conexiones y transportes MCP en memoria. No necesitan cuentas ni conexión al vehículo.
+
+## Devolución y seguimiento
+
+El operador usa crearPoliticas(clavesAutorizadas) con la lista privada revisada antes de abrir la cola GM5. Las barras y puntos solo se admiten en identificadores literales autorizados, con aleman idéntico. La política por defecto rechaza estas excepciones.
+
+get_task devuelve al autor titular activo su ficha y los últimos 20 eventos con notas. release_task recibe id y relevo, devuelve la tarea a libre y conserva la nota para el siguiente titular. Cada transición e historial se confirman juntos. task_updates recibe id y desde (cursor inicial 0), devuelve hasta 20 eventos sin notas y el siguiente cursor. Máximo 30 consultas por minuto por identidad e instancia de cola. No consume el cupo de otras operaciones. Las tareas anteriores al historial solo registran cambios posteriores.
