@@ -187,3 +187,43 @@ test('MCP devolución exclusiva, historial persistente y cuota de novedades inde
   a.ok((await z.call('release_task', nota)).isError);
   await z.close();
 });
+
+test('Identidades dedicadas, sin heredar taller ni exponer revisión por MCP', async (t) => {
+  const { prepararPiloto } = require('../src/relevo-mcp.cjs');
+  const c = entorno(t).abrir();
+  c.crear(ficha);
+  const muse = { id: 'autor-1', canal: 'oauth', recurso: 'atlas-relevos',
+    scope: 'relevos', tarea: id, caduca: Date.now() + 60000, revocado: false };
+  const local = { ...muse, id: 'local-1', canal: 'local' };
+  const config = { autorId: muse.id, revisorId: local.id,
+    verificarOAuth: () => muse, verificarLocal: () => local };
+  a.throws(() => prepararPiloto(c, { ...config, revisorId: muse.id }));
+  const p = prepararPiloto(c, config), s = p.servidorAutor();
+  const cli = new Client({ name: 'codex', version: '1' });
+  const [l, r] = InMemoryTransport.createLinkedPair();
+  await s.connect(l);
+  await cli.connect(r);
+  t.after(async () => { await cli.close(); await s.close(); });
+  const call = (name, args = { id }) => cli.callTool({ name, arguments: args });
+  const base = { ...muse };
+  for (const cambio of [{ scope: 'titan' }, { recurso: 'titan' }, { id: local.id },
+    { canal: 'local' }, { tarea: 'otra' }, { caduca: 1 }, { revocado: true }]) {
+    Object.assign(muse, cambio);
+    a.ok((await call('claim_task')).isError);
+    Object.assign(muse, base);
+  }
+  a.equal((await call('claim_task')).structuredContent.estado, 'reclamada');
+  a.ok((await call('revisar')).isError);
+  a.equal((await call('submit_proposal', { id, entrega })).structuredContent.estado, 'entregada');
+  local.canal = 'oauth';
+  a.throws(() => p.revisarLocal());
+  local.canal = 'local';
+  a.deepEqual(p.revisarLocal().entrega, entrega);
+  local.revocado = true;
+  a.throws(() => p.revisarLocal({ estado: 'aceptada', motivo: 'Prueba' }));
+  local.revocado = false;
+  p.revisarLocal({ estado: 'rechazada', motivo: 'Revisar fuentes' });
+  a.equal((await call('get_review')).structuredContent.revision.revisor, 'codex');
+  muse.revocado = true;
+  a.ok((await call('get_review')).isError);
+});

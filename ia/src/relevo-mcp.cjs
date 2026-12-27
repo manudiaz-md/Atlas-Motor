@@ -76,4 +76,30 @@ function servidorRelevo(cola, clienteVigente, permisos) {
   });
   return server;
 }
-module.exports = { servidorRelevo };
+// Solo lo construye el operador. Los verificadores son de servidor y devuelven
+// metadatos ya autenticados, nunca argumentos MCP ni el nombre del cliente.
+function prepararPiloto(cola, { autorId, revisorId, verificarOAuth, verificarLocal }) {
+  const { exigir } = require('./relevo.cjs');
+  const tarea = 'titan-gm5-c05-154';
+  exigir([autorId, revisorId].every(x => typeof x === 'string' && x.trim().length));
+  exigir(autorId !== revisorId && verificarOAuth !== verificarLocal);
+  exigir([verificarOAuth, verificarLocal].every(x => typeof x === 'function'));
+  const vigente = (verificar, esperado, canal) => {
+    const c = verificar();
+    exigir(c && c.id === esperado && c.canal === canal && c.revocado === false);
+    exigir(Number.isSafeInteger(c.caduca) && c.caduca > Date.now());
+    exigir(c.recurso === 'atlas-relevos' && c.scope === 'relevos' && c.tarea === tarea);
+    return { id: esperado };
+  };
+  const permisos = new Map([[autorId, { alias: 'muse', rol: 'autor', tareas: [tarea] }]]);
+  return {
+    servidorAutor: () => servidorRelevo(cola, () => vigente(verificarOAuth, autorId, 'oauth'), permisos),
+    revisarLocal(decision) {
+      vigente(verificarLocal, revisorId, 'local');
+      return cola.revisar(tarea, {
+        alias: 'codex', rol: 'revisor', tareas: [tarea], sujeto: revisorId,
+      }, decision);
+    },
+  };
+}
+module.exports = { servidorRelevo, prepararPiloto };

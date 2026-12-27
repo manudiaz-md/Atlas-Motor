@@ -28,3 +28,9 @@ Desde la raíz con dependencias ya disponibles, ejecutar node --test ia/pruebas/
 El operador usa crearPoliticas(clavesAutorizadas) con la lista privada revisada antes de abrir la cola GM5. Las barras y puntos solo se admiten en identificadores literales autorizados, con aleman idéntico. La política por defecto rechaza estas excepciones.
 
 get_task devuelve al autor titular activo su ficha y los últimos 20 eventos con notas. release_task recibe id y relevo, devuelve la tarea a libre y conserva la nota para el siguiente titular. Cada transición e historial se confirman juntos. task_updates recibe id y desde (cursor inicial 0), devuelve hasta 20 eventos sin notas y el siguiente cursor. Máximo 30 consultas por minuto por identidad e instancia de cola. No consume el cupo de otras operaciones. Las tareas anteriores al historial solo registran cambios posteriores.
+
+## Preparación de identidades sin activar
+
+prepararPiloto requiere dos identificadores distintos fijados por el operador y dos verificadores de confianza síncronos ligados a cada sesión. Los verificadores deben autenticar al solicitante y comprobar vigencia y revocación en origen en cada llamada. Nunca construirlos desde argumentos MCP. Se exige recurso atlas-relevos, scope exclusivo relevos, tarea titan-gm5-c05-154, caduca en milisegundos UTC y revocado false. El canal oauth solo obtiene el servidor autor. El canal local solo dispone de revisarLocal. No hay autenticador real conectado en esta rama.
+
+Antes de activar, aislar el recurso de taller y comprobar rechazo cruzado en ambos sentidos. Vincular una concesión nueva mediante emparejamiento presencial confirmado por el operador y un cliente local exclusivo distinto de stdio compartido. Revocar en origen para cortar acceso. No reutilizar la autorización titan. El cambio de servicio requiere despliegue separado.
