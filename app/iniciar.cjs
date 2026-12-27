@@ -516,7 +516,7 @@ function start(options = {}) {
           fs
             .readFileSync(path.join(__dirname, 'panel.html'), 'utf8')
             .replace('__SESSION__', key)
-            .replace('__MODO_FISICO__', agent ? 'disabled' : 'selected')
+            .replace('__MODO_FISICO__', agent ? 'disabled' : '')
             .replace(
               '__AGENT_LINK__',
               agent

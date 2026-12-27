@@ -207,7 +207,36 @@ async function enviar(route, body) {
   }
   return data;
 }
-const currentMode = () => (mode.value === 'demo' ? 'demo' : 'fisico');
+// La restauración automática de formularios no autoriza una conexión.
+function crearModoSesion(selector) {
+  let autorizado = false;
+  const desconectar = () => {
+    autorizado = false;
+    selector.value = 'demo';
+  };
+  function elegir(evento) {
+    autorizado =
+      evento?.isTrusted === true &&
+      selector.value === 'fisico' &&
+      Array.from(selector.options).some((o) => o.value === 'fisico' && !o.disabled);
+    if (!autorizado) desconectar();
+  }
+  desconectar();
+  return {
+    elegir,
+    desconectar,
+    actual: () => (autorizado && selector.value === 'fisico' ? 'fisico' : 'demo'),
+  };
+}
+const modoSesion = crearModoSesion(mode);
+const currentMode = modoSesion.actual;
+window.addEventListener('pageshow', (evento) => {
+  if (evento.persisted || mode.value !== currentMode()) {
+    modoSesion.desconectar();
+    byId('ensayo-ui').hidden = false;
+    resetView();
+  }
+});
 const actualizarFichaBanco = crearFichaBanco({
   node,
   button,
@@ -964,12 +993,13 @@ function resetView() {
   }
   dashboard();
 }
-mode.addEventListener('change', async () => {
+mode.addEventListener('change', async (evento) => {
   if (ensayoActivo()) {
-    mode.value = 'demo';
+    modoSesion.desconectar();
     byId('aviso-sesion').textContent = 'Detén o termina antes el ensayo simulado.';
     return;
   }
+  modoSesion.elegir(evento);
   byId('ensayo-ui').hidden = currentMode() !== 'demo';
   byId('aviso-sesion').textContent = '';
   resetView();
@@ -1014,7 +1044,7 @@ byId('cargar-ejemplo').addEventListener('click', async () => {
   const s = states.get('motor') || states.values().next().value;
   if (!s || busy) return;
   if (currentMode() !== 'demo') {
-    mode.value = 'demo';
+    modoSesion.desconectar();
     byId('aviso-sesion').textContent = '';
     byId('ensayo-ui').hidden = false;
     resetView();
@@ -1122,7 +1152,6 @@ let activeRead = null,
 const availableReads = () => [...states.values()].filter((s) => allowedInView(s, 'identificar'));
 function syncHeader() {
   const simulated = currentMode() === 'demo';
-  // Lo normal es el coche: solo se avisa cuando no lo es.
   byId('chip-modo').hidden = !simulated;
   byId('chip-modo').className = 'chip simulacion';
   byId('chip-modo').textContent = 'Simulación';
