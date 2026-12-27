@@ -127,7 +127,10 @@ function crearControlCodificacion({ byId, post, node, errText, confirmar }) {
   function carta(f) {
     const caja = node('div', null, 'opcion-coche'),
       etiqueta = filaOpcion();
-    etiqueta.append(node('strong', f.titulo));
+    etiqueta.append(
+      node('strong', f.tema ? f.titulo : 'Sin traducción verificada'),
+      node('small', 'BMW · ' + f.clave, 'muted'),
+    );
     if (f.ayuda) etiqueta.append(node('small', f.ayuda, 'muted'));
     if (f.editable && !lectura.soloConsulta && f.ajuste) return cartaAjuste(f, caja, etiqueta);
     if (f.editable && !lectura.soloConsulta) {
@@ -378,7 +381,7 @@ function crearControlCodificacion({ byId, post, node, errText, confirmar }) {
       const d = node('details', null, 'sub');
       d.open = !!q;
       d.append(
-        node('summary', 'Otras ' + resto.length + ' opciones, con su nombre de BMW'),
+        node('summary', 'Otras ' + resto.length + ' opciones sin traducción verificada'),
         ...resto.map(carta),
       );
       lista.append(d);

@@ -245,6 +245,22 @@ const { faultStatus, faultDescription, faultCode, faultFrequency, sortFaults } =
 function faultPill(status) {
   return node('span', status.label, 'chip' + (status.tone ? ' ' + status.tone : ''));
 }
+function anexoBMW(caja, f) {
+  const original = f?.texto ?? f?.aleman ?? f?.original ?? f?.F_ORT_TEXT;
+  if (
+    typeof original !== 'string' ||
+    !original.trim() ||
+    faultDescription(f).includes('Texto de BMW:')
+  )
+    return;
+  const detalle = node('details'),
+    texto = node('p');
+  detalle.append(node('summary', 'Texto original de BMW'), texto);
+  detalle.ontoggle = () => {
+    texto.textContent = detalle.open ? original : '';
+  };
+  caja.append(detalle);
+}
 function renderFaults(place, faults) {
   place.replaceChildren();
   if (!Array.isArray(faults)) {
@@ -272,6 +288,7 @@ function renderFaults(place, faults) {
       stat = node('td');
     const status = faultStatus(f);
     meaning.append(node('p', faultDescription(f)));
+    anexoBMW(meaning, f);
     if (f.esperableInmoOff === true)
       meaning.append(
         node('small', 'Compatible con el Inmo off declarado; se conserva como evidencia.', 'muted'),
@@ -1310,6 +1327,7 @@ function dashboard() {
       faultPill(status),
       node('p', faultDescription(fault)),
     );
+    anexoBMW(card, fault);
     if (fault.esperableInmoOff === true)
       card.append(
         node('small', 'Compatible con el Inmo off declarado; se conserva como evidencia.', 'muted'),

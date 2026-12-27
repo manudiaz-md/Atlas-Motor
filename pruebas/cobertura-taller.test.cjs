@@ -13,3 +13,13 @@ test('Cobertura distingue ausencia declarada, omisión, falta de respuesta y det
   a.equal(estado('ausente', null), 'No instalado según declaración');
   a.equal(estado('ausente', 'detectado'), 'Detectado por respuesta');
 });
+test('El español de taller mantiene intacta la referencia original y señala la incertidumbre', () => {
+  const { faultDescription } = require('../app/averias-taller.js');
+  const f = Object.freeze({ texto: 'Regensensor', tipo: 'kein Signal', codigo: '37' });
+  a.match(faultDescription(f), /Sensor de lluvia: sin señal/);
+  a.match(
+    faultDescription({ texto: 'Beispiel unbekannt' }),
+    /Sin traducción verificada.*Beispiel unbekannt/,
+  );
+  a.equal(f.texto, 'Regensensor');
+});

@@ -116,6 +116,16 @@ const funciones = Object.freeze({
   FH_TUEREN_HINTEN_TIPP_AUF: ['Ventanillas', 'Bajar las traseras con un toque'],
   FH_TUEREN_HINTEN_TIPP_ZU: ['Ventanillas', 'Subir las traseras con un toque'],
   FH_NACH_TUERE_AUF: ['Ventanillas', 'Que sigan funcionando al abrir la puerta'],
+  SENSOR_REGEN: [
+    'Limpiaparabrisas',
+    'Sensor de lluvia',
+    'Configuración del sensor de lluvia. La opción por sí sola no confirma que esté instalado.',
+  ],
+  WISCHERPOTI: [
+    'Limpiaparabrisas',
+    'Regulador del limpiaparabrisas',
+    'Se refiere al potenciómetro del mando. El efecto de cada posición depende de la variante.',
+  ],
   WISCHERINTERVALL: ['Limpiaparabrisas', 'Intervalo del limpiaparabrisas'],
   ANZAHL_NACHWISCHZYKLEN: ['Limpiaparabrisas', 'Pasadas después de echar agua'],
   SCHEINWERFERREINIGUNG: ['Limpiaparabrisas', 'Lavafaros'],

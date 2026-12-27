@@ -44,6 +44,12 @@
     [/k(?:ü|ue)hl(?:wasser|mittel)|\btkw\b/i, 'Temperatura del refrigerante'],
     [/raddrehzahl|drehzahlf(?:ü|ue)hler/i, 'Sensor de velocidad de rueda'],
     [/lenkwinkel/i, 'Sensor de ángulo de dirección'],
+    [/verdampfer(?:temperatur|f(?:ü|ue)hler)/i, 'Sensor de temperatura del evaporador'],
+    [/innenraumtemperatur/i, 'Temperatura interior'],
+    [/heizungsventil/i, 'Válvula de calefacción'],
+    [/regensensor/i, 'Sensor de lluvia'],
+    [/nebelschlussleuchte/i, 'Luz antiniebla trasera'],
+    [/r(?:ü|ue)ckfahrlicht/i, 'Luz de marcha atrás'],
     [/bremslicht/i, 'Luz de freno'],
     [/abblendlicht/i, 'Luz de cruce'],
     [/fernlicht/i, 'Luz de carretera'],
@@ -113,7 +119,8 @@
     if (!symptoms.length) {
       const original = asText(f?.texto ?? f?.aleman ?? f?.original ?? f?.F_ORT_TEXT).trim();
       return (
-        (part ? part + ': avería registrada.' : 'Avería sin traducir.') +
+        (part ? part + ': avería registrada. ' : '') +
+        'Sin traducción verificada del fallo.' +
         (original ? ' Texto de BMW: «' + original + '».' : '')
       );
     }
