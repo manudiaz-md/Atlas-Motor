@@ -316,10 +316,18 @@ function crearHerramientas({ motor, sesiones, biblioteca, operaciones, seguridad
     if(!verificacion.integra||verificacion.sha256!==r.copia.sha256||verificacion.clase!=='diagnóstico e identificación')fallar('No se pudo verificar la copia diagnóstica guardada.');
     return { verificacion, restaurable:false, origen: r.origen, tipoDeCopia: 'diagnóstico e identificación', copia: r.copia, incluyeCodificacion: false, incluyeFirmware: false };
   });
-  deArchivo('copias', 'read_coding', 'Lee una traza de codificación FSW_PSW ya exportada por NCS Expert e importada en la biblioteca.', obj({ archivo: ARCHIVO, modulo: MODULO }, ['archivo', 'modulo']), (a) => ({
-    ...analisis.leerTraza(leer(a.archivo), a.modulo),
-    notaCompleta: '«completa: false» indica que no está acreditado que la traza contenga todas las opciones del módulo: no la trates como copia íntegra.',
-  }));
+  const leerOpciones = ({archivo,modulo},solo) => {
+    const bytes=leer(archivo);
+    if(bytes.toString('utf8').trimStart().startsWith('{'))
+      return motor.codificacion.consultarCopia({sha256:archivo,modulo,bytes});
+    const traza=analisis.leerTraza(bytes,modulo);
+    return solo?{opciones:traza.opciones,nota:'Solo las opciones presentes en la traza.'}:{...traza,notaCompleta:'La traza no acredita una copia íntegra.'};
+  };
+  deArchivo('copias','read_coding','Lee una traza FSW o copia JSON nativa importada.',obj({archivo:ARCHIVO,modulo:MODULO},['archivo','modulo']),a=>leerOpciones(a,false));
+  herramienta('copias','read_backup_coding','Consulta local de una copia nativa de list_backups por SHA-256 del archivo, sin cable ni importación.',obj({sha256:txt('SHA-256 del archivo',{pattern:'^[a-f0-9]{64}$'}),modulo:MODULO},['sha256']),a=>{
+    if(Object.keys(a).some(k=>!['sha256','modulo'].includes(k)))fallar('Solo se admite SHA-256 y módulo.');
+    return motor.codificacion.consultarCopia({sha256:a.sha256,modulo:a.modulo});
+  });
   pendiente('copias', 'read_eeprom', 'TITÁN no lee EEPROM: no hay un procedimiento verificado.');
   herramienta('copias', 'list_backups', 'Copias guardadas por TITÁN y archivos de la biblioteca.', obj(), () => ({ copias: biblioteca.copias(), biblioteca: biblioteca.listar() }));
   herramienta('copias', 'verify_backup', 'Comprueba la huella de una copia o de un archivo de la biblioteca.', obj({ copia: txt('Ruta relativa de list_backups, o identificador de la biblioteca') }, ['copia']), (a) => {
@@ -387,10 +395,7 @@ function crearHerramientas({ motor, sesiones, biblioteca, operaciones, seguridad
   deArchivo('archivos', 'import_file', 'Importa un BIN, TRC u otro archivo de trabajo desde una carpeta permitida. El original queda protegido.', obj({ ruta: txt('Ruta o nombre dentro de biblioteca/entrada') }, ['ruta']), (a) => biblioteca.importar(a.ruta));
 
   // ---------- Codificación ----------
-  deArchivo('codificacion', 'get_coding_parameters', 'Opciones presentes en una traza, con traducción orientativa.', obj({ archivo: ARCHIVO, modulo: MODULO }, ['archivo', 'modulo']), (a) => ({
-    opciones: analisis.leerTraza(leer(a.archivo), a.modulo).opciones,
-    nota: 'Solo las opciones presentes en la traza. Para ver las del coche con sus alternativas usa read_car_coding.',
-  }));
+  deArchivo('codificacion','get_coding_parameters','Opciones de una traza FSW o copia JSON nativa importada.',obj({archivo:ARCHIVO,modulo:MODULO},['archivo','modulo']),a=>leerOpciones(a,true));
   const resumirFuncion = ({ clave, titulo, tema, ayuda, editable, valor, valorTexto, opciones, ajuste }) => ({ nombre: clave, titulo, tema, ayuda, editable, valor, valorTexto, ...(editable ? { opciones, ajuste } : {}) });
   const VALOR_COD = {
     description: '«id» de una de sus opciones. Si la opción trae «ajuste», también un número entero, o una lista de enteros si pide varios',

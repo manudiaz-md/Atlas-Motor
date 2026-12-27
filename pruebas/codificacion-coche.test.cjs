@@ -134,7 +134,7 @@ function montar(t, m) {
   const root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'titan-cod-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const store = makeStore({ root });
-  return { store, c: crearCodificacionCoche({ store, datos: datos(t), run: m.run }) };
+  return { root, store, c: crearCodificacionCoche({ store, datos: datos(t), run: m.run }) };
 }
 const opcion = (l, clave) => l.funciones.find((f) => f.clave === clave);
 
@@ -163,9 +163,21 @@ test('El valor de la ficha se lleva a los bits de su máscara', () => {
 
 test('Lee el módulo, explica sus opciones y guarda la copia una sola vez', async (t) => {
   const m = modulo(),
-    { c, store } = montar(t, m);
+    { c, store, root } = montar(t, m);
   const l = await c.leer({ modulo: 'luces' });
   assert.equal(l.ficha, 'LSZ.C34');
+  const huella = require('node:crypto')
+    .createHash('sha256')
+    .update(fs.readFileSync(path.join(root, l.copia)))
+    .digest('hex');
+  const antes = m.pedidos.length;
+  const local = c.consultarCopia({ sha256: huella });
+  assert.equal(m.pedidos.length, antes);
+  assert.equal(local.variante, l.ficha);
+  assert.deepEqual(
+    local.opciones.map((x) => [x.nombre, x.valor]),
+    l.funciones.map((x) => [x.clave, x.valor]),
+  );
   assert.equal(opcion(l, 'LUZ_DIA').valor, 'nicht_aktiv');
   assert.equal(opcion(l, 'TIEMPO').valor, '3_sec');
   assert.equal(opcion(l, 'EINKLEMMSCHUTZ').editable, false);
@@ -288,3 +300,152 @@ test('Luces C28 explica solo consulta y C34 conserva opciones sin escribir', asy
     assert.deepEqual(m.grabados, []);
   }
 });
+
+for (const [modulo, ficha] of Object.entries({
+  confort: 'GM5.C05',
+  luces: 'LSZ.C28',
+  clima: 'IHK_E46.C14',
+  cuadro: 'KMB_E46.C05',
+})) {
+  test('MCP copia ' + ficha + ' sin cable ni importación implícita', async (t) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mcp-copia-'));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    const dir = datos(t);
+    if (ficha !== 'LSZ.C28') fs.copyFileSync(path.join(dir, 'LSZ.C28'), path.join(dir, ficha));
+    const store = makeStore({ root });
+    let llamadas = 0;
+    const negar = () => {
+      llamadas++;
+      throw Error('Cable prohibido');
+    };
+    const codificacion = crearCodificacionCoche({ store, datos: dir, run: negar, runGrupo: negar });
+    const biblioteca = require('../ia/src/biblioteca.cjs').crearBiblioteca({
+      env: { TITAN_DATOS: root },
+    });
+    const mudo = () => new Proxy(() => [], { get: () => mudo() });
+    const motor = mudo();
+    const lista = require('../ia/src/herramientas.cjs').crearHerramientas({
+      motor: new Proxy(motor, { get: (_, k) => (k === 'codificacion' ? codificacion : mudo()) }),
+      biblioteca,
+      sesiones: mudo(),
+      operaciones: mudo(),
+      seguridad: mudo(),
+    });
+    const usar = async (n, a) => lista.find((h) => h.name === n).run(a, {});
+    const registro = {
+      modulo,
+      ficha,
+      origen: 'REAL',
+      identidad: { ID_COD_INDEX: ficha.slice(-2), privado: 'NO_DIVULGAR' },
+      bloques: [0, 1].map((bloque) => ({ bloque, direccion: 0, datos: '00000104' })),
+    };
+    const copia = store.guardarCodificacion(registro),
+      sha256 = copia.sha256;
+    const file = path.join(root, copia.archivo),
+      bytes = fs.readFileSync(file);
+    const args = { archivo: sha256, modulo };
+    for (const n of ['read_coding', 'get_coding_parameters'])
+      await assert.rejects(usar(n, args), /desconocido/);
+    const leer = () => usar('read_backup_coding', { sha256 });
+    const capturar = async (fn) => {
+      try {
+        return await fn();
+      } catch (e) {
+        return e.message;
+      }
+    };
+    const inventario = await usar('list_backups', {});
+    assert.ok(inventario.copias.some((x) => x.sha256 === sha256 && x.integra));
+    const primera = await capturar(leer);
+    assert.equal(biblioteca.listar().length, 0);
+    biblioteca.guardar(bytes, 'copia.json');
+    const resultados = await Promise.all(
+      ['read_coding', 'get_coding_parameters'].map((n) => capturar(() => usar(n, args))),
+    );
+    assert.deepEqual(
+      resultados.map((r) => r.variante || r),
+      [ficha, ficha],
+    );
+    assert.equal(primera.sha256, sha256);
+    assert.equal(primera.origen, 'APORTADO');
+    assert.ok(primera.opciones.some((o) => o.nombre === 'LUZ_DIA'));
+    assert.ok(!JSON.stringify(primera).includes('NO_DIVULGAR'));
+    for (const r of resultados) assert.deepEqual(r.opciones, primera.opciones);
+    const otro = structuredClone(registro);
+    otro.origen = 'SIMULADO';
+    otro.bloques[0].datos = '10000104';
+    const sim = await usar('read_backup_coding', {
+      sha256: store.guardarCodificacion(otro).sha256,
+    });
+    assert.equal(sim.origen, 'SIMULADO');
+    assert.deepEqual(
+      sim.opciones.filter((x, i) => x.valor !== primera.opciones[i].valor).map((x) => x.nombre),
+      ['LUZ_DIA'],
+    );
+    await assert.rejects(usar('read_backup_coding', { sha256, modulo: '../' }));
+    const incompleta = store.guardarCodificacion({
+      ...registro,
+      bloques: registro.bloques.slice(1),
+    });
+    await assert.rejects(usar('read_backup_coding', { sha256: incompleta.sha256 }), /incompletos/);
+    if (process.env.TITAN_PRUEBA_MCP_LOCAL === '1') {
+      const { crearServidorMcp } = require('../ia/src/mcp.cjs');
+      const { Client } = require('@modelcontextprotocol/sdk/client/index.js');
+      const { InMemoryTransport } = require('@modelcontextprotocol/sdk/inMemory.js');
+      const [a, b] = InMemoryTransport.createLinkedPair();
+      const servicio = require('../ia/src/servicio.cjs').crearServicio({
+        env: { TITAN_DATOS: root, TITAN_IA_DIR: path.join(root, 'ia-ficticia') },
+        opcionesMotor: {
+          runCodificacion: negar,
+          runGrupo: negar,
+          runCatalog: negar,
+          runTrabajo: negar,
+        },
+      });
+      servicio.motor.codificacion = codificacion;
+      const invocar = (nombre, input) =>
+        servicio.invocar(nombre, input, { nombre: 'local', lecturaReal: false, preparar: false });
+      await assert.rejects(invocar('read_backup_coding', { sha256, ruta: '../' }));
+      const server = crearServidorMcp({ listar: () => servicio.herramientas, invocar });
+      const cliente = new Client({ name: 'prueba-local', version: '1' });
+      try {
+        await server.connect(a);
+        await cliente.connect(b);
+        const tools = (await cliente.listTools()).tools;
+        assert.ok(tools.some((x) => x.name === 'read_backup_coding'));
+        for (const name of ['read_backup_coding', 'read_coding', 'get_coding_parameters']) {
+          const r = await cliente.callTool({
+            name,
+            arguments: name === 'read_backup_coding' ? { sha256 } : args,
+          });
+          assert.equal(r.isError, undefined, r.content[0].text.slice(0, 120));
+          assert.deepEqual(r.structuredContent.opciones, primera.opciones);
+        }
+      } finally {
+        await cliente.close();
+        await server.close();
+      }
+    }
+    assert.notDeepEqual(sim.opciones, (await leer()).opciones);
+    assert.deepEqual(await leer(), primera);
+    assert.deepEqual(fs.readFileSync(file), bytes);
+    for (const id of ['../', '0'.repeat(64), (sha256[0] === '0' ? '1' : '0') + sha256.slice(1)])
+      await assert.rejects(usar('read_backup_coding', { sha256: id }));
+    const traza = biblioteca.guardar(Buffer.from('LUZ_DIA\n    aktiv\n'), 'ejemplo.trc');
+    for (const nombre of ['read_coding', 'get_coding_parameters']) {
+      const r = await usar(nombre, { archivo: traza.id, modulo });
+      assert.equal(r.opciones[0].valor, 'aktiv');
+    }
+    const mala = store.guardarCodificacion({ ...registro, ficha: 'LSZ.C99' });
+    await assert.rejects(usar('read_backup_coding', { sha256: mala.sha256 }));
+    const roto = Buffer.from(bytes.toString().replace('00000104', '10000104'));
+    fs.writeFileSync(file, roto);
+    await assert.rejects(leer());
+    await assert.rejects(
+      usar('read_backup_coding', {
+        sha256: require('crypto').createHash('sha256').update(roto).digest('hex'),
+      }),
+    );
+    assert.equal(llamadas, 0);
+  });
+}

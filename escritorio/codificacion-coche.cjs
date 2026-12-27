@@ -1355,6 +1355,95 @@ function crearCodificacionCoche({
   }
   /* Volver a una copia: mismos bloques y mismo módulo físico, byte por byte. Kilómetros, bastidor y
      contadores se quedan como están ahora. */
+  function consultarCopia({ sha256, modulo, bytes }) {
+    if (typeof sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(sha256))
+      rechazar('SHA-256 no válido.');
+    const fuente = bytes ? 'biblioteca' : 'copia';
+    if (modulo !== undefined) moduloValido(modulo);
+    if (!bytes) {
+      for (const id of modulo ? [modulo] : Object.keys(MODULOS)) {
+        bytes = store.buscarCodificacion(id, sha256);
+        if (bytes) {
+          modulo = id;
+          break;
+        }
+      }
+      if (!bytes) rechazar('Copia de codificación desconocida o modificada.', 404);
+    }
+    let c;
+    try {
+      if (require('node:crypto').createHash('sha256').update(bytes).digest('hex') !== sha256)
+        throw Error();
+      c = store.validarCodificacion(bytes);
+      if (
+        c.modulo !== modulo ||
+        c.reparacion ||
+        typeof c.fecha !== 'string' ||
+        new Date(c.fecha).toISOString() !== c.fecha
+      )
+        throw Error();
+    } catch {
+      rechazar('Copia de codificación dañada o incompatible.');
+    }
+    const indice = indiceDe(c.identidad ?? {});
+    const def = moduloValido(modulo).fichas.find(
+      (x) => x.vale(indice) && x.familia + '.C' + indice === c.ficha,
+    );
+    if (!def) rechazar('Variante de codificación sin soporte.');
+    let ficha;
+    try {
+      ficha = abrir().ficha(def.familia, indice);
+    } catch {
+      rechazar('DATEN exacto no disponible.');
+    }
+    if (!ficha || ficha.archivo.toUpperCase() !== c.ficha) rechazar('Falta la ficha DATEN exacta.');
+    if (ficha.estructura === 'WORDMSB') ficha = fichaCuadro(ficha);
+    const zonas = zonasUtiles(ficha);
+    if (!zonas.length || !Array.isArray(c.bloques) || zonas.length !== c.bloques.length)
+      rechazar('Bloques incompletos.');
+    const vistas = zonas.map((z) => {
+      const b = c.bloques.find((b) => b?.bloque === z.bloque && b?.direccion === z.direccion);
+      if (
+        typeof b?.datos !== 'string' ||
+        b.datos.length !== 2 * z.longitud ||
+        !/^[a-f0-9]+$/i.test(b.datos)
+      )
+        rechazar('Bloque incompatible.');
+      return { ...z, datos: Buffer.from(b.datos, 'hex') };
+    });
+    const opciones = explicar(ficha, vistas, 'Solo consulta')
+      .filter(
+        (f) =>
+          !INTOCABLE.test(f.clave) &&
+          !/VIN|FGNR|FAHRGEST|KM_STAND|KILOMETER|ODOM|SCHLUESSEL|KEY_|PASSW|PIN_|ISN|EWS|K_ZAHL|WEGSTRECK|KMSTAND|LAUFLEIST|TACHOSTAND|SCHLUSSEL|SCHLUES|KILOM|BASIS_KM|KM_WERT/i.test(
+            f.clave,
+          ),
+      )
+      .map(({ clave: nombre, titulo, valor, valorTexto }) => ({
+        nombre,
+        titulo,
+        valor,
+        valorTexto,
+        editable: false,
+      }));
+    const declarado = ['REAL', 'SIMULADO', 'APORTADO'].includes(c.origen) ? c.origen : null;
+    return {
+      formato: c.formato,
+      modulo,
+      variante: c.ficha,
+      fecha: c.fecha,
+      sha256,
+      huella: JSON.parse(bytes.toString('utf8')).huella,
+      integra: true,
+      fuente,
+      operacion: 'CONSULTA_LOCAL',
+      origen: declarado === 'SIMULADO' ? 'SIMULADO' : 'APORTADO',
+      origenDeclarado: declarado,
+      verificacionFisica: false,
+      restaurable: false,
+      opciones,
+    };
+  }
   function prepararCopia({ modulo, copia }) {
     const l = lecturaVigente(modulo),
       c = copiasDe(modulo).find((x) => x.archivo === copia);
@@ -1646,6 +1735,7 @@ function crearCodificacionCoche({
     copias,
     preparar,
     prepararCopia,
+    consultarCopia,
     grabar,
   };
 }

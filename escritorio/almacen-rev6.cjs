@@ -324,10 +324,36 @@ function makeStore({ root = pathRoot, clock = Date.now } = {}) {
   function leerCodificacion(archivo) {
     if (typeof archivo !== 'string' || !archivo.startsWith('copias/' + CARPETA_COD + '/'))
       throw Error('Copia de codificación no válida.');
-    const { huella, ...cuerpo } = JSON.parse(fs.readFileSync(artifact(archivo), 'utf8'));
+    return validarCodificacion(fs.readFileSync(artifact(archivo)));
+  }
+  function validarCodificacion(bytes) {
+    const { huella, ...cuerpo } = JSON.parse(bytes.toString('utf8'));
     if (cuerpo.formato !== 'titan-codificacion/1' || sha(JSON.stringify(cuerpo)) !== huella)
       throw Error('La copia de codificación está dañada.');
     return cuerpo;
+  }
+  function buscarCodificacion(modulo, hash) {
+    const partes = ['copias', CARPETA_COD, moduleName(modulo)];
+    let nombres;
+    try {
+      nombres = fs.readdirSync(folder(partes));
+    } catch (e) {
+      if (e.code === 'ENOENT') return null;
+      throw Error('Carpeta de copias no válida.');
+    }
+    for (const nombre of nombres) {
+      if (!nombre.endsWith('.json')) continue;
+      let bytes;
+      try {
+        const ruta = artifact([...partes, nombre].join('/'));
+        if (fs.lstatSync(ruta).nlink !== 1) continue;
+        bytes = fs.readFileSync(ruta);
+      } catch {
+        continue;
+      }
+      if (sha(bytes) === hash) return bytes;
+    }
+    return null;
   }
   function codificacionesGuardadas(modulo) {
     const parts = ['copias', CARPETA_COD, moduleName(modulo)];
@@ -696,6 +722,8 @@ function makeStore({ root = pathRoot, clock = Date.now } = {}) {
     guardarCodificacion,
     leerCodificacion,
     codificacionesGuardadas,
+    validarCodificacion,
+    buscarCodificacion,
     guardarAverias,
     verificarAverias,
     guardarCSV,
