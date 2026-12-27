@@ -10,7 +10,7 @@ function crearControlMapas({
   confirmar,
   tarea,
   clave,
-  modo,
+  modo: modoTaller,
 }) {
   const G = globalThis.titanGrafica;
   const $ = (id) => byId('mapas-' + id);
@@ -161,11 +161,11 @@ function crearControlMapas({
     if (s) await abrir(s.sesion);
   }
   async function leer() {
-    if (modo?.() !== 'fisico')
+    if (modoTaller?.() !== 'fisico')
       return decir('En simulación no se lee la centralita. Elige Coche real en la cabecera.');
     const familia = $('familia').value,
       completo = $('alcance').value === 'completo';
-    const r = await hacer(() => post('/mapas/leer', { familia, completo, modo: modo() }));
+    const r = await hacer(() => post('/mapas/leer', { familia, completo, modo: modoTaller() }));
     if (r) await seguirLectura();
   }
   async function seguirLectura() {

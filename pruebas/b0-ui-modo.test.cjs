@@ -35,3 +35,7 @@ test('Modo de sesión explícito, recarga, transiciones y agente restringido', (
   s.options[0].disabled = true;
   assert.equal(crear(s, storage).actual(), 'demo');
 });
+
+test('Los controladores del panel y mapas se pueden cargar en el navegador', () => {
+  for (const nombre of ['rev6-ui.js', 'mapas-ui.js']) new vm.Script(leer(nombre));
+});
