@@ -1,0 +1,24 @@
+# Relevos locales · atlas.relevo/1
+
+Piloto desconectado de producción. Requiere Node 22.13 o posterior con node:sqlite y el SDK de ia. No expone puertos ni se registra en el catálogo del taller.
+
+## Autoridad
+
+El operador reserva una carpeta local privada con permisos del sistema para su cuenta, fuera del repositorio y de las carpetas compartidas. abrirCola recibe su ruta canónica y un mapa de políticas de datos por tipo. La única base es relevos.sqlite. Las transiciones usan actualizaciones condicionales de SQLite y sincronización FULL. El ID de tarea no se convierte en ruta.
+
+servidorRelevo recibe la cola, una función local que resuelve el cliente autenticado y vigente en cada petición, y un Map privado de ID de cliente a {alias, rol, tareas}. Cada alias debe ser único. No compartir clientes. El servicio actual autentica OAuth por cliente y revisa revocación en ia/src/oauth.cjs y servicio.cjs. No se ha acreditado una identidad independiente para cada participante. No activar hasta comprobar dos IDs distintos con el operador, sesiones ligadas al cliente, caducidad y revocación. No conceder al piloto el catálogo general del taller.
+
+## Recorrido
+
+1. El operador crea una tarea local con ID estable, versión, tipo, criterio y entradas aprobadas. Los filtros son defensa adicional. No introducir secretos ni datos del coche. Nunca se aceptan rutas de artefactos ni archivos adjuntos.
+2. list_tasks sin argumentos enumera solo las tareas asignadas. Con id consulta sus entradas. claim_task reclama una tarea libre para un autor. Otro cliente no puede reclamarla ni entregar con el mismo alias.
+3. submit_proposal recibe id y entrega con propuesta estructurada, pruebas declaradas (comando, prueba, resultado PASS, FAIL o PENDIENTE) y relevo. Son texto y datos inertes. No se ejecutan ni se consideran verificados. El titular queda como atribución histórica al entregar.
+4. El revisor local consulta cola.revisar(id, revisor) y registra su decisión con el tercer argumento {estado, motivo}. El estado final es aceptada o rechazada. get_review permite consultar la decisión. Aceptar no aplica cambios. Solo el propietario decide integración, publicación e instalación.
+
+No hay vencimiento automático de reclamos. Tras un reinicio se respeta el titular. Una nueva ronda requiere nueva tarea. Para Atlas o Agente FV se registra una política de validación distinta y se mantiene la interfaz. La propuesta es el cambio estructurado, nunca un parche ejecutable.
+
+## Piloto GM5.C05
+
+Usar cola.crear(piloto(entradas)) únicamente tras la revisión local de las 154 parejas clave y aleman. ID titan-gm5-c05-154. Entrega con cada pareja original una sola vez y campos espanol, fuente y confianza. Si falta evidencia, usar Sin traducción verificada y pendiente. No inferir significados de índices wert_N. El revisor debe verificar fuentes y traducciones. La lista real no se incluye. Las 154 entradas de prueba son inventadas.
+
+Desde la raíz con dependencias ya disponibles, ejecutar node --test ia/pruebas/relevo.test.cjs. Las pruebas usan SQLite temporal, dos conexiones y transportes MCP en memoria. No necesitan cuentas ni conexión al vehículo.
