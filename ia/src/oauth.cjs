@@ -36,7 +36,7 @@ function redireccionValida(texto) {
   }
 }
 
-function crearOauth(dirIa, { seguridad, registro, clock = Date.now } = {}) {
+function crearOauth(dirIa, { seguridad, registro, origenRelevos, clock = Date.now } = {}) {
   const fDatos = path.join(dirIa, 'oauth.json');
   const fPublico = path.join(dirIa, 'publico.json');
   const datos = () => leerJson(fDatos, { apps: {}, tokens: {} });
@@ -47,7 +47,9 @@ function crearOauth(dirIa, { seguridad, registro, clock = Date.now } = {}) {
     throw Object.assign(new ErrorTitan(texto, codigo, estado), { oauth: true });
   };
 
-  const direccion = () => leerJson(fPublico, null)?.url ?? null;
+  const scope = origenRelevos ? 'relevos' : 'titan';
+  const prefijo = origenRelevos ? '/relevos' : '';
+  const direccion = origenRelevos ? () => origenRelevos() + prefijo : () => leerJson(fPublico, null)?.url ?? null;
   function definirDireccion(texto) {
     escribirJson(fPublico, { url: texto ? validarDireccion(texto) : null });
     registro?.anotar({ tipo: 'direccion_publica', estado: texto ? 'definida' : 'retirada' });
@@ -57,9 +59,9 @@ function crearOauth(dirIa, { seguridad, registro, clock = Date.now } = {}) {
   const metadatosRecurso = () => ({
     resource: recurso(),
     authorization_servers: [direccion()],
-    scopes_supported: ['titan'],
+    scopes_supported: [scope],
     bearer_methods_supported: ['header'],
-    resource_name: 'TITÁN',
+    resource_name: origenRelevos ? 'Relevos GM5' : 'TITÁN',
   });
   const metadatosServidor = () => ({
     issuer: direccion(),
@@ -70,13 +72,14 @@ function crearOauth(dirIa, { seguridad, registro, clock = Date.now } = {}) {
     grant_types_supported: ['authorization_code', 'refresh_token'],
     code_challenge_methods_supported: ['S256'],
     token_endpoint_auth_methods_supported: ['none'],
-    scopes_supported: ['titan'],
+    scopes_supported: [scope],
     authorization_response_iss_parameter_supported: true,
   });
   const reto = () =>
-    'Bearer resource_metadata="' + direccion() + '/.well-known/oauth-protected-resource/mcp", scope="titan"';
+    'Bearer resource_metadata="' + (origenRelevos ? origenRelevos() : direccion()) + '/.well-known/oauth-protected-resource' + prefijo + '/mcp", scope="' + scope + '"';
 
   function registrar(b) {
+    if (b?.scope != null && b.scope !== scope && b.scope !== '') errorOauth('invalid_scope', 'Ámbito no permitido.');
     const uris = b?.redirect_uris;
     if (!Array.isArray(uris) || !uris.length || uris.length > 5 || !uris.every((u) => typeof u === 'string' && u.length < 500 && redireccionValida(u)))
       errorOauth('invalid_redirect_uri', 'Direcciones de retorno no válidas.');
@@ -96,7 +99,7 @@ function crearOauth(dirIa, { seguridad, registro, clock = Date.now } = {}) {
       grant_types: ['authorization_code', 'refresh_token'],
       response_types: ['code'],
       token_endpoint_auth_method: 'none',
-      scope: 'titan',
+      scope,
     };
   }
 
@@ -108,6 +111,10 @@ function crearOauth(dirIa, { seguridad, registro, clock = Date.now } = {}) {
 
   /* Devuelve { pagina } o { ir }. Sin cliente y retorno válidos nunca se redirige. */
   function autorizar(q) {
+    if (q.getAll('scope').length > 1 || q.getAll('resource').length > 1 ||
+        (q.get('scope') && q.get('scope') !== scope) ||
+        (origenRelevos && (q.get('scope') !== scope || q.get('resource') !== recurso())))
+      errorOauth('invalid_scope', 'Confirma el ámbito y el recurso exactos.');
     const app = datos().apps[q.get('client_id')];
     const uri = q.get('redirect_uri');
     if (!app || !app.uris.includes(uri)) errorOauth('invalid_request', 'Aplicación o dirección de retorno desconocida.');
@@ -122,7 +129,7 @@ function crearOauth(dirIa, { seguridad, registro, clock = Date.now } = {}) {
     const clave = Array.from({ length: 6 }, () => LETRAS[randomInt(LETRAS.length)]).join('');
     esperas.set(id, { ...e, id, clave, app: q.get('client_id'), nombre: app.nombre, reto: q.get('code_challenge'), creada: clock(), estado: 'pendiente' });
     registro?.anotar({ tipo: 'conexion_solicitada', cliente: app.nombre });
-    return { ir: '/oauth/espera?id=' + id };
+    return { ir: prefijo + '/oauth/espera?id=' + id };
   }
 
   function espera(id) {
@@ -133,6 +140,7 @@ function crearOauth(dirIa, { seguridad, registro, clock = Date.now } = {}) {
         pagina:
           '<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="3"><title>Conectar con TITÁN</title>' +
           '<h1>Conectar «' + html(e.nombre) + '» con TITÁN</h1><p>En el PC de TITÁN, abre <b>Centro de control IA</b> y aprueba la conexión con este código:</p>' +
+          (origenRelevos ? '<p>Solo autor de traducciones GM5.C05. Sin acceso al taller.</p>' : '') +
           '<h2>' + e.clave + '</h2><p>No escribas tu PIN en esta página ni en la IA. Esta ventana continuará sola.</p></html>',
       };
     esperas.delete(id);
@@ -175,12 +183,14 @@ function crearOauth(dirIa, { seguridad, registro, clock = Date.now } = {}) {
     d.tokens[sha256(refresco)] = { tipo: 'refresco', cliente, app, caduca: clock() + REFRESCO_MS };
     for (const [h, t] of Object.entries(d.tokens)) if (t.caduca < clock()) delete d.tokens[h];
     guardar(d);
-    return { access_token: acceso, token_type: 'Bearer', expires_in: ACCESO_MS / 1000, refresh_token: refresco, scope: 'titan' };
+    return { access_token: acceso, token_type: 'Bearer', expires_in: ACCESO_MS / 1000, refresh_token: refresco, scope };
   }
   const vigente = (id) => seguridad.listarClientes().find((c) => c.id === id && !c.revocado) ?? null;
 
   function token(p) {
     if (p.get('resource') && p.get('resource') !== recurso()) errorOauth('invalid_target', 'Recurso desconocido.');
+    if (p.getAll('resource').length > 1 || p.getAll('scope').length > 1 ||
+        (p.has('scope') && p.get('scope') !== scope)) errorOauth('invalid_scope', 'Ámbito no permitido.');
     const d = datos();
     if (p.get('grant_type') === 'authorization_code') {
       const h = sha256(p.get('code') ?? '');

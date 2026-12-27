@@ -112,12 +112,15 @@ function pintarRemoto(r) {
         no = el('button', 'Rechazar', 'gris');
       const resolver = (aprobar) =>
         intentar(async () => {
-          await api('remoto/resolver', { id: p.id, aprobar, clave: codigo.value, pin: pin.value, lecturaReal: leer.checked, preparar: preparar.checked });
+          await api('remoto/resolver', { id: p.id, ...(p.relevos ? { scope: 'relevos' } : {}), aprobar, clave: codigo.value, pin: pin.value, lecturaReal: leer.checked, preparar: preparar.checked });
           await refrescar();
         });
       si.onclick = resolver(true);
       no.onclick = resolver(false);
-      d.append(codigo, pin, l1, l2, si, no);
+      if (p.relevos) {
+        si.textContent = 'Autorizar solo relevos GM5.C05';
+        d.append(el('strong', 'Solo autor de traducciones. Sin acceso al taller.'), codigo, pin, si, no);
+      } else d.append(codigo, pin, l1, l2, si, no);
       return d;
     }),
   );

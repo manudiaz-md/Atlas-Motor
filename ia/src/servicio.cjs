@@ -86,6 +86,11 @@ function crearServicio({ env = process.env, puerto = Number(env.TITAN_IA_PUERTO 
   const registro = crearRegistro(dir.ia);
   const seguridad = crearSeguridad(dir.ia, { registro });
   const oauth = crearOauth(dir.ia, { seguridad, registro });
+  if (env.TITAN_RELEVOS_DIR && fs.realpathSync(env.TITAN_RELEVOS_DIR).toLowerCase() === fs.realpathSync(dir.ia).toLowerCase())
+    throw Error('El directorio de relevos debe ser independiente.');
+  const piloto = env.TITAN_RELEVOS_DIR
+    ? require('./relevo-acceso.cjs').abrirAcceso(env.TITAN_RELEVOS_DIR, seguridad, oauth.direccion)
+    : null;
   const motor = crearMotor({ env, ...opcionesMotor });
   const biblioteca = crearBiblioteca({ env });
   const operaciones = crearOperaciones({ registro });
@@ -155,20 +160,28 @@ function crearServicio({ env = process.env, puerto = Number(env.TITAN_IA_PUERTO 
       const base = oauth.direccion();
       if (!base || req.headers.host !== new URL(base).host) return send(403, { error: 'Host no permitido.' });
       const u = new URL(req.url, base);
-      const ruta = req.method + ' ' + u.pathname;
-      if (/^GET \/\.well-known\/oauth-protected-resource(\/mcp)?$/.test(ruta)) return send(200, oauth.metadatosRecurso());
-      if (ruta === 'GET /.well-known/oauth-authorization-server') return send(200, oauth.metadatosServidor());
-      if (ruta === 'POST /oauth/registrar') return send(201, oauth.registrar(await cuerpo(req)));
-      if (ruta === 'POST /oauth/token') return send(200, oauth.token(await cuerpo(req, (t) => new URLSearchParams(t)).then((p) => (p instanceof URLSearchParams ? p : new URLSearchParams()))));
+      const separado = piloto && u.pathname.startsWith('/relevos/');
+      const auth = separado ? piloto.oauth : oauth;
+      if (piloto && req.method === 'GET') {
+        if (u.pathname === '/.well-known/oauth-protected-resource/relevos/mcp')
+          return send(200, piloto.oauth.metadatosRecurso());
+        if (u.pathname === '/.well-known/oauth-authorization-server/relevos')
+          return send(200, piloto.oauth.metadatosServidor());
+      }
+      const ruta = req.method + ' ' + (separado ? u.pathname.slice(8) : u.pathname);
+      if (/^GET \/\.well-known\/oauth-protected-resource(\/mcp)?$/.test(ruta)) return send(200, auth.metadatosRecurso());
+      if (ruta === 'GET /.well-known/oauth-authorization-server') return send(200, auth.metadatosServidor());
+      if (ruta === 'POST /oauth/registrar') return send(201, auth.registrar(await cuerpo(req)));
+      if (ruta === 'POST /oauth/token') return send(200, auth.token(await cuerpo(req, (t) => new URLSearchParams(t)).then((p) => (p instanceof URLSearchParams ? p : new URLSearchParams()))));
       if (ruta === 'GET /oauth/autorizar' || ruta === 'GET /oauth/espera') {
-        const r = ruta.endsWith('espera') ? oauth.espera(u.searchParams.get('id')) : oauth.autorizar(u.searchParams);
+        const r = ruta.endsWith('espera') ? auth.espera(u.searchParams.get('id')) : auth.autorizar(u.searchParams);
         return r.ir ? send(302, '', 'text/html; charset=utf-8', { Location: r.ir }) : send(200, r.pagina, 'text/html; charset=utf-8');
       }
-      if (u.pathname === '/mcp') {
-        const cliente = oauth.autenticar(req.headers.authorization);
-        if (!cliente) return send(401, { error: 'Conecta esta IA con TITÁN.' }, undefined, { 'WWW-Authenticate': oauth.reto() });
-        conexiones.set(cliente.id, { nombre: cliente.nombre, ultima: new Date().toISOString() });
-        return await atenderMcp(req, res, cliente, req.method === 'POST' ? await cuerpo(req) : undefined);
+      if (u.pathname === '/mcp' || (separado && u.pathname === '/relevos/mcp')) {
+        const cliente = auth.autenticar(req.headers.authorization);
+        if (!cliente) return send(401, { error: 'Conecta esta IA con TITÁN.' }, undefined, { 'WWW-Authenticate': auth.reto() });
+        if (!separado) conexiones.set(cliente.id, { nombre: cliente.nombre, ultima: new Date().toISOString() });
+        return await atenderMcp(req, res, cliente, req.method === 'POST' ? await cuerpo(req) : undefined, !!separado);
       }
       return send(404, { error: 'No existe.' });
     } catch (e) {
@@ -188,19 +201,19 @@ function crearServicio({ env = process.env, puerto = Number(env.TITAN_IA_PUERTO 
     await new Promise((ok) => publico.close(ok));
   };
 
-  async function atenderMcp(req, res, cliente, body) {
+  async function atenderMcp(req, res, cliente, body, separado = false) {
     // El SDK de MCP se carga solo al atender una sesión MCP: la API REST y las pruebas no lo necesitan.
     const { StreamableHTTPServerTransport } = require('@modelcontextprotocol/sdk/server/streamableHttp.js');
     const { isInitializeRequest } = require('@modelcontextprotocol/sdk/types.js');
     const id = req.headers['mcp-session-id'];
     let s = id ? mcpSesiones.get(id) : null;
-    if (s && s.cliente !== cliente.id) fallar('La sesión pertenece a otro cliente.', 'permiso', 403);
+    if (s && (s.cliente !== cliente.id || s.separado !== separado)) fallar('La sesión pertenece a otro cliente.', 'permiso', 403);
     if (!s) {
       // Las apps sencillas (móvil, radio) no siguen sesiones ni flujos: cada petición recibe un JSON.
       const sencillo = req.method === 'POST' && !id && !/text\/event-stream/.test(req.headers.accept ?? '');
       if (!sencillo && (req.method !== 'POST' || !isInitializeRequest(body)))
         fallar('Sesión MCP desconocida.', 'sesion', id ? 404 : 400);
-      if (mcpSesiones.size >= 32) fallar('Demasiadas sesiones MCP abiertas.', 'sesion', 429);
+      if ([...mcpSesiones.values()].filter(x => x.separado === separado).length >= (separado ? 4 : 32)) fallar('Demasiadas sesiones MCP abiertas.', 'sesion', 429);
       if (sencillo) {
         req.headers.accept = 'application/json, text/event-stream';
         for (let i = req.rawHeaders.length - 2; i >= 0; i -= 2)
@@ -212,12 +225,12 @@ function crearServicio({ env = process.env, puerto = Number(env.TITAN_IA_PUERTO 
           ? { sessionIdGenerator: undefined, enableJsonResponse: true }
           : {
               sessionIdGenerator: () => randomUUID(),
-              onsessioninitialized: (sid) => mcpSesiones.set(sid, { transport, cliente: cliente.id }),
+              onsessioninitialized: (sid) => mcpSesiones.set(sid, { transport, cliente: cliente.id, separado }),
             },
       );
       if (sencillo) res.on('close', () => void transport.close());
       transport.onclose = () => transport.sessionId && mcpSesiones.delete(transport.sessionId);
-      const server = crearServidorMcp({
+      const server = separado ? piloto.servidor(cliente.id) : crearServidorMcp({
         listar: async () => herramientas,
         // La revocación se comprueba en cada llamada.
         invocar: (n, a) => {
@@ -241,12 +254,12 @@ function crearServicio({ env = process.env, puerto = Number(env.TITAN_IA_PUERTO 
   async function estadoCentro() {
     return {
       ...estadoServicio(),
-      clientes: seguridad.listarClientes(),
+      clientes: [...seguridad.listarClientes(), ...(piloto?.clientes() ?? [])],
       conexiones: [...conexiones.values()],
       herramientas: herramientas.map((h) => ({ nombre: h.name, grupo: h.grupo, disponible: h.disponible !== false, motivo: h.motivo })),
       operaciones: operaciones.listar().slice(-20).reverse(),
       solicitudes: seguridad.listarSolicitudes().reverse(),
-      remoto: { direccion: oauth.direccion(), puerto: publico.address()?.port ?? puertoPublico, pendientes: oauth.pendientes() },
+      remoto: { direccion: oauth.direccion(), puerto: publico.address()?.port ?? puertoPublico, pendientes: [...oauth.pendientes(), ...(piloto?.pendientes() ?? [])] },
       sesiones: sesiones.listar().slice(0, 10),
       historial: registro.ultimos(60).reverse(),
       carpetas: biblioteca.carpetasPermitidas(),
@@ -279,7 +292,7 @@ function crearServicio({ env = process.env, puerto = Number(env.TITAN_IA_PUERTO 
       '/centro/api/estado': () => estadoCentro(),
       '/centro/api/diagnostico': () => diagnostico.ejecutar({ env, motor, servicio: estadoServicio() }),
       '/centro/api/clientes/crear': () => seguridad.crearCliente(body.nombre, body),
-      '/centro/api/clientes/revocar': () => (seguridad.revocar(body.id), { ok: true }),
+      '/centro/api/clientes/revocar': () => (piloto?.revocar(body.id) || seguridad.revocar(body.id), { ok: true }),
       '/centro/api/autorizaciones/resolver': () => seguridad.resolver(body.id, body),
       '/centro/api/pin': () => (seguridad.cambiarPin(body.actual, body.nuevo), { ok: true }),
       '/centro/api/puerto': () => {
@@ -294,7 +307,7 @@ function crearServicio({ env = process.env, puerto = Number(env.TITAN_IA_PUERTO 
         else await cerrarPublico();
         return { ok: true };
       },
-      '/centro/api/remoto/resolver': () => oauth.resolver(body),
+      '/centro/api/remoto/resolver': () => body.scope === 'relevos' && piloto ? piloto.resolver(body) : oauth.resolver(body),
       '/centro/api/carpetas': () => (biblioteca.permitirCarpeta(body.ruta), { ok: true }),
       '/centro/api/operaciones/cancelar': () => operaciones.cancelar(body.id),
       '/centro/api/detener': () => {
@@ -329,6 +342,12 @@ function crearServicio({ env = process.env, puerto = Number(env.TITAN_IA_PUERTO 
       // Desde un navegador ajeno no se admite ninguna petición a la API ni al MCP.
       if (req.headers.origin && req.headers.origin !== 'http://' + req.headers.host)
         return send(403, { error: 'Origen no permitido.' });
+      if (piloto && url === '/relevos/revision') {
+        if (req.method !== 'POST' || req.headers.origin || req.socket.remoteAddress !== '127.0.0.1' ||
+            req.headers.host !== '127.0.0.1:' + puertoReal) return send(403, { error: 'Solo local' });
+        const body = await cuerpo(req);
+        return send(200, piloto.revisar(req.headers.authorization, body));
+      }
       const cliente = autenticado(req);
       if (!cliente) return send(401, { error: 'Falta un token de cliente válido.' });
       if (url === '/mcp') return await atenderMcp(req, res, cliente, req.method === 'POST' ? await cuerpo(req) : undefined);
@@ -378,6 +397,7 @@ function crearServicio({ env = process.env, puerto = Number(env.TITAN_IA_PUERTO 
     await cerrarPublico();
     server.closeAllConnections();
     await new Promise((ok) => server.close(ok));
+    piloto?.cerrar();
     try {
       if (leerJson(estadoFile, {}).pid === process.pid) fs.unlinkSync(estadoFile);
     } catch {}
