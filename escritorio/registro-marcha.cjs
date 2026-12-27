@@ -185,10 +185,14 @@ const CABECERAS = [
   ['pedal', /^(?:pedal|pvs|pvs_av|accelerator.*|pedal (?:value|position|angle).*)$/],
   ['mariposa', /^(?:mariposa|tps|tps_av|throttle.*)$/],
   ['caudal', /^(?:caudal|maf_kgh|mass ?air ?flow|air ?mass ?flow|maf)$/],
-  ['carga', /^(?:carga|load|engine load|relative load)$/],
+  ['tension', /^(?:tension|battery voltage)$/],
+  ['carga', /^(?:carga(?: calculada)?|load|engine load|relative load)$/],
   ['avance', /^(?:avance|ignition(?: timing| angle| advance)?|timing advance|iga_ign)$/],
   ['inyeccion', /^(?:inyeccion|injection time|injector pulse ?width|ti)$/],
-  ['refrigerante', /^(?:refrigerante|coolant temp(?:erature)?|tco|motortemperatur)$/],
+  [
+    'refrigerante',
+    /^(?:refrigerante|temperatura de refrigerante|coolant temp(?:erature)?|tco|motortemperatur)$/,
+  ],
   ['aceite', /^(?:aceite|oil temp(?:erature)?|toil|oeltemperatur)$/],
   ['admision', /^(?:admision|intake (?:air )?temp(?:erature)?|tia|iat)$/],
   [
@@ -232,14 +236,34 @@ function deCsv(texto, inicio) {
     veces = (c) => primera.split(c).length - 1,
     sep = [';', '\t', ','].sort((a, b) => veces(b) - veces(a))[0];
   if (!veces(sep) || lineas.length < 3) throw new MapaError('No es una tabla CSV con cabecera.');
-  if (lineas.length - 1 > FILAS_MAXIMAS)
+  if (lineas.length - 2 > FILAS_MAXIMAS)
     throw new MapaError('El registro es demasiado largo. Recórtalo a las tiradas.');
   const partir = (l) => l.split(sep).map((x) => x.trim().replace(/^"(.*)"$/, '$1'));
   const cabeceras = partir(primera);
   if (cabeceras.length > 64) throw new MapaError('El registro tiene demasiadas columnas.');
   const iTiempo = cabeceras.findIndex((c) => /^(?:time|tiempo|zeit|t)\b/i.test(c));
   if (iTiempo < 0) throw new MapaError('Falta la columna de tiempo.');
+  const segunda = partir(lineas[1]);
+  const conUnidades = /^(?:s|ms)$/i.test(segunda[iTiempo] ?? '');
+  if (
+    conUnidades &&
+    (segunda.length !== cabeceras.length ||
+      segunda.some(
+        (u) => u.length > 20 || (u && !/^[a-zA-Z°%µΩ][a-zA-Z0-9°%µΩ·/²³ ._-]*$/.test(u)),
+      ))
+  )
+    throw new MapaError('Fila de unidades no válida.');
+  const filas = lineas.slice(conUnidades ? 2 : 1).map(partir);
+  if (filas.length < 2 || filas.length > FILAS_MAXIMAS)
+    throw new MapaError('Cantidad de muestras no válida.');
   const canales = cabeceras.map((c, i) => (i === iTiempo ? null : canalDe(c)));
+  if (conUnidades)
+    canales.forEach((c, i) => {
+      if (!c) return;
+      if (c.unidad && segunda[i] && c.unidad !== segunda[i])
+        throw new MapaError('Unidades contradictorias.');
+      c.unidad ||= segunda[i];
+    });
   const claves = canales.filter(Boolean).map((c) => c.clave);
   if (new Set(claves).size !== claves.length)
     throw new MapaError('Hay dos columnas con el mismo dato. Deja solo una.');
@@ -249,8 +273,7 @@ function deCsv(texto, inicio) {
     const t = sep === ',' ? x : x.replace(',', '.');
     return /^[-+]?\d*\.?\d+(?:e[-+]?\d+)?$/i.test(t) ? Number(t) : NaN;
   };
-  const filas = lineas.slice(1).map(partir),
-    tiempos = filas.map((f) => num(f[iTiempo] ?? ''));
+  const tiempos = filas.map((f) => num(f[iTiempo] ?? ''));
   const buenos = tiempos.filter(Number.isFinite);
   if (buenos.length < filas.length * 0.9)
     throw new MapaError(
@@ -265,13 +288,17 @@ function deCsv(texto, inicio) {
   const paso = pasos[pasos.length >> 1];
   if (!(paso > 0)) throw new MapaError('El tiempo del registro no avanza.');
   const cabTiempo = cabeceras[iTiempo],
-    ms = /\bms(?:ec)?\b|milis/i.test(cabTiempo)
-      ? 1
-      : /\bs(?:ec|eg)?\b|segund|second/i.test(cabTiempo.replace(/^\w+/, ''))
-        ? 1000
-        : paso >= 5
-          ? 1
-          : 1000;
+    ms = conUnidades
+      ? segunda[iTiempo].toLowerCase() === 'ms'
+        ? 1
+        : 1000
+      : /\bms(?:ec)?\b|milis/i.test(cabTiempo)
+        ? 1
+        : /\bs(?:ec|eg)?\b|segund|second/i.test(cabTiempo.replace(/^\w+/, ''))
+          ? 1000
+          : paso >= 5
+            ? 1
+            : 1000;
   const muestras = [];
   filas.forEach((f, i) => {
     if (!Number.isFinite(tiempos[i])) return;
