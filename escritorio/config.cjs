@@ -42,6 +42,10 @@ for (const name of ['inpa', 'ncs', 'winkfp', 'tool32', 'apiNet32']) {
   if (!exact(win, b?.ruta) || !exact(hue, b?.sha256)) reject();
 }
 
+// NCS Dummy es opcional: si se declara, se valida como las demás; su ausencia no invalida la configuración.
+const ncsdummy = config.bmw?.programas?.ncsdummy;
+if (ncsdummy && (!exact(win, ncsdummy.ruta) || !exact(hue, ncsdummy.sha256))) reject();
+
 for (const name of ['bin', 'ecu', 'ediabasIni', 'obdIni']) {
   if (!exact(win, config.bmw?.ediabas?.[name])) reject();
 }

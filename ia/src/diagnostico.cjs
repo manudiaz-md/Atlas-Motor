@@ -61,6 +61,8 @@ const contar = (dir, re) => {
 
 function dependencias() {
   const { programas, ediabas } = config.bmw;
+  // NCS Dummy es opcional y funciona sin cable: no cuenta como dependencia obligatoria.
+  const { ncsdummy, ...obligatorios } = programas;
   const prgs = Object.entries(config.sgbd.variantes).map(([n, h]) => ({
     nombre: n + '.PRG',
     ...archivo(path.join(ediabas.ecu, n + '.PRG'), h),
@@ -71,10 +73,13 @@ function dependencias() {
   }));
   return {
     programas: Object.fromEntries(
-      Object.entries(programas).map(([k, v]) => [k, archivo(v.ruta, v.sha256)]),
+      Object.entries(obligatorios).map(([k, v]) => [k, archivo(v.ruta, v.sha256)]),
     ),
-    herramientasSinRutaFija: {
-      ncsDummy: { presente: fs.existsSync('C:\\NCSDUMMY') },
+    herramientasOpcionales: {
+      // Visor de codificación sin cable. Su ausencia no es un fallo.
+      ncsDummy: ncsdummy
+        ? archivo(ncsdummy.ruta, ncsdummy.sha256)
+        : { presente: false, verificado: false },
     },
     sgbd: { prg: prgs, grupos },
     spDaten: {
