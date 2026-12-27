@@ -1,6 +1,17 @@
 'use strict';
 /* Mapas de la centralita: leer o abrir, ver en gráfica, elegir qué se quiere y guardar el archivo. */
-function crearControlMapas({ byId, post, enviar, node, button, errText, confirmar, tarea, clave }) {
+function crearControlMapas({
+  byId,
+  post,
+  enviar,
+  node,
+  button,
+  errText,
+  confirmar,
+  tarea,
+  clave,
+  modo,
+}) {
   const G = globalThis.titanGrafica;
   const $ = (id) => byId('mapas-' + id);
   const aviso = $('aviso');
@@ -150,9 +161,11 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
     if (s) await abrir(s.sesion);
   }
   async function leer() {
+    if (modo?.() !== 'fisico')
+      return decir('En simulación no se lee la centralita. Elige Coche real en la cabecera.');
     const familia = $('familia').value,
       completo = $('alcance').value === 'completo';
-    const r = await hacer(() => post('/mapas/leer', { familia, completo }));
+    const r = await hacer(() => post('/mapas/leer', { familia, completo, modo: modo() }));
     if (r) await seguirLectura();
   }
   async function seguirLectura() {
@@ -219,7 +232,7 @@ function crearControlMapas({ byId, post, enviar, node, button, errText, confirma
       $('taller-dato').textContent =
         fecha(s.fecha) +
         ' · ' +
-        (s.completo ? 'lectura entera' : 'solo los mapas') +
+        (s.completo ? 'lectura de 512 KiB, restauración sin verificar' : 'solo los mapas') +
         ' · ' +
         textoSuma(s) +
         ' · guardado en ' +

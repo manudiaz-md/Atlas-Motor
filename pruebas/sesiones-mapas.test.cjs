@@ -55,7 +55,10 @@ test('lo que no es un mapa no se guarda, ni de archivo ni del coche', async (t) 
   const { mapas } = banco(t, {
     runMemoria: async (_, { trozo, veces }) => ({ exit: 0, bytes: Buffer.alloc(trozo * veces) }),
   });
-  assert.throws(() => mapas.guardar(Buffer.alloc(1000), { procedencia: 'archivo' }), /No reconozco/);
+  assert.throws(
+    () => mapas.guardar(Buffer.alloc(1000), { procedencia: 'archivo' }),
+    /No reconozco/,
+  );
   await assert.rejects(mapas.leerCoche({ familia: 'MS43' }), /no son sus mapas/);
   await assert.rejects(mapas.leerCoche({ familia: 'MS45' }), /MS42 o MS43/);
   assert.deepEqual(mapas.sesiones(), []);
@@ -71,7 +74,7 @@ test('una lectura del coche con la suma mal no se guarda; sin cable lo dice', as
   await assert.rejects(mapas.leerCoche({ familia: 'MS43' }), /suma|no son sus mapas/);
   assert.deepEqual(mapas.sesiones(), []);
   const sin = banco(t, { runMemoria: async () => ({ exit: 2 }) });
-  await assert.rejects(sin.mapas.leerCoche({ familia: 'MS42' }), /cable/);
+  await assert.rejects(sin.mapas.leerCoche({ familia: 'MS43' }), /cable/);
 });
 test('el puente de memoria solo lee, con un fichero y dentro de la memoria', async () => {
   await assert.rejects(runMemoria('EWS3', { desde: 0 }), /fuera de límites/);
@@ -109,4 +112,19 @@ test('el plan de reparación sale de las averías leídas y sin averías no inve
   );
   assert.match(JSON.stringify(plan), /[Cc]audal/);
   assert.doesNotMatch(JSON.stringify(planReparacion(leido([]))), /[Cc]audal/);
+});
+
+test('MS42 no se envía al perfil de MS43 y un rechazo no diagnostica protección', async (t) => {
+  let calls = 0;
+  const { mapas } = banco(t, {
+    runMemoria: async () => {
+      calls++;
+      return { exit: 0, bytes: Buffer.alloc(0), estado: 'ERROR_ECU_PARAMETER' };
+    },
+  });
+  await assert.rejects(mapas.leerCoche({ familia: 'MS42' }), /perfil.*MS42/i);
+  assert.equal(calls, 0);
+  await assert.rejects(mapas.leerCoche({ familia: 'MS43' }), /parámetros.*ERROR_ECU_PARAMETER/);
+  assert.equal(calls, 1);
+  assert.deepEqual(mapas.sesiones(), []);
 });

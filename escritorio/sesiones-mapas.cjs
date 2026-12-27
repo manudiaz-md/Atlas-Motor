@@ -170,11 +170,16 @@ function crearMapas({ root, runMemoria, descargar, clock = Date.now, buscarDrive
           FALLOS[r.exit] ?? 'No se pudo leer la centralita (código ' + r.exit + ').',
           503,
         );
+      if (r.estado === 'ERROR_ECU_PARAMETER')
+        throw new MapaError(
+          'La centralita rechazó los parámetros de lectura (ERROR_ECU_PARAMETER). Verifica la variante y el perfil. No se ha guardado nada.',
+          503,
+        );
       if (r.bytes.length !== veces * TROZO)
         throw new MapaError(
           r.error
             ? 'Se ha cortado la comunicación a mitad de lectura. Revisa el cable y vuelve a leer.'
-            : 'La centralita no deja leer esa zona (' + r.estado + '). No se ha guardado nada.',
+            : 'Respuesta de memoria incompleta (' + r.estado + '). No se ha guardado nada.',
           503,
         );
       partes.push(r.bytes);
@@ -183,10 +188,12 @@ function crearMapas({ root, runMemoria, descargar, clock = Date.now, buscarDrive
     }
     return Buffer.concat(partes);
   }
-  // La misma orden sirve para las dos: ver runMemoria.
-  const PERFIL = { MS43: 'MS430DS0', MS42: 'MS430DS0' };
+  const avisoMS42 =
+    'Lectura de mapa pendiente de validar el perfil de memoria MS42. No se usará el perfil MS43. No se ha guardado nada.';
+  const PERFIL = { MS43: 'MS430DS0' };
   /* Primero pregunta la firma: solo sigue si la memoria que contesta es de verdad la de los mapas. */
   async function leerCoche({ familia, completo = false, coche = '' }) {
+    if (familia === 'MS42') throw new MapaError(avisoMS42, 409);
     if (!Object.hasOwn(PERFIL, familia)) throw new MapaError('Elige MS42 o MS43.');
     if (lectura?.activa) throw new MapaError('Ya hay una lectura en marcha.', 409);
     const c = M.CAL[familia],
@@ -204,11 +211,9 @@ function crearMapas({ root, runMemoria, descargar, clock = Date.now, buscarDrive
     try {
       const cabecera = await tramo(PERFIL[familia], c.inicio, TROZO, () => {});
       const f = cabecera.subarray(0x42, 0x4c).toString('latin1');
-      if (!(familia === 'MS43' ? /^4300\d\d\.DAT$/ : /^01[0-9A-F]{4}\.DAT$/).test(f))
+      if (!/^4300\d\d\.DAT$/.test(f))
         throw new MapaError(
-          'La centralita contesta, pero lo que devuelve no son sus mapas. No se ha guardado nada. Prueba con la otra: ' +
-            (familia === 'MS43' ? 'MS42' : 'MS43') +
-            '.',
+          'La centralita contesta, pero lo que devuelve no son sus mapas. Verifica la variante. No se ha guardado nada.',
         );
       const avance = (n) => (lectura.hechos += n);
       const bytes = await tramo(PERFIL[familia], completo ? 0 : c.inicio, total, avance);
@@ -446,6 +451,7 @@ function crearMapas({ root, runMemoria, descargar, clock = Date.now, buscarDrive
     guardar,
     sesiones,
     abrirSesion,
+    avisoMS42,
     leerCoche,
     progreso,
     cancelar,

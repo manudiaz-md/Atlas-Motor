@@ -206,8 +206,7 @@ const scriptCodificacion =
 }finally{[Ediabas.API]::apiEnd()}
 `;
 /* Lectura de memoria de la DME, a trozos y en una sola apertura del cable. Solo lee: el único
-   trabajo que admite es SPEICHER_LIN_LESEN. La MS42 también se lee con el fichero de la MS43:
-   la orden es la misma y el suyo corta los datos en el primer byte a cero. */
+   trabajo que admite es SPEICHER_LIN_LESEN. Perfil limitado a MS43. No se ha validado la lectura binaria de MS42. */
 const scriptMemoria =
   sustituir(script.slice(0, inicioTrabajo), [
     [

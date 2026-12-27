@@ -516,7 +516,8 @@ function start(options = {}) {
           fs
             .readFileSync(path.join(__dirname, 'panel.html'), 'utf8')
             .replace('__SESSION__', key)
-            .replace('__MODO_FISICO__', agent ? 'disabled' : '')
+            .replace('__MODO_FISICO__', agent ? 'disabled' : 'selected')
+            .replace('__MODO_DEMO__', agent ? 'selected' : '')
             .replace(
               '__AGENT_LINK__',
               agent
@@ -744,6 +745,9 @@ function start(options = {}) {
 
   /* Leer el coche tarda minutos: contesta al momento y la pantalla pregunta por el avance. */
   async function leerMapa(body, send) {
+    if (agent || body.modo !== 'fisico')
+      return send(403, { error: 'La lectura de mapas requiere el modo Coche real.' });
+    if (body.familia === 'MS42') return send(409, { error: mapas.avisoMS42 });
     await esperarTurno();
     if (busy) return send(409, { error: 'Operación en curso.' });
     busy = true;

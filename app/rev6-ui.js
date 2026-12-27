@@ -208,35 +208,47 @@ async function enviar(route, body) {
   return data;
 }
 // La restauración automática de formularios no autoriza una conexión.
-function crearModoSesion(selector) {
-  let autorizado = false;
-  const desconectar = () => {
-    autorizado = false;
-    selector.value = 'demo';
-  };
-  function elegir(evento) {
-    autorizado =
-      evento?.isTrusted === true &&
-      selector.value === 'fisico' &&
-      Array.from(selector.options).some((o) => o.value === 'fisico' && !o.disabled);
-    if (!autorizado) desconectar();
+function crearModoSesion(selector, storage) {
+  const key = 'titan.modo.taller';
+  const disponible = () =>
+    Array.from(selector.options).some((o) => o.value === 'fisico' && !o.disabled);
+  let modo = disponible() ? 'fisico' : 'demo';
+  try {
+    if (storage?.getItem(key) === 'demo') modo = 'demo';
+  } catch {}
+  function sincronizar() {
+    selector.value = modo;
   }
-  desconectar();
+  function fijar(valor) {
+    modo = valor === 'fisico' && disponible() ? 'fisico' : 'demo';
+    sincronizar();
+    try {
+      storage?.setItem(key, modo);
+    } catch {}
+  }
+  sincronizar();
   return {
-    elegir,
-    desconectar,
-    actual: () => (autorizado && selector.value === 'fisico' ? 'fisico' : 'demo'),
+    elegir(e) {
+      if (e?.isTrusted === true) fijar(selector.value);
+      else sincronizar();
+    },
+    desconectar: () => fijar('demo'),
+    sincronizar,
+    actual: () => modo,
   };
 }
-const modoSesion = crearModoSesion(mode);
+const modoSesion = crearModoSesion(
+  mode,
+  (() => {
+    try {
+      return window.sessionStorage;
+    } catch {
+      return null;
+    }
+  })(),
+);
 const currentMode = modoSesion.actual;
-window.addEventListener('pageshow', (evento) => {
-  if (evento.persisted || mode.value !== currentMode()) {
-    modoSesion.desconectar();
-    byId('ensayo-ui').hidden = false;
-    resetView();
-  }
-});
+window.addEventListener('pageshow', () => modoSesion.sincronizar());
 const actualizarFichaBanco = crearFichaBanco({
   node,
   button,
@@ -984,6 +996,10 @@ function limpiarLectura(s) {
   for (const n of [s.result, s.notice, s.capture]) n.textContent = '';
 }
 function resetView() {
+  cablePresent = null;
+  byId('chip-contacto').textContent = 'Contacto sin dato';
+  byId('asistente-pasos').replaceChildren();
+  estadoInicial();
   lastRead = null;
   for (const s of states.values()) {
     stopPolling(s);
@@ -994,8 +1010,8 @@ function resetView() {
   dashboard();
 }
 mode.addEventListener('change', async (evento) => {
-  if (ensayoActivo()) {
-    modoSesion.desconectar();
+  if (busy || activeRead || comprobandoConexion || grabacionActiva() || ensayoActivo()) {
+    modoSesion.sincronizar();
     byId('aviso-sesion').textContent = 'Detén o termina antes el ensayo simulado.';
     return;
   }
@@ -1003,13 +1019,14 @@ mode.addEventListener('change', async (evento) => {
   byId('ensayo-ui').hidden = currentMode() !== 'demo';
   byId('aviso-sesion').textContent = '';
   resetView();
-  await comprobarConexion();
 });
 byId('update').addEventListener('click', async () => {
+  if (currentMode() !== 'fisico') return estadoInicial();
   const p = byId('estado');
   p.textContent = 'Comprobando cable y configuración local…';
   try {
     const data = await post('/estado');
+    if (currentMode() !== 'fisico') return;
     pintarPasos(data);
     cablePresent = typeof data.k === 'boolean' ? data.k : null;
     syncHeader();
@@ -1626,6 +1643,9 @@ async function readAllModules() {
     showTask('');
     dashboard();
   }
+  if (!leidos && !sequence.stop && currentMode() === 'fisico')
+    byId('portada-estado').textContent = byId('estado').textContent =
+      'Sin comunicación con el vehículo. No hay lecturas verificadas.';
   if (leidos && location.hash === '#inicio') location.hash = 'resultados';
 }
 
@@ -1847,13 +1867,14 @@ byId('tarea-detener').addEventListener('click', () => {
 let comprobandoConexion = false;
 async function comprobarConexion() {
   if (busy || comprobandoConexion || currentMode() !== 'fisico') return;
+  mode.disabled = true;
   comprobandoConexion = true;
   const consulta = enviar('/estado');
   sondeo = consulta.catch(() => {});
   try {
     pintarPasos(await consulta);
     byId('estado').textContent = cablePresent
-      ? 'Cable conectado. Ya puedes leer el coche.'
+      ? 'Cable conectado. Respuesta del vehículo pendiente.'
       : 'TITÁN no ve el cable. Enchúfalo al portátil.';
     byId('portada-estado').textContent = byId('estado').textContent;
     if (!lastRead) dashboard();
@@ -1862,18 +1883,23 @@ async function comprobarConexion() {
     if (e?.message !== 'Operación en curso.') cablePresent = null;
     syncHeader();
   } finally {
+    mode.disabled = busy || !!grabacionActiva();
     comprobandoConexion = false;
     sondeo = null;
   }
 }
-const timerConexion = setInterval(comprobarConexion, 5000);
-window.addEventListener('pagehide', () => clearInterval(timerConexion));
+function estadoInicial() {
+  byId('portada-estado').textContent = byId('estado').textContent =
+    currentMode() === 'demo'
+      ? 'Simulación · Datos inventados.'
+      : 'Taller · Sin comunicación comprobada. Revisa la conexión o solicita una lectura.';
+}
 window.addEventListener('hashchange', openView);
 byId('ensayo-ui').hidden = currentMode() !== 'demo';
 for (const s of states.values()) refresh(s);
 openView();
 dashboard();
-void comprobarConexion();
+estadoInicial();
 
 for (const a of document.querySelectorAll('[data-abrir-vivo]'))
   a.addEventListener('click', () => {
@@ -1904,7 +1930,9 @@ async function comprobarProgramas() {
   }
   aviso.hidden = !aviso.textContent;
 }
-if (currentMode() === 'fisico') void comprobarProgramas();
+byId('update').addEventListener('click', () => {
+  if (currentMode() === 'fisico') void comprobarProgramas();
+});
 // Lleva la lectura a cualquier IA, también a las que no están conectadas a TITÁN.
 byId('plan-ia').addEventListener('click', async () => {
   const aviso = byId('plan-operacion');
@@ -1929,6 +1957,7 @@ crearControlMapas({
   confirmar: requestConfirm,
   tarea: showTask,
   clave: key,
+  modo: currentMode,
 });
 crearControlAprendizaje({
   byId,
