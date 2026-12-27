@@ -521,4 +521,12 @@ function crearControlCodificacion({ byId, post, node, errText, confirmar }) {
       }),
   );
   contar();
+  return function limpiarCodificacion() {
+    lectura = fichaConfirmada = null;
+    elegidos.clear();
+    buscar.value = volcado.value = aviso.textContent = '';
+    rescate.hidden = true;
+    pintar();
+    contar();
+  };
 }

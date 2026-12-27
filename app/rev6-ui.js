@@ -974,7 +974,10 @@ function limpiarLectura(s) {
   s.live.replaceChildren(node('p', 'Aún no hay muestras.'));
   for (const n of [s.result, s.notice, s.capture]) n.textContent = '';
 }
+let sesionCodificacion = 0;
 function resetView() {
+  sesionCodificacion++;
+  limpiarCodificacion();
   cablePresent = null;
   byId('chip-contacto').textContent = 'Contacto sin dato';
   byId('asistente-pasos').replaceChildren();
@@ -1983,14 +1986,17 @@ byId('plan-ia').addEventListener('click', async () => {
   }
 });
 crearControlCopias({ byId, post, node, modo: currentMode, destino: () => target.value });
-crearControlCodificacion({
+const limpiarCodificacion = crearControlCodificacion({
   byId,
   post: async (ruta, body) => {
     if (currentMode() !== 'fisico' && !body?.modulo?.volcado)
       throw Error(
         'Solo consulta de archivos en simulación. Elige Coche real en la cabecera para consultar el módulo.',
       );
-    return post(ruta, body);
+    const sesion = sesionCodificacion;
+    const respuesta = await post(ruta, body);
+    if (sesion !== sesionCodificacion) throw Error('Ha cambiado el modo. Repite la consulta.');
+    return respuesta;
   },
   node,
   errText,
