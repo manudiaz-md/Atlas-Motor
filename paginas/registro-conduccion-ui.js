@@ -9,7 +9,7 @@
   const rango = (lado) => [Number(by('inicio-' + lado).value), Number(by('fin-' + lado).value)];
   const registro = (lado) => items.get(by('registro-' + lado).value);
   let simulando = null;
-  let contador = 0;
+  let almacen = null;
   let tick = null;
 
   function select(select, registros, valor) {
@@ -115,7 +115,11 @@
       by('fin-' + lado + '-texto').textContent = seg(r.filas[hasta].t);
       const xs = modelo.tramo(r, desde, hasta);
       by('segmento-' + lado).textContent =
-        xs.length + ' muestras · ' + seg(xs.at(-1).t - xs[0].t) + ' de duración.';
+        xs.length +
+        ' muestras · ' +
+        seg(xs.at(-1).t - xs[0].t) +
+        ' de duración.' +
+        (r.archivo ? ' SIMULADO · ' + r.archivo : '');
       return xs;
     });
     graficar(filas, canal);
@@ -135,30 +139,58 @@
       }),
     );
   }
-  function guardarGrabacion() {
+  function incorporar(r) {
+    if (r.origen !== 'SIMULADO') throw Error('Origen de ejemplo no válido.');
+    items.set(r.id, { ...r, origen: 'simulado', nombre: 'Grabación · ' + r.nombre + ' · ' + r.id });
+  }
+  globalThis.conectarRegistro = async (api) => {
+    by('grabar').disabled = true;
+    try {
+      almacen = api;
+      const { registros, danadas } = await api.listar();
+      registros.forEach(incorporar);
+      cargarOpciones(registros[0]?.id);
+      for (const lado of lados) prepararRango(lado);
+      dibujar();
+      by('registro-estado').textContent = danadas
+        ? 'Grabaciones dañadas o no legibles: ' + danadas
+        : registros.length
+          ? 'Grabaciones simuladas recuperadas: ' + registros.length
+          : '';
+    } catch (e) {
+      by('registro-estado').textContent = 'No se pudieron recuperar las grabaciones. ' + e.message;
+    } finally {
+      by('grabar').disabled = false;
+    }
+  };
+  async function guardarGrabacion() {
     if (!simulando) return;
     clearInterval(tick);
     const [traza, cant] = simulando;
-    const id = 'grabacion-' + ++contador;
-    const anterior = by('registro-b').value;
-    items.set(
-      id,
-      Object.freeze({
-        ...traza,
-        id,
-        nombre: 'Grabación ' + contador + ' · ' + traza.nombre,
-        filas: traza.filas.slice(0, cant),
-      }),
-    );
     simulando = null;
-    by('grabar').disabled = false;
     by('detener').disabled = true;
-    cargarOpciones(id, anterior);
-    prepararRango('a');
-    prepararRango('b');
-    dibujar();
-    by('registro-estado').textContent =
-      'Grabación simulada guardada en esta página: ' + cant + ' muestras.';
+    const anterior = by('registro-b').value;
+    try {
+      const r = almacen
+        ? await almacen.guardar(traza.id, cant)
+        : {
+            ...traza,
+            id: 'temporal-' + Date.now(),
+            origen: 'SIMULADO',
+            filas: traza.filas.slice(0, cant),
+          };
+      incorporar(r);
+      cargarOpciones(r.id, anterior);
+      for (const lado of lados) prepararRango(lado);
+      dibujar();
+      by('registro-estado').textContent = r.archivo
+        ? 'Grabación simulada guardada · ' + cant + ' muestras · ' + r.archivo
+        : 'Solo en esta página. Abre el registro desde TITÁN para guardar.';
+    } catch (e) {
+      by('registro-estado').textContent = 'No se guardó la grabación. ' + e.message;
+    } finally {
+      by('grabar').disabled = false;
+    }
   }
   by('grabar').addEventListener('click', () => {
     const traza = modelo.ejemplo(by('grabar-escenario').value);

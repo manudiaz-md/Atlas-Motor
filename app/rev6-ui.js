@@ -1505,6 +1505,16 @@ function abrirPagina(nombre, ancla) {
     marco.title = enlace.querySelector('h2').textContent;
     marco.addEventListener('load', () => {
       prepararPagina(marco);
+      if (
+        nombre === 'registro-conduccion' &&
+        marco.contentWindow.location.pathname === '/paginas/registro-conduccion.html'
+      ) {
+        marco.contentWindow.conectarRegistro?.({
+          listar: () => post('/aprendizaje/ejemplos', {}),
+          guardar: (escenario, cantidad) =>
+            post('/aprendizaje/guardar-ejemplo', { escenario, cantidad }),
+        });
+      }
       const actual = location.hash.split('/');
       mostrarSeccion(marco, actual[1] === nombre ? actual[2] : '');
     });

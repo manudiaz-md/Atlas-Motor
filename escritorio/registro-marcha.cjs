@@ -332,7 +332,7 @@ function crearRegistro({
   tmp = os.tmpdir(),
 }) {
   const carpeta = path.join(root, 'Grabaciones');
-  const NOMBRE = /^grabacion-\d{8}-\d{6}-[0-9a-f]{8}$/;
+  const NOMBRE = /^grabacion-\d{8}-\d{6}-[0-9a-f]{8}(?:-demo)?$/;
   // Evidencia local de esta ejecución. Un JSON ajeno no puede autoacreditar su origen.
   const capturas = new Map();
   const huella = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -375,7 +375,8 @@ function crearRegistro({
       .replace(/[-:]/g, '')
       .replace('T', '-')
       .slice(0, 15);
-    const id = 'grabacion-' + sello + '-' + randomUUID().slice(0, 8);
+    const id =
+      'grabacion-' + sello + '-' + randomUUID().slice(0, 8) + (datos.ejemplo ? '-demo' : '');
     const bytes = JSON.stringify(datos) + '\n';
     fs.writeFileSync(path.join(carpeta, id + '.json'), bytes, {
       flag: 'wx',
@@ -505,7 +506,90 @@ function crearRegistro({
       sha256,
     };
   }
-  return { iniciar, parar, progreso, importar, abrir };
+
+  // La página de ejemplos no puede declarar mediciones ni elegir una ruta.
+  const modelo = require('../paginas/registro-conduccion.js');
+  function abrirEjemplo(id) {
+    const { ejemplo, fecha, muestras, origen, selloEjemplo } = abrir(id);
+    const escenario = modelo.escenarios.find((x) => x.id === ejemplo);
+    if (
+      origen !== 'SIMULADO' ||
+      !escenario ||
+      !muestras.length ||
+      muestras.length > escenario.cantidad ||
+      selloEjemplo !== huella(JSON.stringify({ ejemplo, fecha, muestras }))
+    )
+      throw new MapaError('Ejemplo dañado.');
+    const filas = muestras.map(({ fecha: instante, lectura }, i) => {
+      const t = Date.parse(instante) - Date.parse(fecha);
+      if (t !== i * 250) throw new MapaError('Tiempo de ejemplo no válido.');
+      const fila = { t };
+      for (const [clave] of modelo.canales) {
+        const valor = lectura.find((x) => x.clave === clave)?.valor;
+        if (!Number.isFinite(valor)) throw new MapaError('Muestra no válida.');
+        fila[clave] = valor;
+      }
+      return fila;
+    });
+    return {
+      id,
+      archivo: 'Grabaciones/' + id + '.json',
+      origen,
+      fecha,
+      nombre: escenario.nombre,
+      filas,
+    };
+  }
+  function guardarEjemplo({ escenario: ejemplo, cantidad }) {
+    const plantilla = modelo.escenarios.find((x) => x.id === ejemplo);
+    if (!plantilla || !Number.isInteger(cantidad) || cantidad < 1 || cantidad > plantilla.cantidad)
+      throw new MapaError('Ejemplo o duración no válidos.');
+    const inicio = clock(),
+      fecha = new Date(inicio).toISOString();
+    const muestras = modelo
+      .ejemplo(ejemplo)
+      .filas.slice(0, cantidad)
+      .map((fila) => ({
+        fecha: new Date(inicio + fila.t).toISOString(),
+        lectura: modelo.canales.map(([clave, , , unidad]) => ({
+          clave,
+          unidad,
+          valor: fila[clave],
+        })),
+      }));
+    const selloEjemplo = huella(JSON.stringify({ ejemplo, fecha, muestras }));
+    const id = guardar({
+      formato: 'titan-grabacion/1',
+      fuente: 'ejemplo',
+      origen: 'SIMULADO',
+      fecha,
+      ejemplo,
+      muestras,
+      selloEjemplo,
+    });
+    return abrirEjemplo(id);
+  }
+  function ejemplos() {
+    const registros = [];
+    let danadas = 0;
+    if (fs.existsSync(carpeta)) {
+      if (fs.lstatSync(carpeta).isSymbolicLink())
+        throw new MapaError('Carpeta de grabaciones no válida.');
+      for (const nombre of fs
+        .readdirSync(carpeta)
+        .filter((x) => x.endsWith('-demo.json'))
+        .sort()
+        .reverse()) {
+        try {
+          registros.push(abrirEjemplo(nombre.slice(0, -5)));
+        } catch {
+          danadas++;
+        }
+      }
+    }
+    return { registros, danadas };
+  }
+  return { iniciar, parar, progreso, importar, abrir, guardarEjemplo, ejemplos };
 }
 
 module.exports = { crearRegistro, grabar, deCsv, lecturaDe, script, PLAN, SEGUNDOS_MAXIMOS };

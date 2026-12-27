@@ -32,7 +32,11 @@
       cantidad: 93,
     }),
   ]);
-  const dec = (v, n = 2) => Number(v.toFixed(n));
+  // El JSON de una grabación representa -0 y 0 como el mismo valor.
+  const dec = (v, n = 2) => {
+    const redondeado = Number(v.toFixed(n));
+    return Object.is(redondeado, -0) ? 0 : redondeado;
+  };
   function ejemplo(id) {
     const escenario = escenarios.find((s) => s.id === id);
     if (!escenario) throw new RangeError('Registro de ejemplo desconocido.');
