@@ -86,7 +86,9 @@ function leerRespuestaDme(r, f) {
   const unidades = recoger([f.unidad]).map(factor);
   const divisor = unidades[0];
   if (!divisor || unidades.some((u) => u !== divisor)) return { contacto: true, tension: null };
-  const textos = recoger([f.valor, f.alias]);
+  const textos = recoger([f.valor, f.alias]).filter(
+    (v) => typeof v !== 'string' || v.trim() !== '',
+  );
   const valores = textos.map((n) =>
     typeof n === 'string' && /^\d+(?:[.,]\d+)?(?:E[-+]?\d{1,3})?$/i.test(n.trim())
       ? Number(n.trim().replace(',', '.')) / divisor

@@ -14,6 +14,18 @@ const respuesta=(voltios, unidad='V', status='OKAY')=>({
   rows:[{set:0,campos:{}},{set:1,campos:{JOB_STATUS:status,STAT_UBATT_WERT:voltios,STAT_UBATT_EINH:unidad}}]
 });
 
+test('#25 la DME conserva una tensión válida cuando el otro campo está vacío',()=>{
+  const f=fichaTensionDme(catalog);
+  for(const [principal,alternativo,esperado] of [
+    ['12,40','',12.4],['  ','12.4',12.4],['','',null],['12.4','error',null],
+    ['12.4','13',null],['12.4',null,null],
+  ]){
+    const r=respuesta(principal);
+    r.rows[1].campos.STATUS_UBATT_WERT=alternativo;
+    assert.deepEqual(leerRespuestaDme(r,f),{contacto:true,tension:esperado===null?null:{valor:esperado,origen:'dme'}});
+  }
+});
+
 test('solo una ficha de tensión válida y una respuesta en voltios dan un dato DME',async()=>{
   assert.deepEqual(fichaTensionDme(real),fichaTensionDme(catalog));
   assert.deepEqual(require('../escritorio/catalogo-rev6.cjs').physicalAction('motor','senal-tension'),
@@ -97,6 +109,7 @@ test('HTTP de TITÁN: la tensión es solo un dato; ni leer ni borrar la miden ni
   assert.deepEqual((await post('/tension/manual',{valor:13.1}))[1].tension,{valor:13.1,origen:'manual'});
   assert.equal((await post('/tension/manual',{valor:14}))[0],409);
   reloj+=10001;muestra=respuesta('11.9');
+  muestra.rows[1].campos.STATUS_UBATT_WERT='';
   await post('/tension/medir',{destino:'coche'});
   assert.equal(sondas,2);
   assert.equal((await post('/taller/accion',borrar))[0],200);
