@@ -88,6 +88,7 @@
   "pruebas/ncsdummy.test.cjs",
   "pruebas/lsz-lectura.test.cjs",
   "pruebas/primeros-pasos.test.cjs",
+  "pruebas/procedencia-modulo.test.cjs",
   "pruebas/recoger-vehiculo.test.cjs",
   "pruebas/registro-conduccion.test.cjs",
   "pruebas/respuesta-incompleta.test.cjs",
