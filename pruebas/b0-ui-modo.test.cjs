@@ -13,7 +13,7 @@ test('Taller inicial sin sondeo automático y selector accesible', () => {
 });
 test('Modo de sesión explícito, recarga, transiciones y agente restringido', () => {
   const crear = vm.runInNewContext(
-    '(' + leer('rev6-ui.js').match(/function crearModoSesion[^]*?\n}/)[0] + ')',
+    '(' + leer('modo-taller.js').match(/function crearModoSesion[^]*?\n}/)[0] + ')',
   );
   const s = { options: [{ value: 'fisico', disabled: false }] },
     store = new Map(),
@@ -37,5 +37,5 @@ test('Modo de sesión explícito, recarga, transiciones y agente restringido', (
 });
 
 test('Los controladores del panel y mapas se pueden cargar en el navegador', () => {
-  for (const nombre of ['rev6-ui.js', 'mapas-ui.js']) new vm.Script(leer(nombre));
+  for (const nombre of ['rev6-ui.js', 'mapas-ui.js', 'modo-taller.js']) new vm.Script(leer(nombre));
 });

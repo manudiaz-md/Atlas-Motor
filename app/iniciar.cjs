@@ -46,6 +46,7 @@ const uiAssets = Object.freeze({
   'app/copias-ui.js': 'text/javascript; charset=utf-8',
   'app/codificacion-ui.js': 'text/javascript; charset=utf-8',
   'app/componentes-ui.js': 'text/javascript; charset=utf-8',
+  'app/modo-taller.js': 'text/javascript; charset=utf-8',
   'app/mapas-ui.js': 'text/javascript; charset=utf-8',
   'app/sesion-ui.js': 'text/javascript; charset=utf-8',
   'app/aprendizaje-ui.js': 'text/javascript; charset=utf-8',

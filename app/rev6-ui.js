@@ -208,45 +208,7 @@ async function enviar(route, body) {
   return data;
 }
 // La restauración automática de formularios no autoriza una conexión.
-function crearModoSesion(selector, storage) {
-  const key = 'titan.modo.taller';
-  const disponible = () =>
-    Array.from(selector.options).some((o) => o.value === 'fisico' && !o.disabled);
-  let modo = disponible() ? 'fisico' : 'demo';
-  try {
-    if (storage?.getItem(key) === 'demo') modo = 'demo';
-  } catch {}
-  function sincronizar() {
-    selector.value = modo;
-  }
-  function fijar(valor) {
-    modo = valor === 'fisico' && disponible() ? 'fisico' : 'demo';
-    sincronizar();
-    try {
-      storage?.setItem(key, modo);
-    } catch {}
-  }
-  sincronizar();
-  return {
-    elegir(e) {
-      if (e?.isTrusted === true) fijar(selector.value);
-      else sincronizar();
-    },
-    desconectar: () => fijar('demo'),
-    sincronizar,
-    actual: () => modo,
-  };
-}
-const modoSesion = crearModoSesion(
-  mode,
-  (() => {
-    try {
-      return window.sessionStorage;
-    } catch {
-      return null;
-    }
-  })(),
-);
+const modoSesion = modoDePestana(mode);
 const currentMode = modoSesion.actual;
 window.addEventListener('pageshow', () => modoSesion.sincronizar());
 const actualizarFichaBanco = crearFichaBanco({
