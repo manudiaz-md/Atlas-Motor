@@ -1159,7 +1159,64 @@ function showTask(label, percent = null, stop = false) {
     byId('tarea-porcentaje').textContent = percent + ' %';
   }
 }
+function estadoCobertura(declarado, estado) {
+  if (estado === 'detectado') return 'Detectado por respuesta';
+  if (declarado === 'ausente') return 'No instalado según declaración';
+  if (declarado === 'presente')
+    return estado === 'sin respuesta' ? 'Equipado · Sin respuesta' : 'Equipado · No comprobado';
+  return estado === 'sin respuesta'
+    ? 'Sin respuesta · Equipamiento sin confirmar'
+    : 'No comprobado';
+}
+function inventarioTaller() {
+  const caja = byId('cobertura-taller');
+  for (const nombre of [
+    'Cambio automático · EGS (GS8 / GS20)',
+    'Asientos eléctricos · módulo de memoria',
+  ]) {
+    const fila = node('label', nombre),
+      selector = node('select'),
+      salida = node('p');
+    for (const [v, n] of [
+      ['', 'Sin confirmar'],
+      ['presente', 'Equipado'],
+      ['ausente', 'No instalado'],
+    ]) {
+      const opcion = node('option', n);
+      opcion.value = v;
+      selector.append(opcion);
+    }
+    const actualizar = () => {
+      salida.textContent =
+        estadoCobertura(selector.value, null) + ' · Sin consulta automática para esta variante.';
+    };
+    selector.addEventListener('change', actualizar);
+    fila.append(selector);
+    caja.append(fila, salida);
+    actualizar();
+  }
+}
 function dashboard() {
+  const clima = states.get('clima');
+  const estadoClima = clima?.motivo
+    ? /no responde/i.test(clima.motivo)
+      ? 'sin respuesta'
+      : null
+    : clima?.estadoInforme === 'sin respuesta'
+      ? 'sin respuesta'
+      : clima?.identRead || Array.isArray(clima?.latestFaults)
+        ? 'detectado'
+        : null;
+  byId('cobertura-clima').textContent =
+    'Climatización · ' +
+    (currentMode() === 'demo'
+      ? 'Simulación · Sin detección física'
+      : estadoCobertura('', estadoClima) +
+        (estadoClima === 'detectado' && clima.variante ? ' · ' + clima.variante : '') +
+        (Array.isArray(clima?.latestFaults)
+          ? ' · Averías registradas ' + clima.latestFaults.length
+          : ''));
+
   syncHeader();
   let modulesRead = 0,
     faultsCount = 0;
@@ -1859,6 +1916,7 @@ function estadoInicial() {
 window.addEventListener('hashchange', openView);
 byId('ensayo-ui').hidden = currentMode() !== 'demo';
 for (const s of states.values()) refresh(s);
+inventarioTaller();
 openView();
 dashboard();
 estadoInicial();
