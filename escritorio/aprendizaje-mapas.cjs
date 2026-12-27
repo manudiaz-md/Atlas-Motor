@@ -283,7 +283,7 @@ function crearAprendizaje({ root, clock = Date.now, mapas = null }) {
   function leerPruebas(coche, danados = [], conMuestras = false) {
     const vistas = new Set();
     return leerTodos(rutaDe(coche), 'real', danados, conMuestras).filter((p) => {
-      if (p.origen !== 'REAL') return false;
+      if (p.origen !== 'REAL' || p.procedenciaVersion !== 2 || p.coche !== coche) return false;
       // La misma grabación dos veces no son dos pruebas, aunque se guardara a la vez.
       if (p.huellaMuestras && vistas.has(p.huellaMuestras)) return false;
       vistas.add(p.huellaMuestras);
@@ -357,11 +357,13 @@ function crearAprendizaje({ root, clock = Date.now, mapas = null }) {
       filas: filas.map((f) => [f.t - filas[0].t, ...canales.map((c) => f.v[c] ?? null)]),
     };
   }
-  function registrarPrueba({ coche, mapa, muestras, resumen, condiciones, origen }) {
+  function registrarPrueba({ coche, mapa, muestras, resumen, condiciones, origen, captura }) {
     const dir = rutaDe(coche),
       ficha = fichaDe(coche);
-    if (!['REAL', 'SIMULADO'].includes(origen))
-      throw new MapaError('Di si el registro es REAL o SIMULADO. Una reproducción no vale.');
+    if (!['REAL', 'SIMULADO', 'APORTADO'].includes(origen))
+      throw new MapaError(
+        'Di si el registro es REAL, APORTADO o SIMULADO. Una reproducción no vale.',
+      );
     if ((muestras === undefined) === (resumen === undefined))
       throw new MapaError('Manda las muestras o un resumen, una de las dos cosas.');
     const leidas = muestras === undefined ? null : A.leerMuestras(muestras);
@@ -374,6 +376,9 @@ function crearAprendizaje({ root, clock = Date.now, mapas = null }) {
       formato: 'titan-aprendizaje-prueba/1',
       fecha: ahora(),
       origen,
+      procedenciaVersion: 2,
+      coche,
+      ...(captura ? { captura } : {}),
       mapa: mapaDe(mapa, real),
       condiciones: condicionesDe(condiciones),
       configuracion: configuracionDe(ficha),
@@ -410,7 +415,11 @@ function crearAprendizaje({ root, clock = Date.now, mapas = null }) {
         : {
             motivo: real
               ? 'Es un resumen sin muestras: no se puede comprobar y no cuenta.'
-              : 'Es simulada: nunca cuenta para aprender.',
+              : origen === 'APORTADO'
+                ? captura?.validacion
+                  ? 'Archivo aportado verificado por el propietario. No cuenta para calibrar.'
+                  : 'Archivo aportado sin verificación independiente. No cuenta para calibrar.'
+                : 'Es simulada: nunca cuenta para aprender.',
           }),
       huellaMuestras: huellaMuestras ?? null,
       ...(leidas ? {} : { resumen }),
@@ -434,6 +443,10 @@ function crearAprendizaje({ root, clock = Date.now, mapas = null }) {
     } catch {
       throw new MapaError('El archivo de esta prueba está dañado.');
     }
+    if (k[1] === 'real' && (p.procedenciaVersion !== 2 || p.coche !== coche || p.origen !== 'REAL'))
+      throw new MapaError(
+        'La procedencia histórica de la prueba no está acreditada para este coche.',
+      );
     return p;
   }
   const varias = (coche, x) => {
@@ -627,6 +640,8 @@ function crearAprendizaje({ root, clock = Date.now, mapas = null }) {
     return S.siguientePaso({ ficha, pruebas: vigentes(coche, ficha), mapas });
   }
   const corta = (p) => ({
+    origen: p.origen,
+    motivo: p.motivo,
     id: p.id,
     fecha: p.fecha,
     mapa: { sesion: p.mapa.sesion, propuesta: p.mapa.propuesta },
@@ -753,6 +768,9 @@ function crearAprendizaje({ root, clock = Date.now, mapas = null }) {
       ficha,
       puesto: puesto({ coche }),
       pruebas: leerPruebas(coche, danados).map(corta),
+      sinVerificar: leerTodos(rutaDe(coche), 'real', [])
+        .filter((p) => p.procedenciaVersion !== 2 || p.coche !== coche || p.origen !== 'REAL')
+        .map((p) => ({ id: p.id, fecha: p.fecha, cuenta: false })),
       simuladas: leerSimuladas(coche, danados).map(corta),
       lecciones: lecciones({ coche }),
       danados,
@@ -799,15 +817,23 @@ function crearAprendizaje({ root, clock = Date.now, mapas = null }) {
     const guardar = (prefijo, datos) => {
       if (!Object.hasOwn(BANCO, prefijo)) throw new MapaError('Registro de banco no válido.', 500);
       fs.mkdirSync(dir, { recursive: true });
-      return anadir(dir, prefijo, TOPES.pruebas, () => datos);
+      return anadir(dir, prefijo, TOPES.pruebas, () => ({
+        procedenciaVersion: 2,
+        coche,
+        contenido: datos,
+      }));
     };
     const leer = (prefijo) => {
       if (!carpetaReal(dir)) return [];
       return numerados(dir, prefijo).flatMap((n) => {
         try {
-          return [
-            leerSellado(path.join(dir, prefijo + '-' + String(n).padStart(4, '0') + '.json')),
-          ];
+          const registro = leerSellado(
+            path.join(dir, prefijo + '-' + String(n).padStart(4, '0') + '.json'),
+          );
+          if (registro.procedenciaVersion === 2)
+            return registro.coche === coche ? [registro.contenido] : [];
+          // Los históricos sin procedencia se conservan, sin alimentar el modelo.
+          return ['dyno', 'dynocontraste', 'calibracion'].includes(prefijo) ? [registro] : [];
         } catch {
           return [];
         }

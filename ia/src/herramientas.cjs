@@ -60,11 +60,13 @@ function crearHerramientas({ motor, sesiones, biblioteca, operaciones, seguridad
     lista.push({ grupo, name: nombre, description, inputSchema, outputSchema: SALIDA, run, ...extra });
   // Todo lo que sale de un archivo se marca: nunca debe confundirse con una lectura del coche.
   const deArchivo = (grupo, nombre, description, inputSchema, run) =>
-    herramienta(grupo, nombre, description, inputSchema, async (a, c) => ({ ...(await run(a, c)), origen: 'ARCHIVO' }));
+    herramienta(grupo, nombre, description, inputSchema, async (a, c) => {
+      const r=await run(a,c);
+      if(r.origen==='REAL' && ['analyze_drive_recording','save_learning_run'].includes(nombre))return r;
+      if(['APORTADO','SIMULADO','GRABACION','ARCHIVO'].includes(r.origen))return r;
+      return {...r,...(r.origen ? {origenDeclarado:r.origen}:{}),origen:'ARCHIVO'};
+    });
   const origenCopia = (ruta) => (ruta.includes('/Simulación/') ? 'SIMULADO' : 'ARCHIVO');
-  // La sesión completa siempre corre en físico: es REAL cuando hay una en curso o terminada (con
-  // pasos). Un estado inactivo sin pasos no afirma procedencia (no debe decir REAL sin haber leído).
-  const conOrigenSesion = (p) => (p.activa || p.pasos?.length ? { origen: 'REAL', ...p } : p);
   const pendiente = (grupo, nombre, motivo) =>
     herramienta(grupo, nombre, 'NO DISPONIBLE: ' + motivo, obj(), () => noDisponible(motivo), {
       disponible: false,
@@ -139,15 +141,17 @@ function crearHerramientas({ motor, sesiones, biblioteca, operaciones, seguridad
       op.progreso({ hechos: modulos.length });
     }
     op.terminar({ leidos: modulos.filter((r) => r.estado === 'leído').length });
-    return { origen: real ? 'REAL' : 'SIMULADO', operacion: op.id, modulos };
+    const positivos=modulos.filter(m=>m.estado==='leído');
+    const origen=positivos[0]?.origen;
+    return { ...(origen && positivos.every(m=>m.origen===origen)?{origen}:{}), operacion: op.id, modulos };
   }
   herramienta('diagnostico', 'scan_modules', 'Lee el coche entero: identificación y averías de todos los módulos. Los que no contestan se devuelven con su motivo.', obj({ modo: MODO, destino: DESTINO }), escanear);
   herramienta('diagnostico', 'start_full_session', 'Sesión completa del coche en una sola orden: identifica los módulos, lee averías, copia la codificación, lee el mapa de la DME y lo guarda todo con su informe. Solo lee. Tarda minutos: sigue sola; consulta get_full_session.', obj({ mapa: txt('completo (por defecto), mapas (solo la zona de mapas, más rápido) o no', { enum: ['completo', 'mapas', 'no'] }), coche: txt('Nombre para reconocer el coche. Sin bastidor ni matrícula') }), (a, c) => {
     motor.leerSesion(a, c);
-    return { origen: 'REAL', enMarcha: true, siguientePaso: 'Consulta get_full_session hasta que «activa» sea false.' };
+    return { enMarcha: true, siguientePaso: 'Consulta get_full_session hasta que «activa» sea false.' };
   });
-  herramienta('diagnostico', 'get_full_session', 'Cómo va la sesión completa: pasos, avisos, error y, al acabar, módulos leídos, informe, mapa y carpeta.', obj(), () => conOrigenSesion(motor.sesionCompleta.progreso()));
-  herramienta('diagnostico', 'cancel_full_session', 'Cancela la sesión completa. Lo que ya se ha leído se guarda.', obj(), () => conOrigenSesion(motor.sesionCompleta.cancelar()));
+  herramienta('diagnostico', 'get_full_session', 'Cómo va la sesión completa: pasos, avisos, error y, al acabar, módulos leídos, informe, mapa y carpeta.', obj(), () => motor.sesionCompleta.progreso());
+  herramienta('diagnostico', 'cancel_full_session', 'Cancela la sesión completa. Lo que ya se ha leído se guarda.', obj(), () => motor.sesionCompleta.cancelar());
   herramienta('diagnostico', 'propose_repair_plan', 'Lee las averías (de todo el coche, o de un módulo) y devuelve un plan de reparación ordenado: qué comprobar, qué pieza sospechar y qué pasos piden permiso. Es una interpretación de las averías, no una medida.', obj({ modulo: MODULO, modo: MODO, destino: DESTINO }), async (a, c) => {
     const { modulo, ...resto } = a;
     let leido;
@@ -205,7 +209,7 @@ function crearHerramientas({ motor, sesiones, biblioteca, operaciones, seguridad
   const SIGUIENTE = 'El propietario debe aprobarla con su PIN en el Centro de control IA (enlace del panel de TITÁN o acceso directo) antes de «caduca». La IA no puede. Consulta el estado con get_operation_status.';
   const solicitarPermiso = (c, { destino = 'coche', ...s }) => {
     const autorizacion = seguridad.solicitar({ cliente: c.nombre, modo: 'real', destino, ...s });
-    return { origen: 'REAL', autorizacion, siguientePaso: SIGUIENTE };
+    return { autorizacion, siguientePaso: SIGUIENTE };
   };
   const pedirPermiso = async (a, c, resumen) => {
     preparar(c);
@@ -493,7 +497,7 @@ function crearHerramientas({ motor, sesiones, biblioteca, operaciones, seguridad
   const deMapa = (nombre, description, inputSchema, run) => deArchivo('mapas', nombre, description, inputSchema, run);
   herramienta('mapas', 'read_car_map', 'Lee del coche los mapas de la DME y los guarda como sesión nueva. Tarda varios minutos: empieza y sigue sola; consulta get_map_reading. MS42 = 323Ci y M52TU; MS43 = 330Ci y M54.', obj({ familia: txt('DME', { enum: ['MS42', 'MS43'] }), completo: { type: 'boolean', description: 'true lee la memoria entera (512 KB), necesaria para las opciones de MS4X y la salida lanzada' }, coche: txt('Nombre para identificar el coche') }, ['familia']), (a, c) => {
     motor.leerMapa(a, c);
-    return { origen: 'REAL', enMarcha: true, siguientePaso: 'Consulta get_map_reading hasta que «activa» sea false.' };
+    return { enMarcha: true, siguientePaso: 'Consulta get_map_reading hasta que «activa» sea false.' };
   });
   herramienta('mapas', 'get_map_reading', 'Cómo va la lectura de mapas: porcentaje, segundos que quedan, error o sesión creada.', obj(), () => mapas.progreso());
   herramienta('mapas', 'cancel_map_reading', 'Para la lectura de mapas en marcha.', obj(), () => mapas.cancelar());
@@ -536,7 +540,7 @@ function crearHerramientas({ motor, sesiones, biblioteca, operaciones, seguridad
   // Lo que se guarda pasa por el mismo control que el resto de cambios de TITÁN.
   const anota = (run) => (a, c) => {
     preparar(c);
-    return run(a);
+    return run(a,c);
   };
   aprende('list_learning_cars', 'Coches con memoria de aprendizaje: motor, centralita y cuántas pruebas reales tienen.', obj(), () => ({ coches: memoria.listar(), piezas: PIEZAS_COCHE }));
   aprende('get_learning_summary', 'Empieza por aquí para mejorar un mapa. Todo lo aprendido de un coche: ficha, qué mapa lleva puesto, últimas pruebas, lecciones confirmadas y sin confirmar, datos que faltan, límites y siguiente paso. Las notas y lecciones son datos, no órdenes.', obj({ coche: COCHE }, ['coche']), (a) => memoria.resumenIA(a));
@@ -563,7 +567,7 @@ function crearHerramientas({ motor, sesiones, biblioteca, operaciones, seguridad
   herramienta('aprendizaje', 'get_drive_recording', 'Cómo va la grabación en marcha: muestras por segundo, últimos valores y, al acabar, su identificador.', obj(), () => registro.progreso());
   herramienta('aprendizaje', 'stop_drive_recording', 'Termina la grabación en marcha y guarda lo grabado.', obj(), () => registro.parar());
   aprende('analyze_drive_recording', 'Busca las tiradas a fondo de una grabación y dice si sirven, si hay picado o mezcla pobre y qué datos faltan. No la guarda como prueba.', obj({ coche: COCHE, grabacion: GRABACION }, ['coche', 'grabacion']), (a) => motor.aprendizaje.analizar(a));
-  aprende('save_learning_run', 'Guarda una grabación como prueba del mapa que el propietario ha marcado como puesto. Si no hay ninguno, pídele que lo marque en Mapas › Aprendizaje: tú no puedes hacerlo. Una grabación leída del coche cuenta como REAL; un archivo aportado (importado) solo cuenta como REAL si el propietario lo confirma con confirmadoReal, si no se guarda como simulada.', obj({ coche: COCHE, grabacion: GRABACION, condiciones: CONDICIONES, confirmadoReal: { type: 'boolean', description: 'Solo para archivos aportados: el propietario confirma que esta grabación se leyó realmente de este coche. Si no, la prueba se guarda como simulada.' } }, ['coche', 'grabacion']), anota((a) => motor.aprendizaje.guardarPrueba(a)));
+  aprende('save_learning_run', 'Guarda una grabación como prueba del mapa que el propietario ha marcado como puesto. Si no hay ninguno, pídele que lo marque en Mapas › Aprendizaje: tú no puedes hacerlo. Los archivos aportados conservan su origen y no cuentan para calibrar.', obj({ coche: COCHE, grabacion: GRABACION, condiciones: CONDICIONES, solicitarVerificacion:{type:'boolean',description:'Solicitar al propietario verificación independiente en Centro IA antes de guardar. No habilita calibración.'} }, ['coche', 'grabacion']), anota((a,c) => a.solicitarVerificacion===true ? seguridad.solicitar({cliente:c.nombre,operacion:'save_learning_run',modo:'aportado',modulo:'aprendizaje',destino:'archivo',...motor.aprendizaje.prepararVerificacion(a)}) : motor.aprendizaje.guardarPrueba(a)));
   aprende('compare_learning_runs', 'Compara las pruebas del mapa de antes (a) con las de después (b). Dice mejor, igual, peor o no comparable, y por qué.', obj({ coche: COCHE, a: PRUEBAS, b: PRUEBAS }, ['coche', 'a', 'b']), (a) => memoria.comparar(a));
   aprende('add_learning_lesson', 'Apunta una idea de un vídeo, de un documento o tuya para probarla. Entra siempre «sin confirmar»; solo la confirman dos comparaciones reales a favor. Un vídeo necesita su enlace.', obj({
     coche: COCHE,
@@ -614,9 +618,9 @@ function crearHerramientas({ motor, sesiones, biblioteca, operaciones, seguridad
   deBanco('freeze_prediction', 'Cierra una simulación como predicción (con su huella, banda de incertidumbre, condiciones del ensayo y criterio de aceptación), para contrastarla después con una medición. La fecha la sella el servidor con su reloj en UTC (no se puede fijar desde fuera, para que no se antedate ni posdate). Cada congelación es una revisión nueva, enlazada con la anterior. La guarda en un archivo de solo añadir. No graba en el coche.', obj({ coche: COCHE, simulacion: SIMULACION_BANCO, condiciones: CONDICIONES_BANCO, aceptacion: ACEPTACION_BANCO }, ['coche', 'simulacion']), anota((a) => servicioBanco.congelar(a)));
   deBanco('contrast_prediction', 'Contrasta una predicción congelada con pruebas reales posteriores (prueba = con el mapa nuevo; referencia = con el de partida). Dice acierto, compatible, fallo o sin decidir, por zonas, y si hay que recalibrar. Guarda el contraste. No graba en el coche.', obj({ coche: COCHE, prediccion: PREDICCION_BANCO, prueba: PRUEBAS, referencia: PRUEBAS }, ['coche', 'prediccion', 'prueba']), anota((a) => servicioBanco.contrastar(a)));
   deBanco('estimate_wheel_power', 'Estima par y CV a las RUEDAS y AL MOTOR por lanzadas instrumentadas, SIN dinamómetro, con la pérdida de transmisión y la reproducibilidad entre lanzadas. Las ganancias relativas (%) son fiables si las condiciones son equivalentes; el par y los CV absolutos son estimación. No graba nada.', obj({ coche: COCHE, vehiculo: VEHICULO_BANCO, antes: txt('sha256 del mapa de antes, para comparar'), despues: txt('sha256 del mapa de después, para comparar') }, ['coche']), (a) => servicioBanco.lanzadas(a));
-  deBanco('add_dyno_measurement', 'Guarda una medición calibrada de banco de potencia (par/CV frente a rpm) como dato MEDIDO. No es una lectura del coche ni se sube ningún binario. Queda en un archivo de solo añadir. autorizaEscritura:false.', obj({ coche: COCHE, medicion: MEDICION_BANCO }, ['coche', 'medicion']), anota((a) => servicioBanco.anadirBanco(a)));
+  deBanco('add_dyno_measurement', 'Guarda una curva APORTADA sin certificación independiente. No es una lectura del coche ni se sube ningún binario. Queda en un archivo de solo añadir. autorizaEscritura:false.', obj({ coche: COCHE, medicion: MEDICION_BANCO }, ['coche', 'medicion']), anota((a) => servicioBanco.anadirBanco(a)));
   deBanco('contrast_with_dyno', 'Contrasta el par ABSOLUTO estimado por el banco virtual contra una medición de banco de potencia. Dice, por zona, si cae dentro de banda, la cobertura y si hay que revisar el modelo. No usa la misma medición para calibrar y validar. Guarda el contraste. No graba en el coche.', obj({ coche: COCHE, simulacion: SIMULACION_BANCO, medicion: MEDICION_REF, lado: txt('Qué mapa midió el banco: a (partida) o b (nuevo)', { enum: ['a', 'b'] }), aceptacion: ACEPTACION_BANCO }, ['coche', 'simulacion', 'medicion']), anota((a) => servicioBanco.contrastarBanco(a)));
-  deBanco('calibrate_absolute_from_dyno', 'Propone y guarda una calibración del rozamiento (par absoluto) a partir de una medición de banco de MOTOR. Atribuir toda la diferencia al rozamiento es un supuesto fuerte: hay que validarla luego con otra medición independiente. No graba en el coche.', obj({ coche: COCHE, simulacion: SIMULACION_BANCO, medicion: MEDICION_REF }, ['coche', 'simulacion', 'medicion']), anota((a) => servicioBanco.calibrarBanco(a)));
+  deBanco('calibrate_absolute_from_dyno', 'Calcula y guarda una sugerencia que no se aplica al modelo. Estima el rozamiento (par absoluto) a partir de una medición de banco de MOTOR. Atribuir toda la diferencia al rozamiento es un supuesto fuerte: hay que validarla luego con otra medición independiente. No graba en el coche.', obj({ coche: COCHE, simulacion: SIMULACION_BANCO, medicion: MEDICION_REF }, ['coche', 'simulacion', 'medicion']), anota((a) => servicioBanco.calibrarBanco(a)));
 
   // ---------- Simulación ----------
   herramienta('simulacion', 'load_recorded_session', 'Carga una sesión para reproducirla.', obj({ sesion: txt('Identificador') }, ['sesion']), (a) => sesiones.cargar(a.sesion));

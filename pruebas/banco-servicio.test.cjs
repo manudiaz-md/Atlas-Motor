@@ -318,7 +318,7 @@ test('congela una predicción y la contrasta con una prueba posterior; todo qued
   const dir = path.join(root, 'Aprendizaje', coche, 'banco');
   const file = path.join(dir, 'prediccion-0001.json');
   const datos = JSON.parse(fs.readFileSync(file, 'utf8'));
-  datos.datos.franjas[0].ganancia += 1;
+  datos.datos.contenido.franjas[0].ganancia += 1;
   fs.writeFileSync(file, JSON.stringify(datos));
   const e3 = await servicio.get({ coche });
   assert.equal(e3.prediccionesCongeladas.length, 0);
@@ -349,7 +349,7 @@ test('banco de potencia: guarda la medición, contrasta y calibra; todo append-o
     puntos: franjas.map((f) => ({ rpm: f.rpm, parNm: f.parNm.a })),
   };
   const g = await servicio.anadirBanco({ coche, medicion });
-  assert.equal(g.medicion.origen, 'BANCO');
+  assert.equal(g.medicion.origen, 'APORTADO');
   const e1 = await servicio.get({ coche });
   assert.equal(e1.banco.length, 1);
   // Contraste contra la medición guardada (índice 0), lado A: dentro de banda.
@@ -357,11 +357,13 @@ test('banco de potencia: guarda la medición, contrasta y calibra; todo append-o
   assert.equal(c.contraste.aceptado, true, JSON.stringify(c.contraste.zonas));
   const e2 = await servicio.get({ coche });
   assert.equal(e2.contrastesBanco.length, 1);
-  // Calibración de fricción desde banco de motor: queda y pasa a usarse en el par absoluto.
+  // Una estimación aportada nunca se aplica al par absoluto.
   const cal = await servicio.calibrarBanco({ coche, simulacion, medicion: 0 });
   assert.ok(cal.calibracion.calibracionFriccion.factor);
   const e3 = await servicio.get({ coche });
-  assert.ok(e3.calibracionAbsoluta && e3.calibracionAbsoluta.factor);
+  assert.equal(e3.calibracionAbsoluta, null);
+  assert.equal(cal.aplicada, false);
+  assert.equal(e3.sugerenciasAportadas, 1);
 });
 
 test('congelar crea revisiones enlazadas (nunca reescribe ni antedata)', async (t) => {

@@ -131,7 +131,7 @@ function pintarSolicitudes(lista) {
   if (!lista.length) caja.appendChild(el('p', 'No hay solicitudes.', 'nota'));
   for (const s of lista.slice(0, 10)) {
     const d = el('div', undefined, 'solicitud');
-    d.appendChild(el('strong', s.resumen + ' · ' + (s.modo === 'real' ? 'VEHÍCULO REAL' : 'SIMULACIÓN')));
+    d.appendChild(el('strong', s.resumen + ' · ' + (s.modo === 'aportado' ? 'APORTADO' : s.modo === 'real' ? 'VEHÍCULO REAL' : 'SIMULACIÓN')));
     d.appendChild(el('div', 'Cliente: ' + s.cliente + ' · Destino: ' + s.destino + ' · ' + s.estado + (s.error ? ' · ' + s.error : '')));
     d.appendChild(el('div', 'Huella: ' + s.huella, 'nota'));
     if (s.estado === 'pendiente') {

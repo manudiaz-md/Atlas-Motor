@@ -82,6 +82,7 @@ function crearSesionCompleta({
       if (!actual.cancelar)
         throw new SesionError('No ha contestado ningún módulo. Pon el contacto y repasa el cable.');
     }
+    if (leidos.length) actual.origen = 'REAL';
     const averias = leidos.reduce((n, m) => n + (m.averias?.length ?? 0), 0);
     paso.estado = leidos.length === datos.modulos.length ? 'hecho' : 'con avisos';
     paso.texto =
@@ -251,6 +252,7 @@ function crearSesionCompleta({
       {
         fecha: new Date(clock()).toISOString(),
         coche: pedido.coche,
+        origen: actual.origen,
         cancelada: actual.cancelar,
         pasos: actual.pasos
           .filter((p) => p !== pGuardar)

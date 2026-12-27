@@ -139,7 +139,7 @@ function crearSeguridad(dirIa, { clock = Date.now, registro } = {}) {
     return s;
   }
   const publica = ({ ejecutar, ...s }) => ({
-    origen: s.modo === 'real' ? 'REAL' : 'SIMULADO',
+    origen: s.modo === 'aportado' ? 'APORTADO' : s.modo === 'real' ? 'REAL' : 'SIMULADO',
     ...s,
     creada: new Date(s.creada).toISOString(),
     caduca: new Date(s.creada + CADUCIDAD_MS).toISOString(),
@@ -171,7 +171,7 @@ function crearSeguridad(dirIa, { clock = Date.now, registro } = {}) {
       s.estado = 'fallida';
       s.error = e.message;
     }
-    registro?.anotar({ tipo: 'operacion_fisica', id, estado: s.estado, error: s.error });
+    registro?.anotar({ tipo: s.modo === 'aportado' ? 'verificacion_archivo' : 'operacion_fisica', id, estado: s.estado, error: s.error });
     return publica(s);
   }
 

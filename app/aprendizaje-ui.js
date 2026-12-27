@@ -453,6 +453,14 @@ function crearControlAprendizaje({
       'Lo que se ve en la grabación',
       node(
         'p',
+        a.origen === 'REAL'
+          ? 'Captura directa'
+          : a.origen === 'SIMULADO'
+            ? 'Simulación. No cuenta para calibrar.'
+            : 'Archivo aportado. Puedes solicitar la verificación del propietario en Centro IA mediante save_learning_run. No cuenta para calibrar.',
+      ),
+      node(
+        'p',
         a.muestras +
           ' muestras · ' +
           a.tiradas.length +
@@ -545,8 +553,16 @@ function crearControlAprendizaje({
   function pruebas() {
     const { pruebas: todas } = coche;
     const c = caja('Pruebas guardadas');
+    for (const p of coche.sinVerificar ?? [])
+      c.append(
+        node('p', p.id + ' · Histórico sin procedencia acreditada. No cuenta para calibrar.'),
+      );
+    for (const p of coche.simuladas ?? [])
+      c.append(
+        node('p', fecha(p.fecha) + ' · ' + p.origen + ' · ' + (p.motivo ?? 'No computable')),
+      );
     if (!todas.length) {
-      c.append(node('p', 'Todavía no hay ninguna.', 'muted'));
+      c.append(node('p', 'Todavía no hay pruebas físicas.', 'muted'));
       return c;
     }
     const grupos = new Map();

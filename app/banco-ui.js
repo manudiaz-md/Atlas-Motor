@@ -668,7 +668,7 @@ function crearControlBanco({ byId, enviar, node, button, errText }) {
       'Validación con banco de potencia (dinamómetro)',
       node(
         'p',
-        'Importa una medición calibrada (par/CV frente a rpm) para contrastar el par absoluto y, con banco de MOTOR, calibrar el rozamiento. El banco NO es obligatorio para las ganancias relativas.',
+        'Importa una curva aportada para comparar el par y estimar el rozamiento. No se aplica al modelo sin verificación independiente. El banco NO es obligatorio para las ganancias relativas.',
         'muted',
       ),
       node(
@@ -698,7 +698,7 @@ function crearControlBanco({ byId, enviar, node, button, errText }) {
           if (!m) return;
           const r = await hacer(() => enviar('/banco/banco-medicion', { coche, medicion: m }));
           if (r) {
-            decir('Medición guardada (' + r.medicion.puntos.length + ' puntos).');
+            decir('Curva aportada sin verificar (' + r.medicion.puntos.length + ' puntos).');
             await abrir(coche);
           }
         }),
@@ -755,7 +755,7 @@ function crearControlBanco({ byId, enviar, node, button, errText }) {
             );
             if (r) {
               decir(
-                'Calibración sugerida: factor ' +
+                'Estimación no aplicada. Factor ' +
                   coma(r.calibracion.calibracionFriccion.factor) +
                   ', duda ±' +
                   coma(r.calibracion.calibracionFriccion.dudaRelativa * 100) +

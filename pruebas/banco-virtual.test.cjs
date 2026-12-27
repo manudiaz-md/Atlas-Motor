@@ -694,7 +694,19 @@ test('lanzadas: par a la rueda y al motor, pérdida de transmisión y pendiente'
   const subida = V.estimarLanzadas({
     ficha: FICHA,
     vehiculo: VEHICULO,
-    pruebas: [prueba(z.m, 15, { mas: { condiciones: { marcha: 3, temperaturaExterior: 20, averias: 0, avisoPicado: 'apagado', pendiente: 12 } } })],
+    pruebas: [
+      prueba(z.m, 15, {
+        mas: {
+          condiciones: {
+            marcha: 3,
+            temperaturaExterior: 20,
+            averias: 0,
+            avisoPicado: 'apagado',
+            pendiente: 12,
+          },
+        },
+      }),
+    ],
   });
   assert.ok(subida.porMapa[0].franjas[0].rueda.nm > f.rueda.nm, 'la subida resta par a ruedas');
 });
@@ -719,13 +731,18 @@ test('banco de potencia: importar, contrastar dentro y fuera de banda, y calibra
     franjas = s.franjas.filter((f) => f.parNm);
   assert.ok(franjas.length >= 4, 'hacen falta franjas con par para el banco');
   const puntos = franjas.map((f) => ({ rpm: f.rpm, parNm: f.parNm.a }));
-  const medicion = V.validarMedicionBanco({ lugar: 'motor', banco: 'Banco X', dudaRelativa: 0.05, puntos });
+  const medicion = V.validarMedicionBanco({
+    lugar: 'motor',
+    banco: 'Banco X',
+    dudaRelativa: 0.05,
+    puntos,
+  });
   assert.equal(medicion.formato, 'titan-banco-virtual-dyno/1');
-  assert.equal(medicion.origen, 'BANCO');
+  assert.equal(medicion.origen, 'APORTADO');
   assert.throws(() => V.validarMedicionBanco({ lugar: 'motor', dudaRelativa: 2, puntos }), /0 y 1/);
   // Medición que coincide con la estimación: dentro de banda.
   const dentro = V.contrastarBanco({ simulacion: s, medicion, lado: 'a' });
-  assert.equal(dentro.origen, 'BANCO');
+  assert.equal(dentro.origen, 'APORTADO');
   assert.equal(dentro.aceptado, true, JSON.stringify(dentro.zonas));
   assert.equal(dentro.revisar, false);
   assert.match(dentro.huella, /^[0-9a-f]{64}$/);
@@ -741,7 +758,10 @@ test('banco de potencia: importar, contrastar dentro y fuera de banda, y calibra
   assert.ok(fuera.fueraDeBanda.length);
   // Calibración desde banco de motor: factor cerca de 1 si coincide.
   const cal = V.calibrarFriccionDesdeBanco({ simulacion: s, medicion, fisica: modelo.fisica });
-  assert.ok(Math.abs(cal.calibracionFriccion.factor - 1) < 0.2, 'factor ' + cal.calibracionFriccion.factor);
+  assert.ok(
+    Math.abs(cal.calibracionFriccion.factor - 1) < 0.2,
+    'factor ' + cal.calibracionFriccion.factor,
+  );
   assert.ok(cal.calibracionFriccion.dudaRelativa >= 0.1);
   assert.throws(
     () => V.calibrarFriccionDesdeBanco({ simulacion: s, medicion: lejos, fisica: null }),
@@ -755,7 +775,12 @@ test('banco: contrastar con la misma medición que calibró no es independiente 
     franjas = s.franjas.filter((f) => f.parNm);
   assert.ok(franjas.length >= 4);
   const puntos = franjas.map((f) => ({ rpm: f.rpm, parNm: f.parNm.a }));
-  const medicion = V.validarMedicionBanco({ lugar: 'motor', banco: 'Banco X', dudaRelativa: 0.05, puntos });
+  const medicion = V.validarMedicionBanco({
+    lugar: 'motor',
+    banco: 'Banco X',
+    dudaRelativa: 0.05,
+    puntos,
+  });
   // Se calibra el rozamiento con esta medición y se enchufa en la física (como hace el servicio).
   const cal = V.calibrarFriccionDesdeBanco({ simulacion: s, medicion, fisica: modelo.fisica });
   assert.match(cal.calibracionFriccion.medicion, /^[0-9a-f]{64}$/);

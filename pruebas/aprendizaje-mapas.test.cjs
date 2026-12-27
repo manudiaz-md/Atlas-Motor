@@ -367,7 +367,7 @@ test('lo simulado se guarda aparte y no enseña nada', async (t) => {
   assert.equal(a.comparar({ coche, a: s.id, b: s.id }).resultado, 'no comparable');
   const sim = grabar({ extra: () => [lee('SIM_RPM', 'rpm', 1)] });
   assert.throws(() => probar(null, {}, { muestras: sim }), /simulado/);
-  assert.throws(() => probar(null, {}, { origen: 'GRABACION' }), /REAL o SIMULADO/);
+  assert.throws(() => probar(null, {}, { origen: 'GRABACION' }), /REAL, APORTADO o SIMULADO/);
 });
 test('el mapa grabado lo dice el propietario; repetir la grabación o mandar un resumen no cuenta', (t) => {
   const { a, coche, probar } = banco(t);

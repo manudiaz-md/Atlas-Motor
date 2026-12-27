@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
-const { randomUUID } = require('node:crypto');
+const { randomUUID, createHash } = require('node:crypto');
 const config = require('./config.cjs');
 const obd = require('./obd.cjs');
 const puente = require('./ediabas-rev6.cjs');
@@ -306,6 +306,9 @@ function crearRegistro({
 }) {
   const carpeta = path.join(root, 'Grabaciones');
   const NOMBRE = /^grabacion-\d{8}-\d{6}-[0-9a-f]{8}$/;
+  // Evidencia local de esta ejecución. Un JSON ajeno no puede autoacreditar su origen.
+  const capturas = new Map();
+  const huella = (bytes) => createHash('sha256').update(bytes).digest('hex');
   let estado = null;
   const nada = {
     activa: false,
@@ -327,7 +330,7 @@ function crearRegistro({
       familia,
       // La procedencia de esta grabación la fijó la identificación (ver iniciar).
       // Solo se afirma cuando hay una grabación en curso o terminada; nunca en un estado inactivo.
-      origen: simulado === undefined ? undefined : simulado ? 'SIMULADO' : 'REAL',
+      origen: !n || simulado === undefined ? undefined : simulado ? 'SIMULADO' : 'REAL',
       segundos: activa ? Math.round((clock() - inicio) / 1000) : Math.round(dura),
       muestras: n,
       porSegundo: dura > 0 ? Number(((n - 1) / dura).toFixed(1)) : 0,
@@ -336,7 +339,7 @@ function crearRegistro({
       error,
     };
   }
-  function guardar(datos) {
+  function guardar(datos, coche) {
     fs.mkdirSync(carpeta, { recursive: true });
     if (fs.lstatSync(carpeta).isSymbolicLink())
       throw new MapaError('La carpeta de grabaciones no es válida.', 500);
@@ -346,13 +349,15 @@ function crearRegistro({
       .replace('T', '-')
       .slice(0, 15);
     const id = 'grabacion-' + sello + '-' + randomUUID().slice(0, 8);
-    fs.writeFileSync(path.join(carpeta, id + '.json'), JSON.stringify(datos) + '\n', {
+    const bytes = JSON.stringify(datos) + '\n';
+    fs.writeFileSync(path.join(carpeta, id + '.json'), bytes, {
       flag: 'wx',
       mode: 0o600,
     });
+    capturas.set(id, { coche, origen: datos.origen, huella: huella(bytes) });
     return id;
   }
-  async function iniciar({ familia, segundos = 120 }) {
+  async function iniciar({ coche, familia, segundos = 120 }) {
     if (estado?.activa) throw new MapaError('Ya hay una grabación en marcha.', 409);
     if (!Object.hasOwn(PLAN, familia)) throw new MapaError('Elige MS42 o MS43.');
     if (!Number.isInteger(segundos) || segundos < 5 || segundos > SEGUNDOS_MAXIMOS)
@@ -400,14 +405,17 @@ function crearRegistro({
         e.error = motivoSinDatos(r) || 'La grabación se cortó (código ' + r.exit + ').';
       if (e.muestras.length < 2) e.error ??= 'No ha llegado ningún dato.';
       else
-        e.grabacion = guardar({
-          formato: 'titan-grabacion/1',
-          origen: simulado ? 'SIMULADO' : 'REAL',
-          fuente: simulado ? 'demo' : 'coche',
-          familia,
-          fecha: new Date(t0).toISOString(),
-          muestras: e.muestras,
-        });
+        e.grabacion = guardar(
+          {
+            formato: 'titan-grabacion/1',
+            origen: simulado ? 'SIMULADO' : 'REAL',
+            fuente: simulado ? 'demo' : 'coche',
+            familia,
+            fecha: new Date(t0).toISOString(),
+            muestras: e.muestras,
+          },
+          coche,
+        );
     } catch (x) {
       e.error = x instanceof MapaError ? x.message : 'No se pudo grabar.';
     } finally {
@@ -432,29 +440,43 @@ function crearRegistro({
     const grabacion = guardar({
       formato: 'titan-grabacion/1',
       // Un archivo aportado por quien lo importa no se ha verificado contra el coche:
-      // nace APORTADO y solo asciende a REAL con confirmación explícita (ver guardarPrueba).
+      // conserva siempre la procedencia APORTADO.
       origen: 'APORTADO',
       fuente: 'archivo',
       fecha: new Date(clock()).toISOString(),
       muestras,
     });
-    return { grabacion, muestras: muestras.length, usadas, sinUsar };
+    return { grabacion, origen: 'APORTADO', muestras: muestras.length, usadas, sinUsar };
   }
-  function abrir(id) {
+  function abrir(id, coche) {
     if (typeof id !== 'string' || !NOMBRE.test(id))
       throw new MapaError('Grabación no válida.', 404);
     const file = path.join(carpeta, id + '.json');
-    let datos;
+    let datos, bytes;
     try {
       const st = fs.lstatSync(file);
       if (!st.isFile() || st.size > 64 * 1024 * 1024) throw Error();
-      datos = JSON.parse(fs.readFileSync(file, 'utf8'));
+      bytes = fs.readFileSync(file);
+      datos = JSON.parse(bytes);
     } catch {
       throw new MapaError('Esa grabación no existe o está dañada.', 404);
     }
     if (datos.formato !== 'titan-grabacion/1' || !Array.isArray(datos.muestras))
       throw new MapaError('Esa grabación está dañada.');
-    return datos;
+    const evidencia = capturas.get(id);
+    const sha256 = huella(bytes);
+    if (evidencia && evidencia.huella !== sha256)
+      throw new MapaError('Grabación modificada: no se puede acreditar su integridad.');
+    if (evidencia?.origen === 'REAL' && coche !== undefined && evidencia.coche !== coche)
+      throw new MapaError('La grabación no está vinculada a este coche.');
+    const origen = evidencia?.origen ?? (datos.origen === 'SIMULADO' ? 'SIMULADO' : 'APORTADO');
+    return {
+      ...datos,
+      origen,
+      importadoEnSesion: evidencia?.origen === 'APORTADO',
+      fuente: evidencia ? datos.fuente : 'archivo',
+      sha256,
+    };
   }
   return { iniciar, parar, progreso, importar, abrir };
 }

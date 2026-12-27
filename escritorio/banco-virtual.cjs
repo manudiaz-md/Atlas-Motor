@@ -959,7 +959,9 @@ function simular({ modelo, mapaA, mapaB, def, puntos }) {
         : []),
       ...(deBin
         ? []
-        : ['La curva de encendido es de reserva: trata la ganancia como estimación no contrastada.']),
+        : [
+            'La curva de encendido es de reserva: trata la ganancia como estimación no contrastada.',
+          ]),
       ...(hayAbsoluto
         ? [
             'El par y los CV absolutos son estimación con el rozamiento sin calibrar; su incertidumbre crece con las rpm. Para cerrarla falta: ' +
@@ -1651,9 +1653,11 @@ function estimarLanzadas({ ficha, vehiculo, pruebas, antes = null, despues = nul
         '): es una estimación, no una medida.',
       ...(equivalentes
         ? []
-        : ['Las lanzadas no están en condiciones equivalentes: ' +
-          (difTemp > 5 ? 'más de 5 °C de diferencia de temperatura. ' : '') +
-          (difPend > 2 ? 'más de 2 % de diferencia de pendiente.' : '')]),
+        : [
+            'Las lanzadas no están en condiciones equivalentes: ' +
+              (difTemp > 5 ? 'más de 5 °C de diferencia de temperatura. ' : '') +
+              (difPend > 2 ? 'más de 2 % de diferencia de pendiente.' : ''),
+          ]),
       ...fisica.avisos,
     ],
     faltaMedir: [...FALTA_CALIBRAR_FRICCION],
@@ -1693,7 +1697,7 @@ function validarMedicionBanco(medicion) {
   const texto = (x, n) => (typeof x === 'string' ? x.slice(0, n) : null);
   return {
     formato: 'titan-banco-virtual-dyno/1',
-    origen: 'BANCO',
+    origen: 'APORTADO',
     lugar,
     banco: texto(m.banco, 80),
     dudaRelativa,
@@ -1718,7 +1722,8 @@ const huellaMedicion = (med) => huellaDe(med?.puntos ?? null);
 function contrastarBanco({ simulacion, medicion, lado = 'b', fisica = null, aceptacion = null }) {
   if (simulacion?.formato !== 'titan-banco-virtual-simulacion/1')
     throw new MapaError('Hace falta una simulación del banco virtual.');
-  const med = medicion?.formato === 'titan-banco-virtual-dyno/1' ? medicion : validarMedicionBanco(medicion);
+  const med =
+    medicion?.formato === 'titan-banco-virtual-dyno/1' ? medicion : validarMedicionBanco(medicion);
   if (lado !== 'a' && lado !== 'b') throw new MapaError('«lado» es a o b.');
   const rend = fisica?.rendimiento ?? med.rendimiento ?? null,
     aMotor = med.lugar === 'motor';
@@ -1758,7 +1763,7 @@ function contrastarBanco({ simulacion, medicion, lado = 'b', fisica = null, acep
   const c = JSON.parse(
     JSON.stringify({
       formato: 'titan-banco-virtual-contraste-banco/1',
-      origen: 'BANCO',
+      origen: 'APORTADO',
       lado,
       lugar: med.lugar,
       banco: med.banco,
@@ -1793,7 +1798,8 @@ function contrastarBanco({ simulacion, medicion, lado = 'b', fisica = null, acep
 /* Propone una calibración de fricción (factor y dudaRelativa) a partir de una medición de banco de
    MOTOR. No la aplica sola ni usa la misma medición para validar: hay que contrastar con otra. */
 function calibrarFriccionDesdeBanco({ simulacion, medicion, fisica }) {
-  const med = medicion?.formato === 'titan-banco-virtual-dyno/1' ? medicion : validarMedicionBanco(medicion);
+  const med =
+    medicion?.formato === 'titan-banco-virtual-dyno/1' ? medicion : validarMedicionBanco(medicion);
   if (med.lugar !== 'motor')
     throw new MapaError('Para calibrar el rozamiento hace falta una medición de banco de MOTOR.');
   if (!fisica?.cilindradaCc) throw new MapaError('Falta la física del coche (cilindrada).');
@@ -1816,11 +1822,15 @@ function calibrarFriccionDesdeBanco({ simulacion, medicion, fisica }) {
     dudaRelativa = Math.max(0.1, redondear(residuo, 3));
   return {
     formato: 'titan-banco-virtual-calibracion-friccion/1',
-    origen: 'BANCO',
+    origen: 'APORTADO',
     banco: med.banco,
     /* Se guarda la huella de la medición que calibró: así un contraste con ESA MISMA medición se
        detecta y no cuenta como validación (hay que validar con una medición independiente). */
-    calibracionFriccion: { factor: redondear(factor, 3), dudaRelativa, medicion: huellaMedicion(med) },
+    calibracionFriccion: {
+      factor: redondear(factor, 3),
+      dudaRelativa,
+      medicion: huellaMedicion(med),
+    },
     puntos: factores.length,
     cobertura: pct(conPar.length ? factores.length / conPar.length : 0),
     autorizaEscritura: false,

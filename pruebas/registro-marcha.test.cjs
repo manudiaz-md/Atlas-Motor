@@ -238,30 +238,12 @@ test('Un registro importado nace APORTADO y, sin confirmar, no cuenta como REAL 
   // Un archivo aportado no se ha verificado contra el coche: nace APORTADO, nunca REAL.
   const { grabacion } = s.registro.importar({ nombre: 'log.csv', texto: CSV_APORTADO });
   assert.equal(s.registro.abrir(grabacion).origen, 'APORTADO');
-  // Sin confirmación explícita, la prueba se guarda como simulada y no cuenta para aprender.
   const p = s.guardarPrueba({ coche, grabacion, condiciones: { marcha: 3 } });
-  assert.equal(p.origen, 'SIMULADO');
+  assert.equal(p.origen, 'APORTADO');
   assert.equal(p.cuenta, false);
   const abierto = s.memoria.abrir({ coche });
   assert.equal(abierto.pruebas.length, 0);
   assert.equal(abierto.simuladas.length, 1);
-});
-
-test('Un registro aportado solo asciende a REAL si el propietario lo confirma (B0.2)', (t) => {
-  const root = carpeta(t);
-  const s = crearServicioAprendizaje({
-    root,
-    mapas: mapasFalsos,
-    runGrupo: grupo('MS430DS0'),
-    runRegistro: async () => ({ exit: 0 }),
-  });
-  const { id: coche } = s.memoria.crearCoche(FICHA);
-  s.memoria.marcarPuesto({ coche, sesion: SESION, propuesta: null });
-  const { grabacion } = s.registro.importar({ nombre: 'log.csv', texto: CSV_APORTADO });
-  const p = s.guardarPrueba({ coche, grabacion, condiciones: { marcha: 3 }, confirmadoReal: true });
-  assert.equal(p.origen, 'REAL');
-  assert.equal(p.cuenta, true);
-  assert.equal(s.memoria.abrir({ coche }).pruebas.length, 1);
 });
 
 test('El estado de la grabación no afirma REAL cuando no hay lectura (B0.2)', async (t) => {

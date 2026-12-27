@@ -16,14 +16,8 @@ function crearServicioBanco({ aprendizaje, mapas, clock = Date.now }) {
   const registro = (coche) => memoria.registroBanco({ coche });
   const ahora = () => new Date(clock()).toISOString();
 
-  /* Si hay una calibración de fricción medida en banco para este coche, se enchufa en la física del
-     modelo para que el par absoluto la use. No cambia la versión del modelo (es el mismo ajuste). */
-  const calibracionDe = (d) => d.calibraciones?.at(-1)?.calibracionFriccion ?? null;
-  const modeloCal = (d) => {
-    const cal = calibracionDe(d);
-    if (!d.modelo?.fisica || !cal) return d.modelo;
-    return { ...d.modelo, fisica: { ...d.modelo.fisica, calibracionFriccion: cal } };
-  };
+  // El banco acepta comparaciones, pero no tiene una vía de certificación física.
+  const modeloCal = (d) => d.modelo;
 
   /* La sesión que se usa: la indicada o, si no, el mapa que el propietario marcó como puesto. */
   function resolverSesion({ coche, sesion, propuesta }, d) {
@@ -59,7 +53,8 @@ function crearServicioBanco({ aprendizaje, mapas, clock = Date.now }) {
       mapaPuesto: d.puesto,
       calibrado: d.modelo?.estado === 'calibrado',
       modelo: d.modelo,
-      calibracionAbsoluta: calibracionDe(d),
+      calibracionAbsoluta: null,
+      sugerenciasAportadas: d.calibraciones.length,
       prediccionesCongeladas: d.predicciones.map((p) => ({
         huella: p.huella,
         fecha: p.fecha,
@@ -81,6 +76,7 @@ function crearServicioBanco({ aprendizaje, mapas, clock = Date.now }) {
         medida: c.medida,
       })),
       banco: (d.dyno ?? []).map((m) => ({
+        origen: 'APORTADO',
         banco: m.banco,
         lugar: m.lugar,
         dudaRelativa: m.dudaRelativa,
@@ -88,6 +84,7 @@ function crearServicioBanco({ aprendizaje, mapas, clock = Date.now }) {
         mapa: m.mapa,
       })),
       contrastesBanco: (d.dynoContrastes ?? []).map((c) => ({
+        origen: 'APORTADO',
         banco: c.banco,
         lado: c.lado,
         lugar: c.lugar,
@@ -104,9 +101,7 @@ function crearServicioBanco({ aprendizaje, mapas, clock = Date.now }) {
         AVISO_FISICA,
         'El banco no graba en el coche: sus propuestas las decide el propietario y grabar exige copia, permiso y registro.',
         ...(d.modelo ? [] : ['Todavía no hay un modelo calibrado de este coche.']),
-        ...(calibracionDe(d)
-          ? ['El par absoluto usa una calibración de fricción medida en banco para este coche.']
-          : []),
+        'Las curvas aportadas no tienen validación independiente. Su ajuste es orientativo y no se aplica al modelo.',
       ],
     };
   }
@@ -223,7 +218,7 @@ function crearServicioBanco({ aprendizaje, mapas, clock = Date.now }) {
   async function anadirBanco({ coche, medicion }) {
     const limpia = V.validarMedicionBanco(medicion);
     registro(coche).guardar('dyno', limpia);
-    return { medicion: limpia, autorizaEscritura: false };
+    return { origen: 'APORTADO', medicion: limpia, autorizaEscritura: false };
   }
 
   /* Contrasta el par ABSOLUTO estimado contra una medición de banco. Guarda el contraste. */
@@ -238,7 +233,7 @@ function crearServicioBanco({ aprendizaje, mapas, clock = Date.now }) {
       aceptacion,
     });
     registro(coche).guardar('dynocontraste', contraste);
-    return { contraste, autorizaEscritura: false };
+    return { origen: 'APORTADO', contraste, autorizaEscritura: false };
   }
 
   /* Propone (y guarda) una calibración de fricción desde una medición de banco de motor. */
@@ -251,7 +246,7 @@ function crearServicioBanco({ aprendizaje, mapas, clock = Date.now }) {
       fisica: modeloCal(d)?.fisica ?? d.modelo?.fisica ?? null,
     });
     registro(coche).guardar('calibracion', calibracion);
-    return { calibracion, autorizaEscritura: false };
+    return { origen: 'APORTADO', aplicada: false, calibracion, autorizaEscritura: false };
   }
 
   /* La medición puede venir entera o como índice de una ya guardada (histórico). */

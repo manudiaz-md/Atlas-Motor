@@ -17,41 +17,92 @@ function crearServicioAprendizaje({ root, clock, mapas, runRegistro, runGrupo })
 
   const grabar = ({ coche, segundos }) =>
     registro.iniciar({
+      coche,
       familia: familiaDe(coche),
       ...(segundos === undefined ? {} : { segundos }),
     });
 
   /* Qué se ve en una grabación, sin guardarla como prueba. */
   function analizar({ coche, grabacion }) {
-    const { muestras, fuente } = registro.abrir(grabacion);
+    const { muestras, fuente, origen } = registro.abrir(grabacion, coche);
     return {
       grabacion,
       fuente,
+      origen,
       ...memoria.analizarTirada(muestras, {
         bandaAncha: memoria.abrir({ coche }).ficha.bandaAncha,
       }),
     };
   }
   /* La prueba se apunta al mapa que el propietario ha marcado como puesto. */
-  function guardarPrueba({ coche, grabacion, condiciones, confirmadoReal }) {
+  function prepararVerificacion(pedido) {
+    const copia = structuredClone(pedido);
+    const { coche, grabacion, condiciones } = copia;
+    function vinculo() {
+      const r = registro.abrir(grabacion, coche);
+      if (!r.importadoEnSesion || Object.hasOwn(copia, 'confirmadoReal'))
+        throw new MapaError(
+          'Se requiere un archivo aportado en esta sesión sin confirmación del cliente.',
+        );
+      const mapa = memoria.puesto({ coche });
+      if (!mapa) throw new MapaError('Falta marcar el mapa puesto.');
+      return {
+        coche,
+        grabacion,
+        sha256: r.sha256,
+        condiciones,
+        mapa,
+        ficha: require('node:crypto')
+          .createHash('sha256')
+          .update(JSON.stringify(memoria.abrir({ coche }).ficha))
+          .digest('hex'),
+        finalidad: 'Verificar archivo aportado sin calibración física',
+      };
+    }
+    const contenido = vinculo(),
+      enlace = JSON.stringify(contenido);
+    return {
+      contenido,
+      resumen: [
+        contenido.finalidad,
+        coche,
+        grabacion,
+        contenido.mapa.sesion,
+        contenido.sha256,
+        JSON.stringify(condiciones),
+      ].join(' · '),
+      ejecutar: () => {
+        if (JSON.stringify(vinculo()) !== enlace)
+          throw new MapaError('Ha cambiado el archivo, la ficha o el mapa.');
+        return registrar(copia, JSON.parse(enlace));
+      },
+    };
+  }
+  function guardarPrueba(pedido) {
+    return registrar(pedido);
+  }
+  function registrar(pedido, validacion) {
+    if (Object.hasOwn(pedido, 'confirmadoReal'))
+      throw new MapaError(
+        'No hay confirmación independiente. El archivo aportado no puede contar como medición física.',
+      );
+    const { coche, grabacion, condiciones } = pedido;
     const m = memoria.puesto({ coche });
     if (!m)
       throw new MapaError(
         'Falta saber qué mapa lleva el coche. Márcalo tú en Mapas › Aprendizaje.',
         409,
       );
-    const { muestras, familia, origen } = registro.abrir(grabacion);
+    const { muestras, familia, origen, sha256 } = registro.abrir(grabacion, coche);
     if (familia && familia !== familiaDe(coche))
       throw new MapaError('Esa grabación es de otra centralita.');
-    // REAL solo si la grabación ya era REAL (verificada contra el coche), o si es un archivo
-    // APORTADO que el propietario confirma como real de forma explícita. Ante duda, SIMULADO.
-    const esReal = origen === 'REAL' || (origen === 'APORTADO' && confirmadoReal === true);
     return memoria.registrarPrueba({
       coche,
       mapa: { sesion: m.sesion, propuesta: m.propuesta, sha256: m.sha256, grabado: true },
       muestras,
       condiciones,
-      origen: esReal ? 'REAL' : 'SIMULADO',
+      origen,
+      captura: { grabacion, coche, sha256, ...(validacion ? { validacion } : {}) },
     });
   }
   /* El paso se calcula otra vez al guardar: lo que se propone es siempre lo último. */
@@ -72,6 +123,7 @@ function crearServicioAprendizaje({ root, clock, mapas, runRegistro, runGrupo })
     grabar,
     analizar,
     guardarPrueba,
+    prepararVerificacion,
     guardarPaso,
     inicio: () => ({
       coches: memoria.listar(),
