@@ -133,6 +133,7 @@ Source: "{#Staging}\escritorio\codificacion-coche.cjs"; DestDir: "{app}\escritor
 Source: "{#Staging}\escritorio\componentes-coche.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\codificacion-textos.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\daten-ncs.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
+Source: "{#Staging}\app\modo-taller.js"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "{#Staging}\app\mapas-ui.js"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "{#Staging}\app\mapas-grafica.js"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\ms4x.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
