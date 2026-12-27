@@ -503,9 +503,8 @@ function crearHerramientas({ motor, sesiones, biblioteca, operaciones, seguridad
   };
   const PIEZAS_MOTOR = { ...obj({ admision: txt('Colector de admisión', { enum: PIEZAS.admision }), caudalimetro: txt('Caudalímetro montado', { enum: PIEZAS.caudalimetro }), inyectores: txt('Inyectores montados', { enum: PIEZAS.inyectores }) }), description: 'Piezas cambiadas en el motor. Pregúntaselo al propietario; no lo supongas' };
   const deMapa = (nombre, description, inputSchema, run) => deArchivo('mapas', nombre, description, inputSchema, run);
-  herramienta('mapas', 'read_car_map', 'Lee del coche los mapas de la DME y los guarda como sesión nueva. Tarda varios minutos: empieza y sigue sola; consulta get_map_reading. MS42 = 323Ci y M52TU; MS43 = 330Ci y M54.', obj({ familia: txt('DME', { enum: ['MS42', 'MS43'] }), completo: { type: 'boolean', description: 'true lee la memoria entera (512 KB), necesaria para las opciones de MS4X y la salida lanzada' }, coche: txt('Nombre para identificar el coche') }, ['familia']), (a, c) => {
-    motor.leerMapa(a, c);
-    return { enMarcha: true, siguientePaso: 'Consulta get_map_reading hasta que «activa» sea false.' };
+  herramienta('mapas', 'read_car_map', 'Comprueba la disponibilidad de lectura flash por OBD. Sin contrato validado no inicia la lectura.', obj({ familia: txt('DME', { enum: ['MS42', 'MS43'] }), completo: { type: 'boolean', description: 'true solicita imagen flash, sin garantía de copia restaurable' }, coche: txt('Nombre para identificar el coche') }, ['familia']), (a, c) => {
+    return motor.leerMapa(a, c);
   });
   herramienta('mapas', 'get_map_reading', 'Cómo va la lectura de mapas: porcentaje, segundos que quedan, error o sesión creada.', obj(), () => mapas.progreso());
   herramienta('mapas', 'cancel_map_reading', 'Para la lectura de mapas en marcha.', obj(), () => mapas.cancelar());

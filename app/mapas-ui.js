@@ -128,11 +128,11 @@ function crearControlMapas({
           'span',
           fecha(s.fecha) +
             ' · ' +
-            (s.procedencia === 'coche' ? 'leído del coche' : s.archivo || 'archivo'),
+            (s.origen === 'SIMULADO' ? 'SIMULADO' : 'APORTADO · ' + (s.archivo || 'archivo local')),
         ),
         node(
           'span',
-          (s.completo ? 'Entera' : 'Solo mapas') +
+          (s.completo ? 'Imagen flash · Alcance sin verificar' : 'Solo mapas') +
             (s.propuestas
               ? ' · ' + s.propuestas + (s.propuestas === 1 ? ' propuesta' : ' propuestas')
               : ''),

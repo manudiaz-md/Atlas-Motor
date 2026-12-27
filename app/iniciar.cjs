@@ -178,7 +178,6 @@ function start(options = {}) {
   const componentes = crearComponentes(options.runTrabajo ? { run: options.runTrabajo } : {});
   const mapas = crearMapas({
     root: options.root || projectRoot,
-    ...(options.runMemoria ? { runMemoria: options.runMemoria } : {}),
     ...(options.descargarMs4x ? { descargar: options.descargarMs4x } : {}),
     // Con otra carpeta de datos (pruebas) no se busca el Drive del propietario.
     ...(options.root ? { buscarDrive: options.buscarDrive || (() => null) } : {}),
@@ -748,15 +747,8 @@ function start(options = {}) {
   async function leerMapa(body, send) {
     if (agent || body.modo !== 'fisico')
       return send(403, { error: 'La lectura de mapas requiere el modo Coche real.' });
-    if (body.familia === 'MS42') return send(409, { error: mapas.avisoMS42 });
-    await esperarTurno();
     if (busy) return send(409, { error: 'Operación en curso.' });
-    busy = true;
-    const lectura = rutasMapas['/mapas/leer'](mapas, body).finally(() => {
-      busy = false;
-    });
-    lectura.catch(() => {});
-    return send(202, mapas.progreso());
+    return send(409, mapas.bloqueoFlash(body));
   }
   async function gestionarMapas(req, send, len) {
     if (agent) return send(403, { error: 'Los mapas se trabajan desde el taller local.' });

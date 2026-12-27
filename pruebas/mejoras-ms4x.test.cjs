@@ -600,7 +600,7 @@ test('MS43 entera: si solo falla la monitorización se guarda la copia, pero no 
     crearMapas({
       root,
       buscarDrive: () => null,
-      runMemoria: async (_, { desde, trozo, veces }) => ({
+      simularTramo: async (_, { desde, trozo, veces }) => ({
         exit: 0,
         bytes: bytes.subarray(desde, desde + trozo * veces),
       }),

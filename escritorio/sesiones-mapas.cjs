@@ -35,12 +35,94 @@ const sello = (d) => {
   );
 };
 
-function crearMapas({ root, runMemoria, descargar, clock = Date.now, buscarDrive }) {
+function crearMapas({ root, simularTramo, descargar, clock = Date.now, buscarDrive }) {
   const carpeta = path.join(root, 'Sesiones');
   const ms4x = crearMs4x({ carpeta: path.join(root, 'definiciones'), descargar, clock });
   const nube = crearNube({ root, clock, ...(buscarDrive ? { buscar: buscarDrive } : {}) });
-  const correr = runMemoria || ((...a) => require('./ediabas-rev6.cjs').runMemoria(...a));
-  const memoria = new Map();
+  // Solo se inyecta en pruebas. El lector de diagnóstico nunca es un backend flash.
+  const simulada = Symbol('simulada');
+  const historial = [];
+  // Prueba de contrato sin puerto ni implementación física. Una única reserva para las tres pasadas.
+  async function ensayarFlash({ familia, completo = false, version }, adaptador) {
+    if (
+      !['MS42', 'MS43'].includes(familia) ||
+      typeof completo !== 'boolean' ||
+      typeof version !== 'string'
+    )
+      throw new MapaError('Petición de ensayo no válida.');
+    if (lectura?.activa) throw new MapaError('Operación en curso.', 409);
+    const longitud = completo ? M.CAL[familia].completo : M.CAL[familia].largo;
+    const operacion = completo ? 'B02' : 'B01';
+    lectura = {
+      activa: true,
+      origen: 'SIMULADO',
+      familia,
+      operacion,
+      total: 3,
+      hechos: 0,
+      inicio: clock(),
+      sesion: null,
+    };
+    try {
+      return await adaptador.exclusivo(async () => {
+        const huellas = [];
+        let bytes;
+        for (let pasada = 1; pasada <= 3; pasada++) {
+          if (lectura.cancelar) throw new MapaError('Lectura cancelada.');
+          const r = await adaptador.leer({ familia, version, operacion, pasada });
+          if (
+            lectura.cancelar ||
+            r?.estado !== 'OK' ||
+            !Buffer.isBuffer(r.bytes) ||
+            r.bytes.length !== longitud
+          )
+            throw new MapaError('Ensayo interrumpido o incompleto.');
+          bytes = Buffer.from(r.bytes);
+          const m = M.abrir(bytes);
+          if (m.familia !== familia || m.version !== version || m.completo !== completo)
+            throw new MapaError('Variante o versión incompatible.');
+          huellas.push(sha256(bytes));
+          if (huellas.at(-1) !== huellas[0]) throw new MapaError('Lecturas diferentes.');
+          lectura.hechos = pasada;
+        }
+        const ficha = guardar(bytes, { procedencia: simulada, huellas });
+        lectura.sesion = ficha.sesion;
+        return ficha;
+      });
+    } catch (e) {
+      lectura.error = 'Ensayo no completado.';
+      throw e;
+    } finally {
+      lectura.activa = false;
+    }
+  }
+  function bloqueoFlash({ familia, completo = false }) {
+    if (!['MS42', 'MS43'].includes(familia) || typeof completo !== 'boolean')
+      throw new MapaError('Elige MS42 o MS43 y un alcance válido.');
+    if (lectura?.activa) throw new MapaError('Operación en curso.', 409);
+    lectura = null;
+    const operacion = completo ? 'B02' : 'B01';
+    const ultimo = {
+      operacion,
+      familia,
+      alcance: completo ? 'imagen-flash' : 'calibracion',
+      estado: 'BLOQUEADA',
+      codigo: 'FLASH_SIN_CONTRATO',
+      origen: null,
+      activa: false,
+      enMarcha: false,
+      sesion: null,
+      fecha: new Date(clock()).toISOString(),
+      error:
+        operacion +
+        ' · Falta validar el perfil de lectura flash ' +
+        familia +
+        ' por OBD. No se ha usado el cable ni guardado un BIN.',
+    };
+    historial.push(ultimo);
+    if (historial.length > 32) historial.shift();
+    return { ...ultimo };
+  }
   let lectura = null;
 
   /* ---------- Carpetas ---------- */
@@ -66,7 +148,8 @@ function crearMapas({ root, runMemoria, descargar, clock = Date.now, buscarDrive
     return dir;
   }
   const ficheroDe = (dir) => JSON.parse(fs.readFileSync(path.join(dir, 'sesion.json'), 'utf8'));
-  function guardar(bytes, { procedencia, nombre = null, coche = '' }) {
+  function guardar(bytes, { procedencia, huellas, nombre = null, coche = '' }) {
+    const origen = procedencia === simulada ? 'SIMULADO' : 'APORTADO';
     const m = M.abrir(bytes);
     const d = new Date(clock());
     fs.mkdirSync(carpeta, { recursive: true });
@@ -91,7 +174,13 @@ function crearMapas({ root, runMemoria, descargar, clock = Date.now, buscarDrive
           formato: 'titan-sesion-mapa/1',
           sesion: id,
           fecha: d.toISOString(),
-          procedencia,
+          procedencia: origen === 'SIMULADO' ? 'simulacion' : 'archivo',
+          origen,
+          longitud: bytes.length,
+          restaurable: false,
+          regionesVerificadas: [],
+          ...(origen === 'SIMULADO' && huellas ? { huellas } : {}),
+          alcance: m.completo ? 'imagen-flash' : 'calibracion',
           archivo: nombre && path.basename(String(nombre)).slice(0, 120),
           coche: String(coche || '').slice(0, 60),
           ...M.resumen(m),
@@ -100,19 +189,16 @@ function crearMapas({ root, runMemoria, descargar, clock = Date.now, buscarDrive
         2,
       ) + '\n',
     );
-    void nube.sincronizar();
+    if (origen !== 'SIMULADO') void nube.sincronizar();
     return abrirSesion(id);
   }
   function mapaDe(sesion) {
-    if (memoria.has(sesion)) return memoria.get(sesion);
     const dir = rutaDe(sesion),
       f = ficheroDe(dir),
       bytes = fs.readFileSync(path.join(dir, 'mapa actual.bin'));
     if (sha256(bytes) !== f.sha256)
       throw new MapaError('El mapa guardado de esta sesión está dañado.');
     const m = M.abrir(bytes);
-    memoria.set(sesion, m);
-    if (memoria.size > 6) memoria.delete(memoria.keys().next().value);
     return m;
   }
   function propuestasDe(dir) {
@@ -134,7 +220,22 @@ function crearMapas({ root, runMemoria, descargar, clock = Date.now, buscarDrive
   const carpetaVisible = (id) => 'Sesiones/' + id;
   function abrirSesion(sesion) {
     const dir = rutaDe(sesion);
-    return { ...ficheroDe(dir), carpeta: carpetaVisible(sesion), propuestas: propuestasDe(dir) };
+    const ficha = ficheroDe(dir);
+    const bytes = fs.readFileSync(path.join(dir, 'mapa actual.bin'));
+    if (ficha.sesion !== sesion || sha256(bytes) !== ficha.sha256)
+      throw new MapaError('BIN de sesión dañado.');
+    return {
+      ...ficha,
+      ...M.resumen(M.abrir(bytes)),
+      restaurable: false,
+      regionesVerificadas: [],
+      procedenciaOriginal: ficha.procedencia,
+      procedencia: ficha.procedencia === 'simulacion' ? 'simulacion' : 'archivo',
+      origen: ficha.procedencia === 'simulacion' ? 'SIMULADO' : 'APORTADO',
+      longitud: bytes.length,
+      carpeta: carpetaVisible(sesion),
+      propuestas: propuestasDe(dir),
+    };
   }
   function sesiones() {
     let lista;
@@ -164,7 +265,7 @@ function crearMapas({ root, runMemoria, descargar, clock = Date.now, buscarDrive
     for (let hecho = 0; hecho < largo; ) {
       if (lectura?.cancelar) throw new MapaError('Lectura cancelada.', 409);
       const veces = Math.min(TANDA, Math.ceil((largo - hecho) / TROZO));
-      const r = await correr(sgbd, { desde: desde + hecho, trozo: TROZO, veces });
+      const r = await simularTramo(sgbd, { desde: desde + hecho, trozo: TROZO, veces });
       if (r.exit !== 0)
         throw new MapaError(
           FALLOS[r.exit] ?? 'No se pudo leer la centralita (código ' + r.exit + ').',
@@ -193,6 +294,10 @@ function crearMapas({ root, runMemoria, descargar, clock = Date.now, buscarDrive
   const PERFIL = { MS43: 'MS430DS0' };
   /* Primero pregunta la firma: solo sigue si la memoria que contesta es de verdad la de los mapas. */
   async function leerCoche({ familia, completo = false, coche = '' }) {
+    if (!simularTramo) {
+      const estado = bloqueoFlash({ familia, completo });
+      throw Object.assign(new MapaError(estado.error, 409), { codigo: estado.codigo });
+    }
     if (familia === 'MS42') throw new MapaError(avisoMS42, 409);
     if (!Object.hasOwn(PERFIL, familia)) throw new MapaError('Elige MS42 o MS43.');
     if (lectura?.activa) throw new MapaError('Ya hay una lectura en marcha.', 409);
@@ -224,7 +329,7 @@ function crearMapas({ root, runMemoria, descargar, clock = Date.now, buscarDrive
         throw new MapaError(
           'La suma del mapa leído no cuadra: la lectura llegó con errores. Vuelve a leer.',
         );
-      const s = guardar(bytes, { procedencia: 'coche', coche });
+      const s = guardar(bytes, { procedencia: simulada, coche });
       lectura.sesion = s.sesion;
       return s;
     } catch (e) {
@@ -235,7 +340,7 @@ function crearMapas({ root, runMemoria, descargar, clock = Date.now, buscarDrive
     }
   }
   function progreso() {
-    if (!lectura) return { activa: false };
+    if (!lectura) return { activa: false, ...historial.at(-1) };
     const { inicio, cancelar, ...l } = lectura;
     const seg = (clock() - inicio) / 1000;
     return {
@@ -451,7 +556,9 @@ function crearMapas({ root, runMemoria, descargar, clock = Date.now, buscarDrive
     guardar,
     sesiones,
     abrirSesion,
-    avisoMS42,
+    ensayo: ensayarFlash,
+    bloqueoFlash,
+    historialFlash: () => historial.map((x) => ({ ...x })),
     leerCoche,
     progreso,
     cancelar,

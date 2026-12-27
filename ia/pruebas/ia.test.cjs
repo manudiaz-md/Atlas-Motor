@@ -490,10 +490,11 @@ test('todos los trabajos de BMW: leer es libre, mover pide permiso y lo protegid
   assert.ok((await bien('list_ecu_components', { modulo: 'confort', fichero: 'ZKE5' })).tablas.some((x) => x.nombre === 'BITS' && x.filas.length === 95));
 });
 test('mapas y codificación del coche: sin una lectura buena no se guarda ni se prepara nada', async () => {
-  assert.equal((await bien('read_car_map', { familia: 'MS43' })).enMarcha, true);
+  assert.equal((await bien('read_car_map', { familia: 'MS43' })).enMarcha, false);
   let p;
   for (let i = 0; i < 50 && (p = await bien('get_map_reading')).activa !== false; i++) await new Promise((o) => setTimeout(o, 20));
-  assert.match(p.error, /no son sus mapas/);
+  assert.equal(p.codigo, 'FLASH_SIN_CONTRATO');
+  assert.equal(p.origen, null);
   const s = await bien('list_map_sessions');
   assert.deepEqual(s.sesiones, []);
   assert.equal(s.drive.estado, 'sin-drive');

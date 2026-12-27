@@ -33,7 +33,6 @@ function crearMotor({
   runLsz,
   runGrupo,
   runCodificacion,
-  runMemoria,
   runTrabajo,
   runRegistro,
   descargarMs4x,
@@ -124,7 +123,6 @@ function crearMotor({
   const mapas = crearMapas({
     root: datos,
     clock,
-    runMemoria: conEspera(runMemoria || directo('runMemoria')),
     descargar: descargarMs4x,
     // Con otra carpeta de datos no se toca el Drive del propietario.
     buscarDrive: buscarDrive || (env.TITAN_DATOS ? () => null : undefined),
@@ -151,8 +149,7 @@ function crearMotor({
   /* Leer un mapa tarda minutos: se deja en marcha y se pregunta cómo va. */
   function leerMapa(pedido, cliente) {
     puedeLeer(cliente);
-    if (mapas.progreso().activa) fallar('Ya hay una lectura en marcha.', 'ocupado', 409);
-    enCola(() => mapas.leerCoche(pedido)).catch(() => {});
+    return mapas.bloqueoFlash(pedido);
   }
 
   const aprendizaje = crearServicioAprendizaje({

@@ -153,7 +153,13 @@ function crearSesionCompleta({
       s = await mapas.leerCoche({ familia, completo: mapa === 'completo', coche });
     } catch (e) {
       const motivo = mensajeDe(e);
-      if (actual.cancelar || mapa !== 'completo' || SIN_CABLE.test(motivo)) return omitir(motivo);
+      if (
+        e.codigo === 'FLASH_SIN_CONTRATO' ||
+        actual.cancelar ||
+        mapa !== 'completo' ||
+        SIN_CABLE.test(motivo)
+      )
+        return omitir(motivo);
       // La lectura entera tarda mucho más: si se corta, se salva al menos la parte de los mapas.
       paso.avisos.push('Lectura entera: ' + motivo);
       try {

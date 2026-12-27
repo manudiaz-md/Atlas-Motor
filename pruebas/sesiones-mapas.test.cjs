@@ -29,7 +29,7 @@ function banco(t, opciones = {}) {
       root: datos,
       buscarDrive: () => drive,
       descargar: async () => assert.fail('sin internet'),
-      runMemoria: async () => assert.fail('sin cable'),
+      simularTramo: async () => assert.fail('sin cable'),
       ...opciones,
     }),
   };
@@ -53,7 +53,7 @@ test('cada sesión guarda su original aparte, se copia al Drive y un archivo alt
 });
 test('lo que no es un mapa no se guarda, ni de archivo ni del coche', async (t) => {
   const { mapas } = banco(t, {
-    runMemoria: async (_, { trozo, veces }) => ({ exit: 0, bytes: Buffer.alloc(trozo * veces) }),
+    simularTramo: async (_, { trozo, veces }) => ({ exit: 0, bytes: Buffer.alloc(trozo * veces) }),
   });
   assert.throws(
     () => mapas.guardar(Buffer.alloc(1000), { procedencia: 'archivo' }),
@@ -66,14 +66,14 @@ test('lo que no es un mapa no se guarda, ni de archivo ni del coche', async (t) 
 test('una lectura del coche con la suma mal no se guarda; sin cable lo dice', async (t) => {
   const mapa = mapaInventado();
   const { mapas } = banco(t, {
-    runMemoria: async (_, { desde, trozo, veces }) => {
+    simularTramo: async (_, { desde, trozo, veces }) => {
       const en = desde % 0x10000;
       return { exit: 0, bytes: mapa.subarray(en, en + trozo * veces) };
     },
   });
   await assert.rejects(mapas.leerCoche({ familia: 'MS43' }), /suma|no son sus mapas/);
   assert.deepEqual(mapas.sesiones(), []);
-  const sin = banco(t, { runMemoria: async () => ({ exit: 2 }) });
+  const sin = banco(t, { simularTramo: async () => ({ exit: 2 }) });
   await assert.rejects(sin.mapas.leerCoche({ familia: 'MS43' }), /cable/);
 });
 test('el puente de memoria solo lee, con un fichero y dentro de la memoria', async () => {
@@ -117,7 +117,7 @@ test('el plan de reparación sale de las averías leídas y sin averías no inve
 test('MS42 no se envía al perfil de MS43 y un rechazo no diagnostica protección', async (t) => {
   let calls = 0;
   const { mapas } = banco(t, {
-    runMemoria: async () => {
+    simularTramo: async () => {
       calls++;
       return { exit: 0, bytes: Buffer.alloc(0), estado: 'ERROR_ECU_PARAMETER' };
     },
@@ -127,4 +127,158 @@ test('MS42 no se envía al perfil de MS43 y un rechazo no diagnostica protecció
   await assert.rejects(mapas.leerCoche({ familia: 'MS43' }), /parámetros.*ERROR_ECU_PARAMETER/);
   assert.equal(calls, 1);
   assert.deepEqual(mapas.sesiones(), []);
+});
+
+test('BIN bloqueado en las dos familias sin recurrir al diagnóstico', async (t) => {
+  const { datos } = banco(t);
+  let llamadas = 0;
+  const m = crearMapas({ root: datos, buscarDrive: () => null, runMemoria: () => llamadas++ });
+  for (const familia of ['MS42', 'MS43'])
+    for (const completo of [false, true]) {
+      await assert.rejects(m.leerCoche({ familia, completo }), /perfil de lectura flash/);
+      const p = m.progreso();
+      assert.equal(p.operacion, completo ? 'B02' : 'B01');
+      assert.equal(p.familia, familia);
+      assert.equal(p.origen, null);
+      assert.equal(p.enMarcha, false);
+      assert.equal(p.sesion, null);
+    }
+  assert.equal(llamadas, 0);
+  assert.deepEqual(m.sesiones(), []);
+  const ficha = m.guardar(mapaInventado(), { procedencia: 'coche' });
+  assert.equal(ficha.origen, 'APORTADO');
+  assert.equal(m.abrirSesion(ficha.sesion).longitud, 65536);
+  fs.writeFileSync(
+    path.join(datos, 'Sesiones', ficha.sesion, 'mapa actual.bin'),
+    Buffer.alloc(65536),
+  );
+  assert.throws(() => m.abrirSesion(ficha.sesion), /dañado/);
+});
+test('BIN desde el panel local nunca inicia trabajos de cable', async (t) => {
+  const { datos } = banco(t);
+  let llamadas = 0;
+  const negar = () => {
+    llamadas++;
+    throw Error('Acceso inesperado');
+  };
+  fs.mkdirSync(datos, { recursive: true });
+  const servidor = require('../app/iniciar.cjs')({
+    root: datos,
+    runMemoria: negar,
+    runGrupo: negar,
+    runCatalog: negar,
+    readState: negar,
+    descargarMs4x: negar,
+    buscarDrive: () => null,
+  });
+  t.after(() => servidor.close());
+  await require('events').once(servidor, 'listening');
+  const origin = 'http://127.0.0.1:' + servidor.address().port;
+  const html = await (await fetch(origin)).text();
+  const headers = {
+    origin,
+    'x-session': JSON.parse(html.match(/id="rev6-session">([^<]+)/)[1]),
+    'content-type': 'application/json',
+  };
+  const post = (ruta, d) =>
+    fetch(origin + '/mapas/' + ruta, { method: 'POST', headers, body: JSON.stringify(d) });
+  for (const familia of ['MS42', 'MS43'])
+    for (const completo of [false, true]) {
+      const r = await post('leer', { familia, completo, modo: 'fisico' });
+      assert.equal(r.status, 409);
+      const info = await r.json();
+      assert.equal(info.codigo, 'FLASH_SIN_CONTRATO');
+      assert.deepEqual(await (await post('progreso', {})).json(), info);
+    }
+  assert.equal((await post('leer', { modo: 'demo', familia: 'MS43' })).status, 403);
+  assert.equal(llamadas, 0);
+});
+
+test('BIN en MCP conserva permiso y bloqueo, consultar estado no reintenta', async (t) => {
+  const { datos } = banco(t);
+  fs.mkdirSync(datos, { recursive: true });
+  let llamadas = 0;
+  const negar = () => {
+    llamadas++;
+    throw Error('Acceso inesperado');
+  };
+  const motor = require('../ia/src/motor.cjs').crearMotor({
+    env: { TITAN_DATOS: datos },
+    runGrupo: negar,
+    runCatalog: negar,
+    runCodificacion: negar,
+    runMemoria: negar,
+    buscarDrive: () => null,
+  });
+  const mudo = () => new Proxy(() => [], { get: () => mudo() });
+  const lista = require('../ia/src/herramientas.cjs').crearHerramientas({
+    motor,
+    sesiones: mudo(),
+    biblioteca: mudo(),
+    operaciones: mudo(),
+    seguridad: mudo(),
+  });
+  const usar = async (nombre, a = {}, c = { lecturaReal: true }) =>
+    lista.find((h) => h.name === nombre).run(a, c);
+  await assert.rejects(usar('read_car_map', { familia: 'MS43' }, {}), /permiso/);
+  for (const familia of ['MS42', 'MS43'])
+    for (const completo of [false, true]) {
+      const r = await usar('read_car_map', { familia, completo });
+      assert.equal(r.estado, 'BLOQUEADA');
+      assert.equal(r.enMarcha, false);
+      assert.deepEqual(await usar('get_map_reading'), r);
+    }
+  assert.equal(motor.mapas.historialFlash().length, 4);
+  assert.equal(llamadas, 0);
+});
+
+test('BIN triple sintético por variante, exclusión y reapertura sin relanzar', async (t) => {
+  const { mapas } = banco(t);
+  let ocupado = false,
+    n = 0;
+  const exclusivo = async (fn) => {
+    if (ocupado) throw Error('COM ocupado');
+    ocupado = true;
+    try {
+      return await fn();
+    } finally {
+      ocupado = false;
+    }
+  };
+  for (const familia of ['MS42', 'MS43'])
+    for (const completo of [false, true]) {
+      const version = familia === 'MS42' ? '0110C6' : '430069';
+      const pedido = { familia, version, completo };
+      const b = Buffer.alloc(completo ? 524288 : familia === 'MS42' ? 32768 : 65536);
+      b.write(version + '.DAT', (completo ? (familia === 'MS42' ? 0x48000 : 0x70000) : 0) + 0x42);
+      const leer = async () => {
+        assert.ok(ocupado);
+        n++;
+        return { estado: 'OK', bytes: b };
+      };
+      await exclusivo(() => assert.rejects(mapas.ensayo(pedido, { exclusivo, leer }), /ocupado/));
+      const f = await mapas.ensayo(pedido, { exclusivo, leer });
+      const copia = mapas.abrirSesion(f.sesion);
+      assert.equal(copia.origen, 'SIMULADO');
+      assert.equal(copia.restaurable, false);
+      assert.deepEqual(copia.huellas, Array(3).fill(f.sha256));
+      assert.equal(copia.longitud, b.length);
+    }
+  assert.equal(n, 12);
+  const p = { familia: 'MS43', version: '430069' };
+  for (const estado of ['OK', 'ERROR_ECU_PARAMETER']) {
+    await assert.rejects(
+      mapas.ensayo(p, {
+        exclusivo,
+        leer: async ({ pasada }) => {
+          const bytes = mapaInventado();
+          bytes[0] = pasada;
+          return { estado, bytes };
+        },
+      }),
+      /diferentes|incompleto/,
+    );
+  }
+  assert.equal(ocupado, false);
+  assert.equal(mapas.sesiones().length, 4);
 });
