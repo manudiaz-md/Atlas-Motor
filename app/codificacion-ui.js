@@ -129,8 +129,8 @@ function crearControlCodificacion({ byId, post, node, errText, confirmar }) {
       etiqueta = filaOpcion();
     etiqueta.append(node('strong', f.titulo));
     if (f.ayuda) etiqueta.append(node('small', f.ayuda, 'muted'));
-    if (f.editable && f.ajuste) return cartaAjuste(f, caja, etiqueta);
-    if (f.editable) {
+    if (f.editable && !lectura.soloConsulta && f.ajuste) return cartaAjuste(f, caja, etiqueta);
+    if (f.editable && !lectura.soloConsulta) {
       const s = node('select');
       for (const o of f.opciones) {
         const op = node('option', o.nombre + (o.id === f.valor ? ' (ahora)' : ''));
@@ -146,7 +146,17 @@ function crearControlCodificacion({ byId, post, node, errText, confirmar }) {
       });
       caja.classList.toggle('cambiada', elegidos.has(f.clave));
       etiqueta.append(s);
-    } else etiqueta.append(node('span', f.valorTexto));
+    } else {
+      etiqueta.append(
+        node('span', f.valorTexto),
+        node(
+          'small',
+          'Solo consulta · ' +
+            (f.motivoConsulta || lectura.soloConsulta || 'Sin edición disponible.'),
+          'muted',
+        ),
+      );
+    }
     caja.append(etiqueta);
     return caja;
   }
@@ -322,7 +332,16 @@ function crearControlCodificacion({ byId, post, node, errText, confirmar }) {
   }
   function pintarEstado() {
     estado.textContent = lectura
-      ? lectura.modulo.nombre + ' · leído el ' + fecha(lectura.fecha)
+      ? [
+          lectura.modulo.nombre,
+          lectura.ficha,
+          lectura.soloConsulta
+            ? 'Solo consulta'
+            : lectura.funciones.filter((f) => f.editable).length + ' opciones editables',
+          'leído el ' + fecha(lectura.fecha),
+        ]
+          .filter(Boolean)
+          .join(' · ')
       : '';
   }
   function pintar() {

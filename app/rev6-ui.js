@@ -1965,7 +1965,19 @@ byId('plan-ia').addEventListener('click', async () => {
   }
 });
 crearControlCopias({ byId, post, node, modo: currentMode, destino: () => target.value });
-crearControlCodificacion({ byId, post, node, errText, confirmar: requestConfirm });
+crearControlCodificacion({
+  byId,
+  post: async (ruta, body) => {
+    if (currentMode() !== 'fisico' && !body?.modulo?.volcado)
+      throw Error(
+        'Solo consulta de archivos en simulación. Elige Coche real en la cabecera para consultar el módulo.',
+      );
+    return post(ruta, body);
+  },
+  node,
+  errText,
+  confirmar: requestConfirm,
+});
 crearControlComponentes({ byId, post, node, errText, confirmar: requestConfirm });
 crearControlMapas({
   byId,

@@ -272,3 +272,19 @@ test('El puente solo admite sus ficheros y no graba sin pedirlo', async () => {
     /fuera de lista/,
   );
 });
+
+test('Luces C28 explica solo consulta y C34 conserva opciones sin escribir', async (t) => {
+  for (const indice of ['28', '34']) {
+    const m = modulo(indice),
+      { c } = montar(t, m),
+      l = await c.leer({ modulo: 'luces' });
+    assert.equal(l.ficha, 'LSZ.C' + indice);
+    assert.equal(opcion(l, 'LUZ_DIA').editable, indice === '34');
+    if (indice === '28')
+      for (const f of l.funciones) {
+        assert.match(f.motivoConsulta, /suma de control/);
+        assert.deepEqual(f.opciones, []);
+      }
+    assert.deepEqual(m.grabados, []);
+  }
+});

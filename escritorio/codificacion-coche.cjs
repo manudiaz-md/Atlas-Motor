@@ -298,6 +298,17 @@ function explicar(ficha, zonas, soloConsulta) {
             ? enLetra(ajuste, valor) + ' (valor propio)'
             : 'Valor propio (' + sitios.map(({ v }) => v.bits.toString('hex')).join(', ') + ')',
       editable,
+      ...(!editable
+        ? {
+            motivoConsulta:
+              soloConsulta ||
+              (protegida(clave)
+                ? 'Opción protegida.'
+                : valor === null
+                  ? 'Valor sin identificar en esta ficha.'
+                  : 'Sin alternativas de edición validadas para esta ficha.'),
+          }
+        : {}),
       opciones: editable ? posibles.map((id) => ({ id, nombre: nombre(id) })) : [],
       ...(editable && ajuste ? { ajuste: { ...ajuste, actual: numero } } : {}),
     };
