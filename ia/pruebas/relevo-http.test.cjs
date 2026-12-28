@@ -153,8 +153,8 @@ test('HTTP aislado, consentimiento por recurso, renovación, entrega y revisión
 
   for (let i = 0; i < 30; i++) a.ok((await call('task_updates', { id, desde: 0 })).structuredContent);
   a.ok((await call('task_updates', { id, desde: 0 })).isError);
-  const entrega = { propuesta: ficha.entradas.map(x => ({ ...x, espanol: 'Sin traducción verificada',
-    fuente: 'Prueba', confianza: 'pendiente' })), relevo: 'Revisar',
+  const entrega = { propuesta: ficha.entradas.map(x => ({ ...x, espanol: 'Encendido apagado: modo suave; verificado',
+    fuente: 'Clave alemana GM5.C05; traducción de taller', confianza: 'alta' })), relevo: 'Revisar',
     pruebas: [{ comando: 'Sin ejecución', prueba: 'Prueba', resultado: 'PENDIENTE' }] };
   a.equal((await call('submit_proposal', { id, entrega })).structuredContent.estado, 'entregada');
   const revisar = (k, body = {}) => post(local + '/relevos/revision', body, bearer(k));
