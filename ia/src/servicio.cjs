@@ -213,7 +213,24 @@ function crearServicio({ env = process.env, puerto = Number(env.TITAN_IA_PUERTO 
       const sencillo = req.method === 'POST' && !id && !/text\/event-stream/.test(req.headers.accept ?? '');
       if (!sencillo && (req.method !== 'POST' || !isInitializeRequest(body)))
         fallar('Sesión MCP desconocida.', 'sesion', id ? 404 : 400);
-      if ([...mcpSesiones.values()].filter(x => x.separado === separado).length >= (separado ? 4 : 32)) fallar('Demasiadas sesiones MCP abiertas.', 'sesion', 429);
+      // Solo las sesiones persistentes (no las peticiones sueltas) ocupan plaza. Antes de rechazar
+      // por tope, se cierran las sesiones OCIOSAS de la MISMA identidad y el mismo canal —nunca una
+      // con petición en curso, nunca las de taller—, para que un autor que reabre no se quede fuera.
+      if (!sencillo) {
+        const tope = separado ? 4 : 32;
+        const mismos = () => [...mcpSesiones.values()].filter((x) => x.separado === separado);
+        if (mismos().length >= tope) {
+          const ociosas = [...mcpSesiones.entries()]
+            .filter(([, x]) => x.separado === separado && x.cliente === cliente.id && !x.enUso)
+            .sort((p, q) => p[1].ultima - q[1].ultima);
+          for (const [sid, x] of ociosas) {
+            if (mismos().length < tope) break;
+            mcpSesiones.delete(sid);
+            x.transport.close().catch(() => {});
+          }
+          if (mismos().length >= tope) fallar('Demasiadas sesiones MCP abiertas.', 'sesion', 429);
+        }
+      }
       if (sencillo) {
         req.headers.accept = 'application/json, text/event-stream';
         for (let i = req.rawHeaders.length - 2; i >= 0; i -= 2)
@@ -225,7 +242,7 @@ function crearServicio({ env = process.env, puerto = Number(env.TITAN_IA_PUERTO 
           ? { sessionIdGenerator: undefined, enableJsonResponse: true }
           : {
               sessionIdGenerator: () => randomUUID(),
-              onsessioninitialized: (sid) => mcpSesiones.set(sid, { transport, cliente: cliente.id, separado }),
+              onsessioninitialized: (sid) => mcpSesiones.set(sid, { transport, cliente: cliente.id, separado, ultima: Date.now(), enUso: 0 }),
             },
       );
       if (sencillo) res.on('close', () => void transport.close());
@@ -242,7 +259,23 @@ function crearServicio({ env = process.env, puerto = Number(env.TITAN_IA_PUERTO 
       await server.connect(transport);
       s = { transport };
     }
-    await s.transport.handleRequest(req, res, body);
+    // Marca actividad en las sesiones persistentes mientras se atienden. El stream GET (SSE) es
+    // de larga duración y NO cuenta como «en uso» (si contara, ninguna sesión sería desalojable);
+    // solo refresca el último uso. Una operación POST/DELETE sí marca la sesión en uso: así nunca
+    // se desaloja una con una operación real en curso, y el último uso ordena la evicción LRU.
+    const persistente = id ? mcpSesiones.get(id) : null;
+    if (persistente === s) s.ultima = Date.now();
+    if (persistente === s && req.method !== 'GET') {
+      s.enUso++;
+      try {
+        await s.transport.handleRequest(req, res, body);
+      } finally {
+        s.enUso--;
+        s.ultima = Date.now();
+      }
+    } else {
+      await s.transport.handleRequest(req, res, body);
+    }
   }
 
   function propietario(req) {

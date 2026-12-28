@@ -21,7 +21,7 @@ function texto(s, max = 240) {
     typeof s === 'string' &&
       s.trim().length &&
       s.length <= max &&
-      /^[\p{L}\d ,().¿?¡!%_+-]+$/u.test(s),
+      /^[\p{L}\d ,.;:()¿?¡!%_+-]+$/u.test(s),
   );
   exigir(
     !/\.{2}|(?:^|[^a-z0-9])(?=[a-hj-npr-z0-9]*\d)[a-hj-npr-z0-9]{17,}(?![a-z0-9])|[a-f0-9]{24}|[0-9]{7}|(?:token|password|passwd|secret|credencial|bearer|api_key|vin\b|bastidor|odómetro|kilometraje|wert_?\d|powershell|cmd\.exe|COM\d)/i.test(
