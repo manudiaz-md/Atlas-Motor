@@ -137,6 +137,20 @@ test('HTTP aislado, consentimiento por recurso, renovación, entrega y revisión
     (await (await mcp(recurso, key, 'tools/call', { name, arguments: args })).json()).result;
   a.equal((await call('claim_task')).structuredContent.estado, 'reclamada');
   a.equal((await call('get_task')).structuredContent.entradas.length, 154);
+  // Regresión: un cliente que abre una sesión nueva por llamada y no cierra las previas.
+  // Con tope 4 y sin evicción de ociosas de la misma identidad, la 4ª conexión da 429.
+  const abandonados = [];
+  try {
+    for (let i = 0; i < 7; i++) {
+      const c = new Client({ name: 'relevo-rotatorio', version: '1' });
+      const tr = new StreamableHTTPClientTransport(new URL(recurso), { requestInit: { headers: bearer(key) } });
+      abandonados.push(c);
+      await c.connect(tr);
+      a.equal((await c.listTools()).tools.length, 7);
+      a.equal((await call('get_review')).structuredContent.estado, 'reclamada');
+    }
+  } finally { for (const c of abandonados) await c.close().catch(() => {}); }
+
   for (let i = 0; i < 30; i++) a.ok((await call('task_updates', { id, desde: 0 })).structuredContent);
   a.ok((await call('task_updates', { id, desde: 0 })).isError);
   const entrega = { propuesta: ficha.entradas.map(x => ({ ...x, espanol: 'Sin traducción verificada',
