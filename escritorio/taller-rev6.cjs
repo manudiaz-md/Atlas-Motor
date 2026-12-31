@@ -712,19 +712,37 @@ function makeWorkshop({
           ]
         : [a];
     const sample = [];
-    for (const job of series)
-      sample.push(
-        ...readings(await execute(m, job, r, s), modo === 'demo' ? demoFields[m.id] : job.campos),
-      );
+    const instantes = [];
+    const inicio = clock();
+    for (const job of series) {
+      const datos = await execute(m, job, r, s);
+      const leido = clock();
+      for (const lec of readings(datos, modo === 'demo' ? demoFields[m.id] : job.campos)) {
+        sample.push(lec);
+        instantes.push(new Date(leido).toISOString());
+      }
+    }
     const time = clock();
+    const lapsoMs = time - inicio;
+    /* Un solo puerto serie: los canales se leen en serie, no a la vez. Se sella cada canal con su
+       hora real (instantes) y se declara el lapso del barrido; nunca se presentan como simultáneos. */
+    const barrido = {
+      inicio: new Date(inicio).toISOString(),
+      fin: new Date(time).toISOString(),
+      lapsoMs,
+      secuencial: series.length > 1,
+    };
     s.times = [...s.times, time].slice(-12);
     const dt = time - s.times[0],
       hz = dt > 0 ? Number((((s.times.length - 1) * 1000) / dt).toFixed(2)) : null;
-    if (s.samples) s.samples.push({ fecha: new Date(time).toISOString(), lectura: sample });
+    if (s.samples)
+      s.samples.push({ fecha: new Date(time).toISOString(), lectura: sample, instantes, lapsoMs });
     return {
       ...answer,
       variante: s.variante ?? sgbdDe(r, m, s),
       lectura: sample,
+      instantes,
+      barrido,
       hz,
       grabando: s.samples !== null,
       copia: s.copia,

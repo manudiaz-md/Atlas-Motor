@@ -70,6 +70,7 @@ test('CSV recibe muestras con unidades y frecuencia real, nunca ejecuta otro tra
  const two=await w.action(request('datos-vivo'));a.equal(two.hz,1);
  const r=await w.action(request('guardar-csv'));a.doesNotMatch(r.archivo,/_/);
  a.deepEqual(samples()[0].lectura[0],{clave:'SIM_RPM',etiqueta:'Régimen del motor',unidad:'rpm',valor:one.lectura[0].valor});
+ a.equal(one.barrido.secuencial,false);a.equal(samples()[0].lapsoMs,0);a.equal(samples()[0].instantes.length,samples()[0].lectura.length);
 });
 const realResponse=(job,estado='OKAY',cols={})=>({unit:'MS430DS0',reportedVariant:'MS430DS0',variantSource:'sgbd-fijo',job,complete:true,exit:0,error:0,statuses:[{set:2,valor:estado}],rows:[
  {set:0,campos:{VARIANTE:'MS430DS0'}},{set:2,campos:{JOB_STATUS:estado,...cols}}
@@ -193,6 +194,20 @@ test('datos reales en vivo conservan unidades provenientes de cada resultado del
  }});
  const result=await w.action(request('datos-vivo',{modo:'fisico'}));
  a.equal(called.length,5);a.equal(result.lectura.length,5);a.equal(result.lectura[0].unidad,'rpm');a.equal(result.lectura[4].unidad,'unidad EDIABAS');
+});
+test('datos en vivo sellan cada canal con su hora y declaran el lapso del barrido (no simultáneos)',async()=>{
+ let reloj=Date.parse('2026-12-20T12:00:00Z');const tic=()=>(reloj+=1000);
+ const store={registrar(){},guardarCopia(){return{archivo:'c',sha256:'c',cambios:'c'};},verificarCopia(){return true;},guardarCSV(){return{archivo:'c',sha256:'c'};},bancoVerificado(){return false;}};
+ const w=makeWorkshop({catalog:modules,store,clock:tic,runCatalog:(m,j)=>{
+  if(j==='identificar')return realResponse('IDENT','OKAY',{ID_BMW_NR:'7500255',ID_HW_NR:'19'});
+  const x=modules.motor.acciones[j],c=x.campos[0];
+  return realResponse(x.trabajo,'OKAY',{[c.clave]:'12.3',[c.unidadCampo]:j==='datos-vivo'?'1/min':'unidad EDIABAS'});
+ }});
+ const r=await w.action(request('datos-vivo',{modo:'fisico'}));
+ a.equal(r.lectura.length,5);a.equal(r.instantes.length,r.lectura.length);a.equal(r.barrido.secuencial,true);
+ a.equal(new Set(r.instantes).size,5);
+ for(let i=1;i<r.instantes.length;i++)a.ok(Date.parse(r.instantes[i])>Date.parse(r.instantes[i-1]));
+ a.ok(r.barrido.lapsoMs>0);a.equal(r.barrido.lapsoMs,Date.parse(r.barrido.fin)-Date.parse(r.barrido.inicio));
 });
 
 test('una transición simulada fuerza una segunda lectura y copia guardada sin exponerla como argumento HTTP',async()=>{
