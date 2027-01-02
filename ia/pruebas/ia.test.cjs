@@ -149,6 +149,9 @@ test('grabar, analizar, exportar, reproducir, comparar e informar', async () => 
   const a = await bien('analyze_session', { sesion: sesionA });
   assert.equal(a.origen, 'SIMULADO');
   assert.ok(Object.keys(a.canales).length >= 4);
+  assert.equal(a.muestreo.suficiente, true);
+  assert.equal(a.muestreo.origen, 'SIMULADO');
+  assert.equal(a.muestreo.baseTiempo, 'FECHA');
   const csv = await bien('export_recording', { sesion: sesionA, formato: 'csv' });
   assert.match(fs.readFileSync(csv.archivo, 'utf8'), /^fecha;origen;/);
   const r = await bien('replay_session', { sesion: sesionA, cuantas: 1 });

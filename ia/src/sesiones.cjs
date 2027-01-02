@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { rutas, asegurar, leerJson, escribirJson, fallar, sha256 } = require('./base.cjs');
+const { metricasMuestreo } = require('../../escritorio/analisis-muestreo.cjs');
 
 const idRe = /^[0-9a-f-]{36}$/;
 
@@ -172,7 +173,13 @@ function crearSesiones({ env = process.env, clock = Date.now, motor, operaciones
   }
   function analizar(id) {
     const s = leer(id);
-    return { ...resumen(s), canales: estadisticas(s), averias: s.averias };
+    // Calidad de muestreo medida (sin prometer Hz): ritmo real, huecos y muestras perdidas.
+    return {
+      ...resumen(s),
+      canales: estadisticas(s),
+      averias: s.averias,
+      muestreo: metricasMuestreo(s),
+    };
   }
 
   function comparar(idA, idB) {
