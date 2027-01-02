@@ -213,8 +213,10 @@ function crearSesiones({ env = process.env, clock = Date.now, motor, operaciones
   function exportar(id, formato = 'csv') {
     const s = leer(id);
     if (!['csv', 'json'].includes(formato)) fallar('Formato: csv o json.');
+    // Calidad de muestreo, para que el export sea coherente con el informe.
+    const muestreo = metricasMuestreo(s);
     let texto;
-    if (formato === 'json') texto = JSON.stringify(s, null, 2);
+    if (formato === 'json') texto = JSON.stringify({ ...s, muestreo }, null, 2);
     else {
       const claves = [...new Set(s.muestras.flatMap((m) => m.lectura.map((c) => c.clave)))];
       const celda = (v) => {
@@ -237,7 +239,7 @@ function crearSesiones({ env = process.env, clock = Date.now, motor, operaciones
     const destino = path.join(dir, 'exportadas', id + '.' + formato);
     asegurar(path.dirname(destino));
     fs.writeFileSync(destino, texto);
-    return { archivo: destino, sha256: sha256(texto) };
+    return { archivo: destino, sha256: sha256(texto), muestreo };
   }
 
   /* Reproducción: sirve las muestras grabadas, siempre marcadas como GRABACIÓN. */

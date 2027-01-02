@@ -154,6 +154,9 @@ test('grabar, analizar, exportar, reproducir, comparar e informar', async () => 
   assert.equal(a.muestreo.baseTiempo, 'FECHA');
   const csv = await bien('export_recording', { sesion: sesionA, formato: 'csv' });
   assert.match(fs.readFileSync(csv.archivo, 'utf8'), /^fecha;origen;/);
+  assert.equal(csv.muestreo.suficiente, true);
+  const cj = await bien('export_recording', { sesion: sesionA, formato: 'json' });
+  assert.equal(JSON.parse(fs.readFileSync(cj.archivo, 'utf8')).muestreo.baseTiempo, 'FECHA');
   const r = await bien('replay_session', { sesion: sesionA, cuantas: 1 });
   assert.equal(r.origen, 'GRABACION');
   assert.equal((await bien('compare_diagnostics', { sesionA, sesionB })).comparables, true);
