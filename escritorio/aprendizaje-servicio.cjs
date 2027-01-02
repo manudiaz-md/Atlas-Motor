@@ -3,6 +3,7 @@
    así una IA ve lo mismo que el propietario. Nada de aquí graba en el coche. */
 const { crearAprendizaje, PIEZAS } = require('./aprendizaje-mapas.cjs');
 const { crearRegistro } = require('./registro-marcha.cjs');
+const { metricasMuestreo } = require('./analisis-muestreo.cjs');
 const { MapaError } = require('./ms4x.cjs');
 
 function crearServicioAprendizaje({ root, clock, mapas, runRegistro, runGrupo }) {
@@ -23,11 +24,13 @@ function crearServicioAprendizaje({ root, clock, mapas, runRegistro, runGrupo })
 
   /* Qué se ve en una grabación, sin guardarla como prueba. */
   function analizar({ coche, grabacion }) {
-    const { muestras, fuente } = registro.abrir(grabacion);
+    const reg = registro.abrir(grabacion);
     return {
       grabacion,
-      fuente,
-      ...memoria.analizarTirada(muestras, {
+      fuente: reg.fuente,
+      // Calidad de muestreo medida (base MONOTONO cuando la grabación lleva tMs).
+      muestreo: metricasMuestreo(reg),
+      ...memoria.analizarTirada(reg.muestras, {
         bandaAncha: memoria.abrir({ coche }).ficha.bandaAncha,
       }),
     };

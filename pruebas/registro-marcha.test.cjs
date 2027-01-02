@@ -198,7 +198,10 @@ test('Una prueba solo se guarda sobre el mapa que marcó el propietario', async 
   const { id: coche } = s.memoria.crearCoche(FICHA);
   assert.throws(() => s.grabar({ coche: 'no-existe' }), /no está/);
   const { grabacion } = await s.grabar({ coche, segundos: 10 });
-  assert.equal(s.analizar({ coche, grabacion }).validas, 1);
+  const an = s.analizar({ coche, grabacion });
+  assert.equal(an.validas, 1);
+  assert.equal(an.muestreo.suficiente, true);
+  assert.equal(an.muestreo.baseTiempo, 'MONOTONO');
   assert.throws(() => s.guardarPrueba({ coche, grabacion }), /Márcalo tú/);
   s.memoria.marcarPuesto({ coche, sesion: SESION, propuesta: null });
   const p = s.guardarPrueba({ coche, grabacion, condiciones: { marcha: 3 } });
