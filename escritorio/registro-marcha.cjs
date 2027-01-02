@@ -386,8 +386,10 @@ function crearRegistro({
         fin: e.fin,
         alFila: ({ t, c }) => {
           const lectura = lecturaDe(c);
+          // «tMs» es el reloj monótono del Stopwatch desde el arranque de la grabación:
+          // inmune a saltos del reloj de pared. «fecha» se conserva para lo que ya la lee.
           if (lectura.length && e.muestras.length < FILAS_MAXIMAS)
-            e.muestras.push({ fecha: new Date(t0 + t).toISOString(), lectura });
+            e.muestras.push({ fecha: new Date(t0 + t).toISOString(), tMs: t, lectura });
         },
       });
       if (r.exit !== 0)

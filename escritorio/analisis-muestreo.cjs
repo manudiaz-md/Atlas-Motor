@@ -15,10 +15,17 @@ function mediana(xs) {
   return s.length % 2 ? s[i] : (s[i - 1] + s[i]) / 2;
 }
 
-/* ms de cada muestra desde la primera, a partir de su fecha ISO. */
-function tiemposDesdeCero(muestras) {
+/* ms de cada muestra desde la primera. Prefiere el reloj monótono «tMs» de la captura
+   (inmune a saltos del reloj de pared) cuando está en todas las muestras; si falta en
+   alguna, cae a la fecha ISO de pared. Devuelve la base usada para poder declararla. */
+function tiempos(muestras) {
+  const conMonotono = muestras.every((m) => typeof m.tMs === 'number' && Number.isFinite(m.tMs));
+  if (conMonotono) {
+    const t0 = muestras[0].tMs;
+    return { base: 'MONOTONO', t: muestras.map((m) => m.tMs - t0) };
+  }
   const t0 = Date.parse(muestras[0].fecha);
-  return muestras.map((m) => Date.parse(m.fecha) - t0);
+  return { base: 'FECHA', t: muestras.map((m) => Date.parse(m.fecha) - t0) };
 }
 
 /* Devuelve métricas medidas de una grabación titan-grabacion/1. Con menos de dos muestras
@@ -27,9 +34,15 @@ function metricasMuestreo(grabacion, { factorHueco = 2.5 } = {}) {
   const muestras = grabacion && Array.isArray(grabacion.muestras) ? grabacion.muestras : null;
   if (!muestras || muestras.length < 2)
     return { suficiente: false, motivo: 'Hacen falta al menos dos muestras.' };
-  const t = tiemposDesdeCero(muestras);
+  const { base: baseTiempo, t } = tiempos(muestras);
   if (!t.every(Number.isFinite))
-    return { suficiente: false, motivo: 'Alguna muestra no tiene una fecha válida.' };
+    return {
+      suficiente: false,
+      motivo:
+        baseTiempo === 'MONOTONO'
+          ? 'Alguna muestra no tiene un tiempo monótono válido.'
+          : 'Alguna muestra no tiene una fecha válida.',
+    };
 
   // Orden temporal: si una fecha retrocede, el sello de tiempo no es fiable.
   const ordenMonotono = t.every((x, i) => i === 0 || x >= t[i - 1]);
@@ -54,6 +67,8 @@ function metricasMuestreo(grabacion, { factorHueco = 2.5 } = {}) {
     suficiente: true,
     origen: ORIGENES.has(grabacion.origen) ? grabacion.origen : 'DESCONOCIDO',
     fuente: typeof grabacion.fuente === 'string' ? grabacion.fuente : null,
+    // Reloj con el que se midió: MONOTONO (tMs de la captura) o FECHA (pared).
+    baseTiempo,
     ordenMonotono,
     muestras: muestras.length,
     duracionS: Number(duracionS.toFixed(3)),

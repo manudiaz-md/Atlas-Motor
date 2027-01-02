@@ -96,6 +96,26 @@ test('La grabación guarda lo leído, se puede parar y no pisa nada', async (t) 
   assert.throws(() => r.abrir('../nube'), /no válida/);
 });
 
+test('La grabación conserva el tiempo monótono (tMs) de cada vuelta', async (t) => {
+  const root = carpeta(t);
+  const r = crearRegistro({
+    root,
+    tmp: root,
+    runGrupo: grupo('MS430DS0'),
+    run: async ({ alFila }) => {
+      for (let i = 0; i < 4; i++) alFila(vuelta(i * 250, 2000 + i * 100));
+      return { exit: 0 };
+    },
+  });
+  const f = await r.iniciar({ familia: 'MS43', segundos: 30 });
+  assert.equal(f.error, null);
+  const g = r.abrir(f.grabacion);
+  assert.deepEqual(
+    g.muestras.map((m) => m.tMs),
+    [0, 250, 500, 750],
+  );
+});
+
 test('Si se corta, queda lo grabado y se dice; con otra centralita no se graba', async (t) => {
   const root = carpeta(t);
   const cortado = crearRegistro({
