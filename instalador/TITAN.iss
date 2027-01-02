@@ -142,6 +142,7 @@ Source: "{#Staging}\escritorio\nube.cjs"; DestDir: "{app}\escritorio"; Flags: ig
 Source: "{#Staging}\escritorio\sesiones-mapas.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\aprendizaje-mapas.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\analisis-tiradas.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
+Source: "{#Staging}\escritorio\analisis-muestreo.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\siguiente-paso.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\registro-marcha.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
 Source: "{#Staging}\escritorio\aprendizaje-servicio.cjs"; DestDir: "{app}\escritorio"; Flags: ignoreversion
